@@ -121,14 +121,10 @@ class BookingTest extends IntegrationTestBase {
     }
 
     @Test
-    void guestBookingSuggestionRequiresLoginAndKeepsApiEnvelope() {
+    void guestCannotUseAiChat() {
         ResponseEntity<String> response = send(HttpMethod.POST, "/api/v1/ai/tips", null,
                 Map.of("question", "Tôi muốn đặt lịch khám"));
-        assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.OK);
-        JsonNode payload = json(response);
-        assertThat(payload.path("success").asBoolean()).isTrue();
-        assertThat(payload.path("data").path("needsLogin").asBoolean()).isTrue();
-        assertThat(payload.path("data").has("bookingForm")).isFalse();
+        assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
     @Test

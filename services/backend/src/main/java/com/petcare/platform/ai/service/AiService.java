@@ -125,9 +125,18 @@ public class AiService {
     }
 
     private Map<String, Object> callRag(String question, String role, List<Pet> pets) {
+        return callRag(question, role, pets, null);
+    }
+
+    public Map<String, Object> askApprovedClinicFaq(String question) {
+        return callRag(question, "customer", List.of(), "clinic_faq");
+    }
+
+    private Map<String, Object> callRag(String question, String role, List<Pet> pets, String category) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("question", question);
         body.put("role", role);
+        if (category != null) body.put("category", category);
 
         List<Map<String, Object>> petPayload = new ArrayList<>();
         for (Pet pet : pets) {

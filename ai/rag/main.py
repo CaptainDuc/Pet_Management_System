@@ -393,42 +393,18 @@ def query_rag(payload: QueryRequest):
     except Exception as error:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=f"Lỗi truy xuất tri thức: {error}")
 
-    if not rows:
-        context = (
-            "Chưa có tài liệu phòng khám cụ thể trong cơ sở tri thức cho câu hỏi này. "
-            "Hãy đóng vai trò trợ lý AI thú y PetCare, tư vấn ngắn gọn, khoa học "
-            "dựa trên kiến thức y tế thú y chuẩn mực và hướng dẫn chủ nuôi cách chăm sóc sơ cứu, "
-            "nhắc nhở mang thú cưng đi khám nếu có dấu hiệu nguy hiểm."
-        )
-        try:
-            answer, model_used = _ask_groq(
-                question,
-                context,
-                role=payload.role,
-                pets=payload.pets,
-                search_query=search_query,
-            )
-            return {
-                "answer": answer,
-                "sources": [],
-                "confidence": 0.0,
-                "provider": "groq",
-                "model": model_used,
-                "embeddingModel": config.model,
-                "latencyMs": int((time.time() - started) * 1000),
-            }
-        except Exception as error:  # noqa: BLE001
-            logger.warning("Gọi Groq fallback thất bại: %s", error)
-            return {
-                "answer": "Mình chưa tìm thấy tài liệu phù hợp trong cơ sở tri thức. "
-                "Bạn nên đưa thú cưng đến bác sĩ thú y để được kiểm tra trực tiếp.",
-                "sources": [],
-                "confidence": 0.0,
-                "provider": "groq",
-                "model": GROQ_MODEL,
-                "embeddingModel": config.model,
-                "latencyMs": int((time.time() - started) * 1000),
-            }
+    if not rows or (payload.category == "clinic_faq" and
+                    max(float(row.get("score") or 0.0) for row in rows) < RETRANSLATE_THRESHOLD):
+        return {
+            "answer": "Chưa có tài liệu phù hợp trong cơ sở tri thức. "
+            "Vui lòng liên hệ PetCare hoặc bác sĩ thú y để được tư vấn trực tiếp.",
+            "sources": [],
+            "confidence": 0.0,
+            "provider": "none",
+            "model": None,
+            "embeddingModel": config.model,
+            "latencyMs": int((time.time() - started) * 1000),
+        }
 
     context = _build_context(rows)
     confidence = max(float(row.get("score") or 0.0) for row in rows)

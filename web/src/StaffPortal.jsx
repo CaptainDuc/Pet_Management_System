@@ -115,6 +115,8 @@ function AppContent({ initialScreen = 'login' }) {
   useEffect(() => {
     if (isInitializing) return;
     if (isAuthenticated && user) {
+      const requestedTab = new URLSearchParams(window.location.search).get('tab')
+        || new URLSearchParams(window.location.search).get('next');
       if (getLoginPath(user) === '/' && ['/login', '/register'].includes(window.location.pathname)) {
         window.location.replace('/');
         return;
@@ -122,7 +124,8 @@ function AppContent({ initialScreen = 'login' }) {
       setScreen('dashboard');
       if (window.location.pathname !== '/dashboard') window.history.replaceState(null, '', '/dashboard');
       setActiveRole(userRoles[0]);
-      setActiveTab(ROLE_CONFIGS[userRoles[0]].defaultTab);
+      setActiveTab(requestedTab === 'ai-chat' && userRoles.includes('CUSTOMER')
+        ? 'ai-chat' : ROLE_CONFIGS[userRoles[0]].defaultTab);
     } else if (window.location.pathname === '/dashboard') {
       navigate('login');
     }

@@ -46,7 +46,7 @@ docker cp ai/rag/processed_pet_chunks.json petcare-ai-rag:/tmp/processed_pet_chu
 docker compose exec -T ai-rag python pgvector_bundle/embed_pgvector.py --chunks /tmp/processed_pet_chunks.json --skip-existing
 ```
 
-Kiểm tra `http://localhost:8002/health`: `database=ok`, `docs>0`, hai giá trị
+Kiểm tra nội bộ bằng `docker compose exec -T ai-rag python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8002/health').read().decode())"`: `database=ok`, `docs>0`, hai giá trị
 `configured` đều `true`, `status=ok`. Đây là kiểm tra cấu hình/dữ liệu; vẫn cần
 hỏi thử một câu để kiểm chứng nhà cung cấp AI hoạt động. Container đang chạy
 không có nghĩa là mô hình AI đã sẵn sàng.

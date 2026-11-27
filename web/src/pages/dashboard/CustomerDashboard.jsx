@@ -231,7 +231,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
   ) : activeTab === 'promotions' ? (
     <CustomerPromotions token={token} onBook={promotion => book(null, promotion ? { promotionCode: promotion.code } : null)} />
   ) : ['loyalty', 'ai-chat'].includes(activeTab) ? (
-    <CustomerExtras user={user} token={token} activeTab={activeTab} onBookingSuggestion={suggestion => book(suggestion.petId, suggestion)} />
+    <CustomerExtras user={user} token={token} pets={pets} activeTab={activeTab} onBookingSuggestion={suggestion => book(suggestion.petId, suggestion)} />
   ) : (
     <>
       <div className="pc-heading"><div><h1>{activeTab === 'overview' ? `Chào ${user?.fullName?.split(' ').slice(-1)[0] || 'bạn'}, hôm nay bé thế nào?` : activeTab === 'pets' ? 'Những người bạn nhỏ của bạn' : 'Lịch hẹn của bé'}</h1><p>{activeTab === 'overview' ? 'Một chút quan tâm mỗi ngày, thêm nhiều niềm vui bên nhau.' : activeTab === 'pets' ? 'Lưu giữ những điều nhỏ, để chăm sóc bé tốt hơn mỗi ngày.' : 'Những buổi hẹn chăm sóc, được sắp xếp thật nhẹ nhàng.'}</p></div><button className="pc-button" disabled={loading} onClick={() => activeTab === 'pets' ? editPet(null) : book()}>{activeTab === 'pets' ? <><Plus />Thêm thú cưng</> : <><CalendarDays />Đặt lịch cho bé</>}</button></div>

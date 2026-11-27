@@ -5,7 +5,7 @@ import AiMessageText from '../../components/AiMessageText';
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 
-export default function CustomerExtras({ user, token, activeTab, onApiLog, onBookingSuggestion }) {
+export default function CustomerExtras({ user, token, pets = [], activeTab, onApiLog, onBookingSuggestion }) {
   // Loyalty state
   const [loyaltyData, setLoyaltyData] = useState({
     points: 0,
@@ -23,11 +23,13 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
   const [aiMessages, setAiMessages] = useState([
     {
       sender: 'ai',
-      text: 'Xin chào bạn! Tôi là Trợ lý AI Bác sĩ Thú y PetCare. Bạn đang quan sát thấy thú cưng có triệu chứng gì bất thường, hoặc cần tư vấn chăm sóc không?'
+      text: 'Xin chào! Mình là trợ lý AI PetCare, có thể hướng dẫn sơ bộ và trả lời câu hỏi về phòng khám. Bạn đang quan sát thấy triệu chứng gì ở thú cưng?'
     }
   ]);
   const [aiInput, setAiInput] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
+  const [selectedPetId, setSelectedPetId] = useState('');
+  const aiConversationId = useRef(null);
   const chatRef = useRef(null);
   const followChat = useRef(true);
   useEffect(() => {
@@ -134,16 +136,25 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
           'Content-Type': 'application/json',
           ...(token ? { 'Authorization': `Bearer ${token}` } : {})
         },
-        body: JSON.stringify({ question: q })
+        body: JSON.stringify({ question: q, conversationId: aiConversationId.current, petId: selectedPetId || null })
       });
       const data = await res.json();
       if (onApiLog) onApiLog({ status: res.status, data });
 
+      if (res.status === 401) {
+        window.location.assign('/login');
+        return;
+      }
       if (!res.ok || data?.success === false) throw new Error(data?.message || 'Không kết nối được hệ thống tư vấn. Bạn thử lại sau nhé.');
       const result = data?.data || data;
+      aiConversationId.current = result.mode === 'triage' && result.urgency == null
+        ? result.conversationId || null : null;
       setAiMessages(prev => [...prev, {
         sender: 'ai', text: result.answer || result.tip || result.response || 'AI chưa có câu trả lời. Bạn thử lại sau nhé.',
         bookingForm: result.status === 'error' ? null : result.bookingForm,
+        urgency: result.urgency,
+        sources: result.sources || [],
+        disclaimer: result.disclaimer,
       }]);
     } catch (err) {
       setAiMessages(prev => [
@@ -293,7 +304,7 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
               <div>
                 <Card.Title className="text-base font-bold text-slate-900">Trợ lý AI Thú Y PetCare 24/7</Card.Title>
                 <Card.Description className="text-xs text-slate-500">
-                  Hỏi đáp triệu chứng, sơ cứu ban đầu & lịch tiêm phòng chuẩn thú y
+                  Phân loại sơ bộ triệu chứng và giải đáp thông tin phòng khám
                 </Card.Description>
               </div>
             </div>
@@ -349,7 +360,12 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
                       </div>
                     )}
                     {msg.sender === 'ai' ? <AiMessageText text={msg.text} /> : <p className="whitespace-pre-wrap">{msg.text}</p>}
-                    {msg.bookingForm && onBookingSuggestion && <button className="pc-button pc-button--soft pc-button--small mt-3" onClick={() => onBookingSuggestion(msg.bookingForm)}>Kiểm tra lịch AI đề xuất</button>}
+                    {msg.urgency && <p className={`mt-2 font-semibold ${msg.urgency === 'emergency' ? 'text-red-700' : 'text-blue-700'}`}>
+                      {msg.urgency === 'emergency' ? 'Khẩn cấp' : msg.urgency === 'same_day' ? 'Nên khám trong ngày' : 'Theo dõi tại nhà'}
+                    </p>}
+                    {msg.sources?.length > 0 && <p className="mt-2 text-[11px] text-slate-500">Nguồn: {msg.sources.map(source => source.sourceFile).filter(Boolean).join(', ')}</p>}
+                    {msg.urgency === 'emergency' && <a className="pc-button pc-button--soft pc-button--small mt-3" href="tel:0898520760">Gọi PetCare ngay</a>}
+                    {msg.bookingForm && onBookingSuggestion && <button className="pc-button pc-button--soft pc-button--small mt-3" onClick={() => onBookingSuggestion(msg.bookingForm)}>Xem lịch khám còn trống</button>}
                   </div>
                 </div>
               ))}
@@ -365,6 +381,12 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
 
             {/* Chat Input */}
             <div className="p-3 border-t border-slate-200 bg-white">
+              {pets.length > 1 && <label className="mb-2 block text-xs text-slate-600">Thú cưng cần tư vấn
+                <select className="ml-2 rounded border border-slate-300 p-1" value={selectedPetId} onChange={event => { setSelectedPetId(event.target.value); aiConversationId.current = null; }}>
+                  <option value="">Chưa chọn</option>
+                  {pets.map(pet => <option key={pet.id} value={pet.id}>{pet.name}</option>)}
+                </select>
+              </label>}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -388,6 +410,7 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
                   Gửi
                 </Button>
               </form>
+              <p className="mt-2 text-[11px] text-slate-500">Thông tin chỉ để tham khảo, không thay thế thăm khám và chẩn đoán của bác sĩ thú y.</p>
             </div>
           </Card>
         </div>

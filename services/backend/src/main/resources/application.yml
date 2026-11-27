@@ -113,6 +113,8 @@ app:
     ttl-seconds: 600
     resend-seconds: 60
   ai:
+    home-monitoring-approved: ${AI_HOME_MONITORING_APPROVED:false}
+    clinical-review-ready: ${AI_CLINICAL_REVIEW_READY:false}
     agent-url: ${AI_AGENT_URL:http://localhost:8001}
     rag-url: ${AI_RAG_URL:http://localhost:8002}
     vision-url: ${AI_VISION_URL:http://localhost:8003}

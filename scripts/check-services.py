@@ -50,7 +50,8 @@ def check(url, expected_status=200, *, field=None, value=None, origin=None):
 for port in (8080, 8082, 8083, 8000):
     check(f"http://localhost:{port}/actuator/health", field="status", value="UP")
 
-for port in (8001, 8002, 8003, 8004):
+# Chat-related AI services are internal-only; do not probe ports 8001/8002 from the host.
+for port in (8003, 8004):
     check(f"http://localhost:{port}/openapi.json", field="openapi", value="3.1.0")
 
 for port in (80, 3000):
