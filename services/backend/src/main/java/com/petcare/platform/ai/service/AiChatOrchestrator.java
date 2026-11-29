@@ -19,7 +19,7 @@ import java.util.UUID;
 
 @Service
 public class AiChatOrchestrator {
-    public static final String DISCLAIMER = "Thông tin chỉ để tham khảo, không thay thế thăm khám và chẩn đoán của bác sĩ thú y.";
+    public static final String DISCLAIMER = "Bản demo môn học, nội dung chưa được bác sĩ thú y xác nhận. Thông tin chỉ để tham khảo, không thay thế thăm khám và chẩn đoán của bác sĩ thú y.";
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private final AiService existingAi;
     private final PetRepository pets;
@@ -90,7 +90,7 @@ public class AiChatOrchestrator {
             }
             String answer = switch (decision.urgency()) {
                 case "emergency" -> emergencyAnswer(LocalTime.now(ZONE));
-                case "home_monitor" -> "Có thể theo dõi sát tại nhà theo hướng dẫn đã được bác sĩ duyệt. Nếu triệu chứng tăng hoặc xuất hiện dấu hiệu nguy hiểm, hãy đi khám ngay.";
+                case "home_monitor" -> "Có thể theo dõi sát tại nhà trong thời gian ngắn. Nếu triệu chứng tăng hoặc xuất hiện dấu hiệu nguy hiểm, hãy đi khám ngay.";
                 default -> sameDayAnswer(LocalTime.now(ZONE));
             };
             var result = triageAnswer(decision.urgency(), id, answer, List.of(), ownedPets, selected, details);

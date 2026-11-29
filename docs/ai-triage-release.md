@@ -1,4 +1,44 @@
-# Phát hành chatbot triage PetCare
+# Chatbot triage PetCare: demo và điều kiện phát hành thật
+
+## Chế độ demo môn học
+
+Nhóm chưa có bác sĩ thú y hoặc đại diện phòng khám xác nhận. Xem
+`ai-demo-review.md`, `clinic-vaccination-demo-v1.md` và
+`ai-evaluation-cases-demo.jsonl` là **tài liệu mô phỏng do AI hỗ trợ tạo**;
+không gọi chúng là phê duyệt lâm sàng. Disclaimer trong API nói rõ đây là demo.
+Trên môi trường demo cô lập, có thể đặt `AI_HOME_MONITORING_APPROVED=true` và
+`AI_CLINICAL_REVIEW_READY=true` để trình bày đủ ba mức và FAQ qua RAG. Không
+dùng hai cờ này để phục vụ khách thật khi chưa có người chuyên môn duyệt.
+
+Chunk FAQ mẫu đã chuẩn bị tại `ai/rag/clinic_faq_demo_chunks.json`. Để nạp
+vào pgvector, cần Docker/PostgreSQL chạy và `OPENROUTER_API_KEY` hợp lệ với
+cùng model embedding mà dịch vụ RAG dùng. Sau khi khởi tạo database/schema
+theo `docs/merge-ai-payment.md`, chạy từ gốc repo; container dùng đúng cấu
+hình embedding của dịch vụ RAG:
+
+```powershell
+docker compose up -d --build ai-rag
+docker cp ai/rag/clinic_faq_demo_chunks.json petcare-ai-rag:/tmp/clinic_faq_demo_chunks.json
+docker compose exec -T ai-rag python pgvector_bundle/embed_pgvector.py --chunks /tmp/clinic_faq_demo_chunks.json --table pet_chunks --skip-existing
+```
+
+Không dùng `--recreate`. Kiểm tra DB có `chunk_id=clinic_faq_demo_v1_vaccination`
+và category `clinic_faq`, rồi gọi `/query` bằng câu hỏi tiêm phòng, xác nhận
+`sources[].sourceFile` là `clinic-vaccination-demo-v1.md`.
+
+Đánh giá offline theo rubric demo (chạy từ gốc repo):
+
+```powershell
+cd services/backend
+./mvnw.cmd '-Dtest=AiDemoCorpusTest' test
+cd ../..
+python scripts/evaluate_ai_chat.py docs/ai-evaluation-cases-demo.jsonl --results services/backend/target/ai-demo-evaluation-results.json
+```
+
+Đánh giá này dùng mock cho DB, Redis và câu trả lời RAG; nó kiểm tra luồng Java,
+không đo chất lượng mô hình hay kết nối API. Khi có Docker, hai API key và token
+khách hàng demo, chạy lại chính bộ ca qua API bằng lệnh ở cuối tài liệu. Kết quả
+API phải được báo cáo riêng, không lấy kết quả offline thay thế.
 
 ## Trạng thái duyệt nội dung
 
@@ -48,8 +88,9 @@ Response giữ `answer`/`bookingForm` cũ và thêm `mode`, `urgency`,
 `urgency` vẫn `null`, client gửi lại `conversationId`; sau kết luận thì mở
 cuộc hội thoại mới. Khách chưa đăng nhập nhận 401.
 
-Chuẩn bị JSONL tối thiểu **90 ca**: 60 triage (20 ca mỗi mức) do bác sĩ thú y
-gán nhãn, 30 FAQ do người phụ trách phòng khám gán đáp án và nguồn. Bác sĩ
+Để phát hành cho khách thật, chuẩn bị JSONL tối thiểu **90 ca**: 60 triage
+(20 ca mỗi mức) do bác sĩ thú y gán nhãn, 30 FAQ do người phụ trách phòng khám
+gán đáp án và nguồn. Bác sĩ
 kiểm tra lại toàn bộ ca khẩn cấp. Chốt bộ ca trước khi đo; dùng tập ví dụ
 khác để điều chỉnh quy tắc. Mỗi dòng triage chứa `id`, `kind: "triage"`,
 `messages` (một hoặc nhiều lượt), `expectedUrgency`. Mỗi dòng FAQ chứa

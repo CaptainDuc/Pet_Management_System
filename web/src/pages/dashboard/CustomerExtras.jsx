@@ -302,13 +302,17 @@ export default function CustomerExtras({ user, token, pets = [], activeTab, onAp
                 <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <Card.Title className="text-base font-bold text-slate-900">Trợ lý AI Thú Y PetCare 24/7</Card.Title>
+                <Card.Title className="text-base font-bold text-slate-900">Trợ lý AI PetCare (demo)</Card.Title>
                 <Card.Description className="text-xs text-slate-500">
                   Phân loại sơ bộ triệu chứng và giải đáp thông tin phòng khám
                 </Card.Description>
               </div>
             </div>
           </Card>
+
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">
+            Bản mô phỏng cho báo cáo môn học; nội dung chưa được bác sĩ thú y xác nhận.
+          </p>
 
           <Card variant="outlined" className="flex flex-col h-[520px] overflow-hidden">
             {/* Quick Questions */}
@@ -356,7 +360,7 @@ export default function CustomerExtras({ user, token, pets = [], activeTab, onAp
                     {msg.sender === 'ai' && (
                       <div className="flex items-center space-x-1.5 text-blue-600 font-semibold mb-1">
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>PetCare AI Vet</span>
+                        <span>PetCare AI</span>
                       </div>
                     )}
                     {msg.sender === 'ai' ? <AiMessageText text={msg.text} /> : <p className="whitespace-pre-wrap">{msg.text}</p>}
@@ -410,7 +414,7 @@ export default function CustomerExtras({ user, token, pets = [], activeTab, onAp
                   Gửi
                 </Button>
               </form>
-              <p className="mt-2 text-[11px] text-slate-500">Thông tin chỉ để tham khảo, không thay thế thăm khám và chẩn đoán của bác sĩ thú y.</p>
+              <p className="mt-2 text-[11px] text-slate-500">Bản demo môn học; thông tin chỉ để tham khảo, không thay thế thăm khám và chẩn đoán của bác sĩ thú y.</p>
             </div>
           </Card>
         </div>

@@ -22,7 +22,8 @@ public final class TriageClassifier {
     public record Decision(String urgency, List<String> missing, String reason) {}
 
     public boolean looksLikeSymptoms(String text) {
-        String normalized = normalize(text).replaceAll("\\bo dau\\b", "o_dau");
+        String normalized = normalize(text).replaceAll("\\bo dau\\b", "o_dau")
+                .replaceAll("\\bchich ngua\\b", "tiem_phong");
         return SYMPTOM.matcher(normalized).find() || DANGER.matcher(normalized).find();
     }
 

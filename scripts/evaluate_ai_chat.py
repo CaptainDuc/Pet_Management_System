@@ -1,4 +1,4 @@
-"""Evaluate a clinician-labelled JSONL set against the authenticated chat API.
+"""Evaluate a labelled JSONL set against the authenticated chat API or offline results.
 
 Each line: {"id":"t01","kind":"triage","messages":["..."],
 "expectedUrgency":"emergency"} or {"id":"f01","kind":"faq",
@@ -74,17 +74,28 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cases", type=Path)
     parser.add_argument("--base-url", default="http://localhost:8000/api/v1")
+    parser.add_argument("--results", type=Path, help="Offline component results from AiDemoCorpusTest; not an API evaluation")
     args = parser.parse_args()
-    token = os.environ.get("PETCARE_EVAL_TOKEN")
-    if not token:
-        parser.error("Set PETCARE_EVAL_TOKEN to a valid customer access token")
     labelled = [json.loads(line) for line in args.cases.read_text(encoding="utf-8").splitlines() if line.strip()]
-    results = []
-    for case in labelled:
-        result = run_case(case, args.base_url, token)
-        result["id"] = case["id"]
-        results.append(result)
+    if args.results:
+        results = json.loads(args.results.read_text(encoding="utf-8"))
+        if [case["id"] for case in labelled] != [result["id"] for result in results]:
+            parser.error("Offline result IDs do not match the labelled corpus")
+    else:
+        token = os.environ.get("PETCARE_EVAL_TOKEN")
+        if not token:
+            parser.error("Set PETCARE_EVAL_TOKEN to a valid customer access token")
+        results = []
+        for case in labelled:
+            result = run_case(case, args.base_url, token)
+            result["id"] = case["id"]
+            results.append(result)
     report = score(results)
+    report["evaluationMode"] = "offline_component_demo" if args.results else "authenticated_api"
+    report["labelOrigin"] = "ai_authored_demo" if all(
+        case.get("labelOrigin") == "ai_authored_demo" for case in labelled) else "mixed_or_unrecorded"
+    report["clinicalValidation"] = False
+    report["ragNetworkCalled"] = not bool(args.results)
     report["cases"] = results
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report["pass"] else 1

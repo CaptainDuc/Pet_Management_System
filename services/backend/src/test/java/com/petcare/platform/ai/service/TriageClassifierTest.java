@@ -66,5 +66,6 @@ class TriageClassifierTest {
 
     @Test void locationQuestionIsNotPainSymptom() {
         assertThat(triage.looksLikeSymptoms("Địa chỉ phòng khám ở đâu?")).isFalse();
+        assertThat(triage.looksLikeSymptoms("Lịch chích ngừa cho mèo?")).isFalse();
     }
 }

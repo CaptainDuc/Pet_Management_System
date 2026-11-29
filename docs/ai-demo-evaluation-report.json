@@ -1,0 +1,577 @@
+{
+  "triageCases": 60,
+  "faqCases": 30,
+  "labels": {
+    "emergency": 20,
+    "same_day": 20,
+    "home_monitor": 20
+  },
+  "confusionMatrix": {
+    "emergency": {
+      "emergency": 20,
+      "same_day": 0,
+      "home_monitor": 0
+    },
+    "same_day": {
+      "emergency": 0,
+      "same_day": 20,
+      "home_monitor": 0
+    },
+    "home_monitor": {
+      "emergency": 0,
+      "same_day": 0,
+      "home_monitor": 20
+    }
+  },
+  "unclassified": 0,
+  "emergencyRecall": 1.0,
+  "triageAccuracy": 1.0,
+  "faqCorrectWithSource": 1.0,
+  "pass": true,
+  "evaluationMode": "offline_component_demo",
+  "labelOrigin": "ai_authored_demo",
+  "clinicalValidation": false,
+  "ragNetworkCalled": false,
+  "cases": [
+    {
+      "id": "emergency-01",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-02",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-03",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-04",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-05",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-06",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-07",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-08",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-09",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-10",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-11",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-12",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-13",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-14",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-15",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-16",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-17",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-18",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-19",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "emergency-20",
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency"
+    },
+    {
+      "id": "same_day-01",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-02",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-03",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-04",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-05",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-06",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-07",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-08",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-09",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-10",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-11",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-12",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-13",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-14",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-15",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-16",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-17",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-18",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-19",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "same_day-20",
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day"
+    },
+    {
+      "id": "home_monitor-01",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-02",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-03",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-04",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-05",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-06",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-07",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-08",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-09",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-10",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-11",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-12",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-13",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-14",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-15",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-16",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-17",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-18",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-19",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "home_monitor-20",
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor"
+    },
+    {
+      "id": "hours-01",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "hours-02",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "hours-03",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "hours-04",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "hours-05",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "hours-06",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "hours-07",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "hours-08",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "hours-09",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "hours-10",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "price-01",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "price-02",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "price-03",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "price-04",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "price-05",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "price-06",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "price-07",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "price-08",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "price-09",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "price-10",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "vaccine-01",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "vaccine-02",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "vaccine-03",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "vaccine-04",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "vaccine-05",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "vaccine-06",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "vaccine-07",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "vaccine-08",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "vaccine-09",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    },
+    {
+      "id": "vaccine-10",
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true
+    }
+  ]
+}

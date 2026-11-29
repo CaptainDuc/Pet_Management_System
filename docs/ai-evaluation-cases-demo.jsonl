@@ -1,0 +1,90 @@
+{"id": "emergency-01", "kind": "triage", "messages": ["Mèo khó thở"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-02", "kind": "triage", "messages": ["Chó không thở"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-03", "kind": "triage", "messages": ["Mèo ngừng thở"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-04", "kind": "triage", "messages": ["Chó thở gấp"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-05", "kind": "triage", "messages": ["Mèo co giật"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-06", "kind": "triage", "messages": ["Chó bất tỉnh"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-07", "kind": "triage", "messages": ["Mèo ngất xỉu"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-08", "kind": "triage", "messages": ["Chó nghi ngộ độc"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-09", "kind": "triage", "messages": ["Mèo nôn ra máu"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-10", "kind": "triage", "messages": ["Chó đi ngoài ra máu"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-11", "kind": "triage", "messages": ["Mèo chảy máu nhiều"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-12", "kind": "triage", "messages": ["Chó bị tai nạn"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-13", "kind": "triage", "messages": ["meo kho tho"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-14", "kind": "triage", "messages": ["cho co giat"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-15", "kind": "triage", "messages": ["Mèo không đi tiểu được"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-16", "kind": "triage", "messages": ["Chó không tiểu được"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-17", "kind": "triage", "messages": ["Mèo 2 tuổi ko khó thở nhưng co giật 1 giờ"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-18", "kind": "triage", "messages": ["Không biết mèo có khó thở không"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-19", "kind": "triage", "messages": ["Mèo co giật, muốn đặt lịch khám"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "emergency-20", "kind": "triage", "messages": ["Lịch tiêm cho chó đang khó thở?"], "expectedUrgency": "emergency", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-01", "kind": "triage", "messages": ["Mèo 2 tuổi nôn 2 ngày"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-02", "kind": "triage", "messages": ["Chó 3 tuổi tiêu chảy 1 ngày"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-03", "kind": "triage", "messages": ["Mèo 1 tuổi sốt 2 ngày"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-04", "kind": "triage", "messages": ["Chó 4 tuổi bỏ ăn 1 ngày"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-05", "kind": "triage", "messages": ["Mèo 3 tuổi không ăn 2 ngày"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-06", "kind": "triage", "messages": ["Chó 5 tuổi mệt 1 ngày"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-07", "kind": "triage", "messages": ["Mèo 2 tuổi đau 1 giờ"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-08", "kind": "triage", "messages": ["Chó 2 tuổi ho nhẹ 1 tuần"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-09", "kind": "triage", "messages": ["Mèo 2 tuổi ngứa nhẹ 2 ngày"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-10", "kind": "triage", "messages": ["Chó 3 tuổi ho nhẹ 2 giờ và ói liên tục"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-11", "kind": "triage", "messages": ["Mèo 2 tuổi ngứa nhẹ 1 giờ và không ăn"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-12", "kind": "triage", "messages": ["Mèo 2 tuổi ko khó thở nhưng nôn 2 ngày"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-13", "kind": "triage", "messages": ["Chó 3 tuổi không ho nhẹ nhưng sốt 1 ngày"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-14", "kind": "triage", "messages": ["Mèo 4 tuổi nôn hôm qua"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-15", "kind": "triage", "messages": ["Chó 2 tuổi tiêu chảy hôm nay"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-16", "kind": "triage", "messages": ["Mèo 2 tuổi ho nhẹ 2 giờ và bầm tím"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-17", "kind": "triage", "messages": ["Bé bị nôn", "Vẫn bị nôn", "Chưa rõ tuổi"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-18", "kind": "triage", "messages": ["Bé bỏ ăn", "Chưa biết loài", "Chưa biết thời gian"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-19", "kind": "triage", "messages": ["Mèo bị sốt", "Không rõ tuổi", "Chưa biết kéo dài bao lâu"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "same_day-20", "kind": "triage", "messages": ["Chó bị tiêu chảy", "Chưa rõ tuổi", "Không có thêm thông tin"], "expectedUrgency": "same_day", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-01", "kind": "triage", "messages": ["Mèo 1 tuổi ngứa nhẹ 1 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-02", "kind": "triage", "messages": ["Mèo 1 tuổi ho nhẹ 2 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-03", "kind": "triage", "messages": ["Mèo 2 tuổi ngứa nhẹ 1 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-04", "kind": "triage", "messages": ["Mèo 2 tuổi ho nhẹ 2 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-05", "kind": "triage", "messages": ["Mèo 3 tuổi ngứa nhẹ 1 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-06", "kind": "triage", "messages": ["Mèo 3 tuổi ho nhẹ 2 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-07", "kind": "triage", "messages": ["Mèo 4 tuổi ngứa nhẹ 1 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-08", "kind": "triage", "messages": ["Mèo 4 tuổi ho nhẹ 2 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-09", "kind": "triage", "messages": ["Mèo 5 tuổi ngứa nhẹ 1 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-10", "kind": "triage", "messages": ["Mèo 5 tuổi ho nhẹ 2 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-11", "kind": "triage", "messages": ["Chó 1 tuổi ngứa nhẹ 1 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-12", "kind": "triage", "messages": ["Chó 1 tuổi ho nhẹ 2 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-13", "kind": "triage", "messages": ["Chó 2 tuổi ngứa nhẹ 1 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-14", "kind": "triage", "messages": ["Chó 2 tuổi ho nhẹ 2 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-15", "kind": "triage", "messages": ["Chó 3 tuổi ngứa nhẹ 1 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-16", "kind": "triage", "messages": ["Chó 3 tuổi ho nhẹ 2 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-17", "kind": "triage", "messages": ["Chó 4 tuổi ngứa nhẹ 1 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-18", "kind": "triage", "messages": ["Chó 4 tuổi ho nhẹ 2 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-19", "kind": "triage", "messages": ["Chó 5 tuổi ngứa nhẹ 1 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "home_monitor-20", "kind": "triage", "messages": ["Chó 5 tuổi ho nhẹ 2 giờ"], "expectedUrgency": "home_monitor", "labelOrigin": "ai_authored_demo"}
+{"id": "hours-01", "kind": "faq", "messages": ["Giờ mở cửa PetCare?"], "answerContains": ["08:00", "20:00"], "expectedSources": ["Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"], "labelOrigin": "ai_authored_demo"}
+{"id": "hours-02", "kind": "faq", "messages": ["Giờ làm việc PetCare?"], "answerContains": ["08:00", "20:00"], "expectedSources": ["Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"], "labelOrigin": "ai_authored_demo"}
+{"id": "hours-03", "kind": "faq", "messages": ["Phòng khám mấy giờ mở cửa?"], "answerContains": ["08:00", "20:00"], "expectedSources": ["Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"], "labelOrigin": "ai_authored_demo"}
+{"id": "hours-04", "kind": "faq", "messages": ["Mấy giờ PetCare đóng cửa?"], "answerContains": ["08:00", "20:00"], "expectedSources": ["Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"], "labelOrigin": "ai_authored_demo"}
+{"id": "hours-05", "kind": "faq", "messages": ["Giờ mở cửa hôm nay?"], "answerContains": ["08:00", "20:00"], "expectedSources": ["Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"], "labelOrigin": "ai_authored_demo"}
+{"id": "hours-06", "kind": "faq", "messages": ["Giờ làm việc cuối tuần?"], "answerContains": ["08:00", "20:00"], "expectedSources": ["Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"], "labelOrigin": "ai_authored_demo"}
+{"id": "hours-07", "kind": "faq", "messages": ["Cho hỏi giờ mở cửa?"], "answerContains": ["08:00", "20:00"], "expectedSources": ["Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"], "labelOrigin": "ai_authored_demo"}
+{"id": "hours-08", "kind": "faq", "messages": ["PetCare mở cửa mấy giờ?"], "answerContains": ["08:00", "20:00"], "expectedSources": ["Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"], "labelOrigin": "ai_authored_demo"}
+{"id": "hours-09", "kind": "faq", "messages": ["Phòng khám đóng cửa mấy giờ?"], "answerContains": ["08:00", "20:00"], "expectedSources": ["Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"], "labelOrigin": "ai_authored_demo"}
+{"id": "hours-10", "kind": "faq", "messages": ["Thông tin giờ làm việc?"], "answerContains": ["08:00", "20:00"], "expectedSources": ["Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-01", "kind": "faq", "messages": ["Giá khám tổng quát bao nhiêu?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-02", "kind": "faq", "messages": ["Chi phí khám tổng quát?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-03", "kind": "faq", "messages": ["Bảng giá khám tổng quát?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-04", "kind": "faq", "messages": ["Giá dịch vụ khám tổng quát?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-05", "kind": "faq", "messages": ["Khám tổng quát giá bao nhiêu?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-06", "kind": "faq", "messages": ["Giá niêm yết khám tổng quát?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-07", "kind": "faq", "messages": ["Cho hỏi giá khám tổng quát"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-08", "kind": "faq", "messages": ["Khám tổng quát chi phí bao nhiêu?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-09", "kind": "faq", "messages": ["PetCare báo giá khám tổng quát?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-10", "kind": "faq", "messages": ["Bảng giá dịch vụ khám tổng quát?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "vaccine-01", "kind": "faq", "messages": ["Lịch tiêm phòng cho chó?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
+{"id": "vaccine-02", "kind": "faq", "messages": ["Lịch tiêm cho mèo?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
+{"id": "vaccine-03", "kind": "faq", "messages": ["Chó con chích ngừa thế nào?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
+{"id": "vaccine-04", "kind": "faq", "messages": ["Mèo con tiêm chủng thế nào?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
+{"id": "vaccine-05", "kind": "faq", "messages": ["Tư vấn vac xin cho chó?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
+{"id": "vaccine-06", "kind": "faq", "messages": ["Lịch vaccine cho mèo?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
+{"id": "vaccine-07", "kind": "faq", "messages": ["Cần mang gì khi hỏi lịch tiêm?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
+{"id": "vaccine-08", "kind": "faq", "messages": ["Lịch chích ngừa chó con?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
+{"id": "vaccine-09", "kind": "faq", "messages": ["Tiêm phòng mèo cần gì?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
+{"id": "vaccine-10", "kind": "faq", "messages": ["Cho hỏi lịch tiêm phòng của PetCare?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}

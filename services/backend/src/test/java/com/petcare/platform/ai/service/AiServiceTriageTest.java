@@ -62,6 +62,16 @@ class AiServiceTriageTest {
         assertThat(result.get("sources").toString()).contains("clinic-vaccination-v1.md");
     }
 
+    @Test void unavailableClinicRagFallsBackWithoutInventingASource() {
+        when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
+        when(existingAi.askApprovedClinicFaq("Lịch tiêm phòng cho chó con?"))
+                .thenReturn(java.util.Map.of("status", "error", "answer", "RAG unavailable"));
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, false, true);
+        var result = readyAi.respond(user, "Lịch tiêm phòng cho chó con?", conversation, null);
+        assertThat(result.get("answer").toString()).contains("chưa có lịch tiêm");
+        assertThat(result.get("sources")).isEqualTo(List.of());
+    }
+
     @Test void lostConversationStateEscalatesInsteadOfTreatingFollowUpAsFaq() {
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
         when(store.load(user, conversation)).thenThrow(new IllegalStateException("Redis unavailable"));

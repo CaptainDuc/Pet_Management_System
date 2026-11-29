@@ -1,0 +1,12 @@
+[
+  {
+    "id": "clinic_faq_demo_v1_vaccination",
+    "content": "FAQ tiêm phòng mô phỏng cho báo cáo môn học. Lịch tiêm cho chó và mèo phụ thuộc loài, tuổi, các mũi đã tiêm, tình trạng sức khỏe và quy định tại địa phương. Khách nên mang sổ tiêm và đặt lịch để bác sĩ thú y kiểm tra rồi lập lịch cá thể. Không đưa ngày tiêm, số mũi hay liều lượng cụ thể từ FAQ này. Đây không phải chỉ định y khoa.",
+    "metadata": {
+      "category": "clinic_faq",
+      "source_file": "clinic-vaccination-demo-v1.md",
+      "species": null,
+      "Header_1": "FAQ tiêm phòng mô phỏng"
+    }
+  }
+]
