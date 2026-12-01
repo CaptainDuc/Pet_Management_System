@@ -62,6 +62,8 @@ class TriageClassifierTest {
 
     @Test void commonNotEatingPhraseIsRecognizedAsSymptom() {
         assertThat(triage.looksLikeSymptoms("Mèo không ăn 2 ngày")).isTrue();
+        assertThat(triage.looksLikeSymptoms("bé cún của mình bị biếng ăn rụng lông nhiều")).isTrue();
+        assertThat(triage.looksLikeSymptoms("Chó ăn ít và rụng lông")).isTrue();
     }
 
     @Test void locationQuestionIsNotPainSymptom() {

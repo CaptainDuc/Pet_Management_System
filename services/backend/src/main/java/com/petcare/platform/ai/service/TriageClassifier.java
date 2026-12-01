@@ -12,7 +12,7 @@ public final class TriageClassifier {
     private static final Pattern DANGER = Pattern.compile(
             "\\b(kho tho|khong tho|ngung tho|tho gap|co giat|bat tinh|ngat xiu|ngo doc|non ra mau|di ngoai ra mau|chay mau nhieu|tai nan|khong di tieu duoc|khong tieu duoc)\\b");
     private static final Pattern SYMPTOM = Pattern.compile(
-            "\\b(non|oi|tieu chay|ngua|bo an|khong an|ho|met|sot|dau|kho tho|khong tho|co giat|ngo doc|chay mau|bat tinh)\\b");
+            "\\b(non|oi|tieu chay|ngua|bo an|khong an|bieng an|an it|rung long|ho|met|sot|dau|kho tho|khong tho|co giat|ngo doc|chay mau|bat tinh)\\b");
     private static final Pattern AGE = Pattern.compile("\\b\\d+\\s*(tuoi|thang tuoi|thang)\\b");
     private static final Pattern DURATION = Pattern.compile(
             "\\b(\\d+\\s*(gio|ngay|tuan)|tu sang|hom nay|hom qua|moi bat dau)\\b");

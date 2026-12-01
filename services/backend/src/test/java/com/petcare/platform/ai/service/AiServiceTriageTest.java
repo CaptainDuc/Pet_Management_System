@@ -51,6 +51,14 @@ class AiServiceTriageTest {
         verifyNoInteractions(existingAi);
     }
 
+    @Test void poorAppetiteAndHairLossAskForMissingTriageDetails() {
+        when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
+        var result = ai.respond(user, "bé cún của mình bị biếng ăn rụng lông nhiều", null, null);
+        assertThat(result.get("mode")).isEqualTo("triage");
+        assertThat(result.get("urgency")).isNull();
+        assertThat(result.get("followUpQuestions")).isEqualTo(List.of("tuổi", "thời gian triệu chứng kéo dài"));
+    }
+
     @Test void approvedVaccinationFaqUsesClinicRagSource() {
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
         when(existingAi.askApprovedClinicFaq("Lịch tiêm phòng cho chó con?"))
