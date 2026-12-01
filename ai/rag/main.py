@@ -189,7 +189,7 @@ def _run_search(conn, query_vector, params, top_k):
     conditions = []
     if params:
         if params.get("species_values"):
-            conditions.append("species = ANY(%s)")
+            conditions.append("(species IS NULL OR species = ANY(%s))")
         if params.get("category"):
             conditions.append("category = %s")
     where_sql = "WHERE " + " AND ".join(conditions) if conditions else ""

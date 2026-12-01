@@ -8,5 +8,25 @@
       "species": null,
       "Header_1": "FAQ tiêm phòng mô phỏng"
     }
+  },
+  {
+    "id": "clinic_faq_demo_v1_chich_ngua",
+    "content": "Chó con chích ngừa thế nào? Lịch chích ngừa chó con ra sao? Chích ngừa là tiêm phòng. Đây là FAQ mô phỏng: hãy mang sổ tiêm và đặt lịch để bác sĩ thú y kiểm tra tuổi, sức khỏe, các mũi đã tiêm rồi lập lịch riêng. FAQ này không có ngày tiêm, số mũi hay liều lượng cụ thể.",
+    "metadata": {
+      "category": "clinic_faq",
+      "source_file": "clinic-vaccination-demo-v1.md",
+      "species": null,
+      "Header_1": "Chích ngừa chó con — FAQ demo"
+    }
+  },
+  {
+    "id": "clinic_faq_demo_v1_vac_xin",
+    "content": "Tư vấn vac xin, vaccine cho chó hoặc mèo. Vac xin là vắc xin tiêm phòng. Lịch tiêm phụ thuộc loài, tuổi, lịch sử tiêm và tình trạng sức khỏe. Hãy mang sổ tiêm đến phòng khám để bác sĩ thú y lập lịch cá thể. Đây là dữ liệu mô phỏng môn học, không phải chỉ định về ngày tiêm, số mũi hoặc liều lượng.",
+    "metadata": {
+      "category": "clinic_faq",
+      "source_file": "clinic-vaccination-demo-v1.md",
+      "species": null,
+      "Header_1": "Vac xin và vaccine — FAQ demo"
+    }
   }
 ]

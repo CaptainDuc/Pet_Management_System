@@ -66,7 +66,8 @@ def run_case(case, base_url, token):
         actual_sources = {source.get("sourceFile") for source in result.get("sources") or []}
         return {"kind": "faq", "answerOk": bool(expected_words) and all(
             word.casefold() in answer for word in expected_words),
-            "sourceOk": bool(expected_sources) and set(expected_sources).issubset(actual_sources)}
+            "sourceOk": bool(expected_sources) and set(expected_sources).issubset(actual_sources),
+            "actualAnswer": result.get("answer"), "actualSources": sorted(source for source in actual_sources if source)}
     raise ValueError(f"Unknown case kind: {case['kind']}")
 
 

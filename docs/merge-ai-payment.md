@@ -51,8 +51,9 @@ Kiểm tra nội bộ bằng `docker compose exec -T ai-rag python -c "import ur
 hỏi thử một câu để kiểm chứng nhà cung cấp AI hoạt động. Container đang chạy
 không có nghĩa là mô hình AI đã sẵn sàng.
 
-Máy kiểm tra hiện đã tạo database `pet_rag` và bảng trống, chưa cấu hình hai key
-và chưa ingest. Vì vậy health RAG báo `degraded` đúng trạng thái thực tế.
+Trạng thái trên máy thay đổi theo Docker volume và `.env`; không suy ra RAG đã
+sẵn sàng chỉ từ việc container chạy. Xem báo cáo demo hiện tại trong
+`docs/ai-demo-evaluation-summary.md`.
 
 ## Dữ liệu lịch và thanh toán
 
