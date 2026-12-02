@@ -6,6 +6,7 @@ import PasswordInput from '../../components/auth/PasswordInput';
 import SubmitButton from '../../components/auth/SubmitButton';
 import FormError from '../../components/auth/FormError';
 import { useAuth } from '../../context/AuthContext';
+import { rememberLogin } from '../../api/authStorage';
 
 export default function LoginPage({ onNavigate, onSuccess }) {
   const { login } = useAuth();
@@ -16,6 +17,7 @@ export default function LoginPage({ onNavigate, onSuccess }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [generalError, setGeneralError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [remember, setRemember] = useState(rememberLogin);
 
   const emailRef = useRef(null);
 
@@ -59,7 +61,7 @@ export default function LoginPage({ onNavigate, onSuccess }) {
     setGeneralError('');
 
     try {
-      const authData = await login(formData);
+      const authData = await login(formData, remember);
       if (onSuccess) {
         onSuccess(authData);
       }
@@ -129,6 +131,10 @@ export default function LoginPage({ onNavigate, onSuccess }) {
           />
         </div>
 
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm text-[#273172]">
+          <input type="checkbox" name="rememberLogin" checked={remember} onChange={event => setRemember(event.target.checked)} disabled={loading} className="h-5 w-5 accent-[#273172]" />
+          Ghi nhớ đăng nhập
+        </label>
         <div className="pt-2">
           <SubmitButton loading={loading} disabled={loading}>
             Đăng nhập

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Award, CheckCircle, CheckCircle2, Sparkles, Send, RefreshCw, TrendingUp, Gift } from 'lucide-react';
-import { Card, Input, Button, Badge } from '../../design-system/components';
+import { Award, CheckCircle2, Sparkles, Send, RefreshCw, Gift } from 'lucide-react';
+import { Card, Input, Button } from '../../design-system/components';
 import AiMessageText from '../../components/AiMessageText';
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
@@ -18,12 +18,14 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
   });
   const [tierBenefits, setTierBenefits] = useState([]);
   const [loyaltyLoading, setLoyaltyLoading] = useState(false);
+  const [loyaltyError, setLoyaltyError] = useState('');
+  const [loyaltyLoaded, setLoyaltyLoaded] = useState(false);
 
   // AI Chat state
   const [aiMessages, setAiMessages] = useState([
     {
       sender: 'ai',
-      text: 'Xin chào bạn! Tôi là Trợ lý AI Bác sĩ Thú y PetCare. Bạn đang quan sát thấy thú cưng có triệu chứng gì bất thường, hoặc cần tư vấn chăm sóc không?'
+      text: 'Chào bạn! Mình có thể giúp tìm dịch vụ, xem thông tin cơ sở và gợi ý một buổi hẹn chăm sóc phù hợp cho bé.'
     }
   ]);
   const [aiInput, setAiInput] = useState('');
@@ -44,6 +46,7 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
   const fetchLoyalty = async () => {
     if (!token) return;
     setLoyaltyLoading(true);
+    setLoyaltyError('');
     try {
       const [meRes, discountRes, nextTierRes, tiersRes] = await Promise.all([
         fetch(`${API_BASE}/loyalty/me`, {
@@ -63,6 +66,7 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
       const [meData, discountData, nextTierData, tiersData] = await Promise.all([
         meRes.json(), discountRes.json(), nextTierRes.json(), tiersRes.json()
       ]);
+      if (![meRes, discountRes, nextTierRes, tiersRes].every(response => response.ok)) throw new Error('Chưa tải được điểm thưởng. Vui lòng thử lại.');
 
       if (onApiLog) {
         onApiLog({ status: meRes.status, data: meData, label: 'loyalty/me' });
@@ -103,19 +107,18 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
       }
 
       if (tiersRes.ok && tiersData?.data) {
-        const currentTierConfig = tiersData.data.find(t => t.name === loyaltyData.tier);
-        if (currentTierConfig) {
-          setTierBenefits(currentTierConfig.benefits || []);
-        }
+        const currentTierConfig = tiersData.data.find(t => t.name === meData.data?.tier);
+        setTierBenefits(currentTierConfig?.benefits || []);
       }
+      setLoyaltyLoaded(true);
     } catch (err) {
-      console.warn('Loyalty fetch error:', err);
+      setLoyaltyError(err.message || 'Chưa tải được điểm thưởng.');
     } finally {
       setLoyaltyLoading(false);
     }
   };
 
-  useEffect(() => { if (activeTab === "loyalty") fetchLoyalty(); }, [activeTab, token, loyaltyData.tier]);
+  useEffect(() => { if (activeTab === "loyalty") fetchLoyalty(); }, [activeTab, token]);
   // Handle AI Chat submission
   const handleSendAi = async (customPrompt) => {
     const q = customPrompt || aiInput;
@@ -158,129 +161,16 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
     }
   };
 
-  const handleRedeemVoucher = (voucherName, pointsCost) => {
-    if (loyaltyData.points < pointsCost) {
-      alert('Bạn không đủ điểm thưởng để đổi ưu đãi này.');
-      return;
-    }
-    setLoyaltyData(prev => ({ ...prev, points: prev.points - pointsCost }));
-    setRedeemedVouchers(prev => [...prev, voucherName]);
-    alert(`Chúc mừng bạn đã đổi thành công "${voucherName}"! Mã ưu đãi đã được lưu vào ví voucher.`);
-  };
-
   return (<div className="space-y-6">
       {/* TAB 3: TÍCH ĐIỂM & HẠNG THÀNH VIÊN */}
-      {activeTab === 'loyalty' && (
-        <div className="space-y-6">
-          <Card variant="outlined" padding="lg" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <Card.Title className="flex items-center space-x-2 text-base font-bold text-[var(--color-fg-primary)]">
-                <span className="w-8 h-8 rounded-xl bg-[var(--color-role-customer-bg)] text-[var(--color-role-customer-text)] flex items-center justify-center font-bold">⭐</span>
-                <span>Điểm thưởng & Hạng thẻ VIP</span>
-              </Card.Title>
-              <Card.Description className="text-xs text-[var(--color-fg-tertiary)] mt-1">
-                Tích lũy 1 điểm cho mỗi 10.000 đ chi tiêu tại PetCare để nâng hạng thẻ và nhận ưu đãi tự động
-              </Card.Description>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loyaltyLoading ? 'animate-spin' : ''}`} />}
-              onClick={fetchLoyalty}
-            >
-              Cập nhật điểm
-            </Button>
-          </Card>
-
-          {/* Membership Card Preview */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="md:col-span-1">
-              <Card variant="filled" padding="lg" className="relative overflow-hidden bg-[var(--gradient-peach)] text-white shadow-[var(--shadow-card-lg)] border border-[var(--color-role-customer-border)]/40">
-                <div className="absolute top-0 right-0 w-36 h-36 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-                <div className="flex justify-between items-start">
-                  <div>
-                    <span className="text-[11px] font-bold tracking-widest uppercase opacity-80">Thẻ Thành Viên</span>
-                    <h3 className="text-xl font-black mt-0.5 tracking-tight">PETCARE {loyaltyData.tier}</h3>
-                  </div>
-                  <Award className="w-8 h-8 text-amber-200" />
-                </div>
-
-                <div className="mt-8">
-                  <span className="text-[11px] opacity-80 block">Điểm khả dụng</span>
-                  <div className="text-3xl font-extrabold tracking-tight">{loyaltyData.points.toLocaleString()} <span className="text-sm font-semibold opacity-90">điểm</span></div>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-white/20 flex justify-between items-center text-xs">
-                  <div>
-                    <span className="text-[10px] opacity-75 block">Chủ sở hữu</span>
-                    <span className="font-semibold">{user?.fullName || 'Khách hàng PetCare'}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-[10px] opacity-75 block">Tích lũy trọn đời</span>
-                    <span className="font-semibold">{loyaltyData.lifetimePoints.toLocaleString()} điểm</span>
-                  </div>
-                </div>
-              </Card>
-            </div>
-
-            <Card variant="outlined" padding="lg" className="md:col-span-2 flex flex-col justify-between">
-              <div>
-                <h4 className="text-sm font-bold text-slate-900 mb-2">Quyền lợi Hạng thẻ {loyaltyData.tier}</h4>
-                {loyaltyData.discountPercent > 0 && (
-                  <div className="mb-4 p-3 bg-[var(--color-role-customer-bg)]/50 border border-[var(--color-role-customer-border)]/50 rounded-lg flex items-center space-x-3">
-                    <Gift className="w-5 h-5 text-[var(--color-role-customer-main)]" />
-                    <div>
-                      <span className="font-semibold text-slate-900">Giảm giá khi đặt lịch: </span>
-                      <span className="text-lg font-bold text-[var(--color-role-customer-main)]">{loyaltyData.discountPercent}%</span>
-                      <span className="text-slate-600 ml-1">cho tất cả dịch vụ</span>
-                    </div>
-                  </div>
-                )}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  {tierBenefits.map((benefit, idx) => (
-                    <Card key={idx} variant="outlined" padding="md" className="bg-slate-50 border-slate-100">
-                      <div className="flex items-center space-x-2.5">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                        <span className="text-slate-700">{benefit}</span>
-                      </div>
-                    </Card>
-                  ))}
-                  {tierBenefits.length === 0 && (
-                    <Card variant="outlined" padding="md" className="bg-slate-50 border-slate-100 col-span-2">
-                      <div className="flex items-center space-x-2.5 text-slate-500">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                        <span>Không có quyền lợi đặc biệt cho hạng này</span>
-                      </div>
-                    </Card>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-4 pt-4 border-t border-slate-100">
-                {loyaltyData.nextTier ? (
-                  <>
-                    <div className="flex justify-between text-xs text-slate-600 mb-1.5 font-medium">
-                      <span>Tiến trình nâng hạng {loyaltyData.nextTier}:</span>
-                      <span>{loyaltyData.points} / {loyaltyData.nextTierPoints} điểm ({loyaltyData.progressPercent}%)</span>
-                    </div>
-                    <div className="w-full bg-[var(--color-neutral-100)] rounded-full h-2.5 overflow-hidden">
-                      <div
-                        className="bg-[var(--color-role-customer-main)] h-2.5 rounded-full transition-all duration-500"
-                        style={{ width: `${Math.min(100, loyaltyData.progressPercent)}%` }}
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex items_center justify-center text-sm text-emerald-600 font-medium py-2">
-                    <TrendingUp className="w-4 h-4 mr-1" />
-                    Bạn đã đạt hạng cao nhất - KIM CƯƠNG!
-                  </div>
-                )}
-              </div>
-            </Card>
-          </div>
-        </div>
-      )}
+      {activeTab === 'loyalty' && <>
+        <div className="pc-heading"><div><h1>Điểm thưởng & Hạng thẻ</h1><p>Theo dõi điểm tích lũy và quyền lợi thành viên của bạn.</p></div><button type="button" className="pc-button pc-button--line" disabled={loyaltyLoading} onClick={fetchLoyalty}><RefreshCw size={16} />Cập nhật điểm</button></div>
+        {loyaltyError && <p className="pc-notice" role="alert">{loyaltyError}</p>}
+        {loyaltyLoading ? <div className="pc-empty" role="status"><Gift /><p>Đang tải điểm thưởng…</p></div> : loyaltyLoaded && !loyaltyError && <>
+          <section className="pc-member-banner"><Award size={42} /><div><h2>Pet Service · {loyaltyData.tier}</h2><p><strong>{loyaltyData.points.toLocaleString('vi-VN')}</strong> điểm khả dụng</p><span>{user?.fullName}</span></div><div className="pc-member-total"><span>Tích lũy trọn đời</span><strong>{loyaltyData.lifetimePoints.toLocaleString('vi-VN')} điểm</strong></div></section>
+          <section className="pc-panel pc-member-benefits"><h2>Quyền lợi thành viên</h2>{loyaltyData.discountPercent > 0 && <p className="pc-member-discount"><Gift size={19} />Ưu đãi hạng thẻ: {loyaltyData.discountPercent}% khi đặt lịch.</p>}{tierBenefits.length ? <ul>{tierBenefits.map((benefit, i) => <li key={i}><CheckCircle2 size={17} />{benefit}</li>)}</ul> : <p className="pc-muted">Chưa có quyền lợi riêng cho hạng thẻ này.</p>}{loyaltyData.nextTier ? <div className="pc-tier-progress"><div><span>Tiến độ lên hạng {loyaltyData.nextTier}</span><strong>{Math.round(loyaltyData.progressPercent)}%</strong></div><progress max="100" value={Math.max(0, Math.min(100, loyaltyData.progressPercent))} aria-label={`Tiến độ lên hạng ${loyaltyData.nextTier}`} /><p className="pc-muted">Mốc tiếp theo: {loyaltyData.nextTierPoints.toLocaleString('vi-VN')} điểm.</p></div> : <p className="pc-muted">Bạn đã đạt hạng thành viên cao nhất.</p>}</section>
+        </>}
+      </>}
 
       {/* TAB 4: TRỢ LÝ AI THÚ Y */}
       {activeTab === 'ai-chat' && (
@@ -291,9 +181,9 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
                 <Sparkles className="w-5 h-5" />
               </div>
               <div>
-                <Card.Title className="text-base font-bold text-slate-900">Trợ lý AI Thú Y PetCare 24/7</Card.Title>
+                <Card.Title className="text-base font-bold text-slate-900">Trợ lý đặt lịch Pet Service</Card.Title>
                 <Card.Description className="text-xs text-slate-500">
-                  Hỏi đáp triệu chứng, sơ cứu ban đầu & lịch tiêm phòng chuẩn thú y
+                  Tìm dịch vụ, tham khảo giá và gợi ý lịch hẹn
                 </Card.Description>
               </div>
             </div>
@@ -306,26 +196,26 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
               <Button
                 variant="ghost"
                 size="xs"
-                onClick={() => handleSendAi('Chó con 2 tháng tuổi nên tiêm phòng mũi gì trước?')}
+                onClick={() => handleSendAi('Tôi muốn đặt Combo cơ bản cho chó, dịch vụ gồm những gì?')}
                 className="whitespace-nowrap"
               >
-                💉 Lịch tiêm phòng chó 2 tháng?
+                Combo chăm sóc
               </Button>
               <Button
                 variant="ghost"
                 size="xs"
-                onClick={() => handleSendAi('Mèo bị nôn bọt trắng và bỏ ăn thì phải làm sao?')}
+                onClick={() => handleSendAi('Có dịch vụ tắm vệ sinh cho mèo không?')}
                 className="whitespace-nowrap"
               >
-                🐱 Mèo nôn bọt trắng & bỏ ăn?
+                Tắm vệ sinh cho mèo
               </Button>
               <Button
                 variant="ghost"
                 size="xs"
-                onClick={() => handleSendAi('Khi đưa mèo đi khám tổng quát, mình cần chuẩn bị gì?')}
+                onClick={() => handleSendAi('Tôi cần chuẩn bị gì khi đưa thú cưng đến sử dụng dịch vụ?')}
                 className="whitespace-nowrap"
               >
-                ✨ Chuẩn bị cho buổi khám?
+                Chuẩn bị cho buổi hẹn
               </Button>
             </div>
 
@@ -345,7 +235,7 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
                     {msg.sender === 'ai' && (
                       <div className="flex items-center space-x-1.5 text-blue-600 font-semibold mb-1">
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>PetCare AI Vet</span>
+                        <span>Pet Service</span>
                       </div>
                     )}
                     {msg.sender === 'ai' ? <AiMessageText text={msg.text} /> : <p className="whitespace-pre-wrap">{msg.text}</p>}
@@ -357,7 +247,7 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
                 <div className="flex justify-start">
                   <div className="bg-[var(--color-neutral-100)] text-[var(--color-fg-tertiary)] rounded-[var(--radius-card-lg)] p-3 text-xs flex items-center space-x-2">
                     <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--color-role-customer-main)]" />
-                    <span>AI đang phân tích triệu chứng và soạn câu trả lời...</span>
+                    <span>Đang tìm thông tin dịch vụ cho bạn...</span>
                   </div>
                 </div>
               )}
@@ -373,7 +263,7 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
                 className="flex items-center space-x-2"
               >
                 <Input
-                  placeholder="Hỏi AI về sức khỏe, triệu chứng của thú cưng..."
+                  placeholder="Bạn muốn tìm dịch vụ hoặc đặt lịch nào?"
                   value={aiInput}
                   onChange={e => setAiInput(e.target.value)}
                   className="flex-1"

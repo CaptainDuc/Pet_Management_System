@@ -1,9 +1,10 @@
+import authStorage from './authStorage';
 const PAYMENT_BASE =
   import.meta.env.VITE_PAYMENT_URL || "http://localhost:8000/api/v1";
 import { refreshAccessToken } from './session';
 
 async function request(endpoint, { method = "GET", body } = {}) {
-  const token = localStorage.getItem("accessToken");
+  const token = authStorage.getItem("accessToken");
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -17,7 +18,7 @@ async function request(endpoint, { method = "GET", body } = {}) {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     if (response.status === 401 && token) {
-      const freshToken = await refreshAccessToken();
+      const freshToken = await refreshAccessToken(token);
       response = await fetch(`${PAYMENT_BASE}${endpoint}`, {
         method,
         headers: { ...headers, Authorization: `Bearer ${freshToken}` },

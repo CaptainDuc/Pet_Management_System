@@ -2,11 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { MessageCircle, RefreshCw, Send, Sparkles, X } from 'lucide-react';
 import AiMessageText from './AiMessageText';
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8080/api/v1';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 
 const INITIAL_MESSAGE = {
   sender: 'ai',
-  text: 'Xin chào! Mình là trợ lý AI thú y PetCare. Ở chế độ khách, mình chỉ tư vấn chẩn đoán, triệu chứng và chăm sóc. Đăng nhập để đặt lịch khám.',
+  text: 'Xin chào! Mình là trợ lý Pet Service. Bạn có thể hỏi thông tin tham khảo về dịch vụ và chăm sóc thú cưng. Đăng nhập để chọn dịch vụ và đặt lịch cho bé nhé.',
 };
 
 export default function PublicAiChat() {
@@ -77,8 +77,8 @@ export default function PublicAiChat() {
                 <Sparkles className="h-4 w-4" />
               </div>
               <div>
-                <p className="text-sm font-semibold text-slate-900">Trợ lý AI Thú y</p>
-                <p className="text-[10px] text-slate-500">Chế độ khách - chỉ chẩn đoán</p>
+                <p className="text-sm font-semibold text-slate-900">Trợ lý Pet Service</p>
+                <p className="text-[10px] text-slate-500">Thông tin tham khảo cho khách</p>
               </div>
             </div>
             <button

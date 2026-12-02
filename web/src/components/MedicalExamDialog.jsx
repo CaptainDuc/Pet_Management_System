@@ -2,55 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Stethoscope, History, Syringe, AlertCircle, CheckCircle, Clock, ChevronDown, ChevronUp, FileText, Calendar, ClipboardList, Plus } from 'lucide-react';
 import { Modal, Button, Badge, Select, Input } from '../design-system/components';
 import { clinicApi, medicalApi } from '../api/clinic';
-
-const PRESCRIPTION_TEMPLATES = [
-  { id: 'tiem-phong-7-benh', name: 'Vắc xin 7 bệnh (Nobivac DHPPi+L)', category: 'Tiêm phòng' },
-  { id: 'tiem-phong-5-benh', name: 'Vắc xin 5 bệnh (Nobivac DHPPi)', category: 'Tiêm phòng' },
-  { id: 'tiem-phong-4-benh', name: 'Vắc xin 4 bệnh (Duramune)', category: 'Tiêm phòng' },
-  { id: 'phong-dai', name: 'Vắc xin phòng dại (Rabisin/Nobivac Rabies)', category: 'Tiêm phòng' },
-  { id: 'khang-sinh-cephalexin', name: 'Kháng sinh Cephalexin 250mg/500mg', category: 'Kháng sinh' },
-  { id: 'khang-sinh-amoxicillin', name: 'Kháng sinh Amoxicillin/Clavulanate', category: 'Kháng sinh' },
-  { id: 'khang-sinh-enrofloxacin', name: 'Kháng sinh Enrofloxacin 50mg/150mg', category: 'Kháng sinh' },
-  { id: 'khang-sinh-doxycycline', name: 'Kháng sinh Doxycycline 100mg', category: 'Kháng sinh' },
-  { id: 'giam-dau-nsaid', name: 'Giảm đau/Chống viêm NSAID (Meloxicam/Carprofen)', category: 'Giảm đau' },
-  { id: 'khang-histamin', name: 'Kháng histamin (Diphenhydramine/Cetirizine)', category: 'Dị ứng' },
-  { id: 'corticoid-dexamethasone', name: 'Corticoid Dexamethasone/Prednisolone', category: 'Corticoid' },
-  { id: 'thuoc-giun-dronecit', name: 'Thuốc giun Drontal/Milbemax (broad-spectrum)', category: 'Tẩy giun' },
-  { id: 'thuoc-giun-milbemycin', name: 'Thuốc giun Milbemycin oxime (InterCeptor)', category: 'Tẩy giun' },
-  { id: 'ngoai-tri-otamax', name: 'Ngoại trị tai Otomax/Surolan (viêm tai)', category: 'Ngoại trị' },
-  { id: 'ngoai-tri-mata', name: 'Ngoại trị mắt (Tobrex/Chloramphenicol)', category: 'Ngoại trị' },
-  { id: 'bổ-sung-vitamin', name: 'Bổ sung Vitamin B12/B-complex', category: 'Bổ sung' },
-  { id: 'rua-mat-physiol', name: 'Rửa mắt/tai Physiol/NaCl 0.9%', category: 'Vệ sinh' },
-  { id: 'thuoc-ho-chong-viem', name: 'Thuốc ho/Chống viêm đường hô hấp (Bromhexine)', category: 'Hô hấp' },
-  { id: 'probiotic', name: 'Men vi sinh/Probiotic (Enterococcus/FortiFlora)', category: 'Tiêu hóa' },
-  { id: 'giam-sot-paracetamol', name: 'Giảm sốt Paracetamol thú y (dạng tiêm/uống)', category: 'Giảm sốt' },
-];
-
-function getTemplateContent(id) {
-  const templates = {
-    'tiem-phong-7-benh': '💉 Tiêm phòng 7 bệnh (Nobivac DHPPi+L)\n- Liều: 1 ml dưới da\n- Ghi chú: Bé khỏe, không sốt, ăn ngon. Tiêm theo lịch.',
-    'tiem-phong-5-benh': '💉 Tiêm phòng 5 bệnh (Nobivac DHPPi)\n- Liều: 1 ml dưới da\n- Ghi chú: Bé khỏe, không sốt, ăn ngon. Tiêm theo lịch.',
-    'tiem-phong-4-benh': '💉 Tiêm phòng 4 bệnh (Duramune Max 5-CvK/4L)\n- Liều: 1 ml dưới da\n- Ghi chú: Bé khỏe, không sốt, ăn ngon. Tiêm theo lịch.',
-    'phong-dai': '💉 Vắc xin phòng dại (Rabisin/Nobivac Rabies)\n- Liều: 1 ml dưới da\n- Ghi chú: Bé đủ 3 tháng tuổi. Tiêm phòng dại theo quy định.',
-    'khang-sinh-cephalexin': '💊 Kháng sinh Cephalexin 250mg/500mg\n- Liều: 20-30 mg/kg/ngày chia 2 lần\n- Cách dùng: Uống sau ăn 30 phút, 5-7 ngày liên tục\n- Lưu ý: Hoàn đủ liệu trình theo chỉ định.',
-    'khang-sinh-amoxicillin': '💊 Kháng sinh Amoxicillin/Clavulanate (Clavamox)\n- Liều: 12.5-25 mg/kg/ngày chia 2 lần\n- Cách dùng: Uống sau ăn, 5-7 ngày\n- Lưu ý: Theo dõi tiêu chảy, nôn.',
-    'khang-sinh-enrofloxacin': '💊 Kháng sinh Enrofloxacin 50mg/150mg\n- Liều: 5 mg/kg/ngày 1 lần\n- Cách dùng: Uống hoặc tiêm, 5-7 ngày\n- Lưu ý: Không dùng cho chó lớn đang phát triển xương khớp.',
-    'khang-sinh-doxycycline': '💊 Kháng sinh Doxycycline 100mg\n- Liều: 5-10 mg/kg/ngày 1 lần\n- Cách dùng: Uống sau ăn, 7-14 ngày\n- Lưu ý: Uống kèm nhiều nước, tránh a xít.',
-    'giam-dau-nsaid': '💊 Giảm đau/Chống viêm NSAID (Meloxicam 1.5mg/ml)\n- Liều: 0.2 mg/kg ngày đầu, sau 0.1 mg/kg/ngày\n- Cách dùng: Tiêm hoặc uống 1 lần/ngày, 3-5 ngày\n- Lưu ý: Theo dõi tiêu hóa, thận.',
-    'khang-histamin': '💊 Kháng histamin (Diphenhydramine 2mg/kg)\n- Liều: 2-4 mg/kg/ngày chia 2-3 lần\n- Cách dùng: Uống hoặc tiêm\n- Lưu ý: Gây buồn ngủ nhẹ.',
-    'corticoid-dexamethasone': '💊 Corticoid Dexamethasone/Prednisolone\n- Liều: 0.1-0.5 mg/kg/ngày\n- Cách dùng: Giảm dần liều theo chỉ định\n- Lưu ý: Không ngắt quãng, theo dõi đường huyết.',
-    'thuoc-giun-dronecit': '💊 Thuốc tẩy giun Drontal Plus/Milbemax\n- Liều: 1 viên/10kg cân nặng\n- Cách dùng: Uống 1 lần, lặp lại sau 2 tuần\n- Lưu ý: Có thể cho kèm thức ăn.',
-    'thuoc-giun-milbemycin': '💊 Thuốc tẩy giun Milbemycin oxime (InterCeptor)\n- Liều: 0.5-1 mg/kg\n- Cách dùng: Uống 1 lần/tháng để phòng ngừa\n- Lưu ý: Phòng cả giun tim.',
-    'ngoai-tri-otamax': '👂 Ngoại trị tai Otomax/Surolan\n- Cách dùng: Nhỏ 2-4 giọt/tai x 2 lần/ngày\n- Thời gian: 7-14 ngày\n- Lưu ý: Làm sạch tai trước khi nhỏ.',
-    'ngoai-tri-mata': '👁 Ngoại trị mắt Tobrex/Chloramphenicol 0.5%\n- Cách dùng: Nhỏ 1-2 giọt/mắt x 3-4 lần/ngày\n- Thời gian: 5-7 ngày\n- Lưu ý: Rửa tay trước/sau khi nhỏ.',
-    'bo-sung-vitamin': '💊 Bổ sung Vitamin B12/B-complex\n- Liều: Theo chỉ định bác sĩ\n- Cách dùng: Tiêm bắp hoặc uống\n- Lưu ý: Hỗ trợ phục hồi, tăng ăn ngon.',
-    'rua-mat-physiol': '💧 Rửa mắt/tai Physiol/NaCl 0.9%\n- Cách dùng: Nhỏ/rửa 2-3 lần/ngày\n- Lưu ý: Dùng dung dịch mới, không tái sử dụng.',
-    'thuoc-ho-chong-viem': '💊 Thuốc ho/Chống viêm đường hô hấp (Bromhexine)\n- Liều: 0.5-1 mg/kg/ngày chia 2 lần\n- Cách dùng: Uống sau ăn, 5-7 ngày\n- Lưu ý: Uống nhiều nước ấm.',
-    'probiotic': '💊 Men vi sinh/Probiotic (FortiFlora/Enterococcus)\n- Liều: 1 gói/ngày\n- Cách dùng: Trộn vào thức ăn hoặc uống trực tiếp\n- Thời gian: 5-7 ngày hoặc kéo dài.',
-    'giam-sot-paracetamol': '💊 Giảm sốt Paracetamol thú y\n- Liều: 10-15 mg/kg/ngày chia 2-3 lần\n- Cách dùng: Tiêm hoặc uống khi sốt > 39.5°C\n- Lưu ý: KHÔNG dùng Paracetamol người cho mèo.',
-  };
-  return templates[id] || '';
-}
+import { speciesLabel } from '../utils/petSpecies';
 
 const todayIso = () => {
   const d = new Date();
@@ -70,9 +22,7 @@ export default function MedicalExamDialog({ visit, token, onClose, onSaved }) {
   // Form states
   const [visitDate, setVisitDate] = useState(todayIso);
   const [diagnosis, setDiagnosis] = useState('');
-  const [treatment, setTreatment] = useState('');
   const [notes, setNotes] = useState('');
-  const [selectedTemplate, setSelectedTemplate] = useState('');
 
   // Vaccination sub-form
   const [includeVaccine, setIncludeVaccine] = useState(
@@ -118,8 +68,8 @@ export default function MedicalExamDialog({ visit, token, onClose, onSaved }) {
   }, [visit.petId, token, historyRevision]);
 
   async function handleSave(completeAfterSave = false) {
-    if (!diagnosis.trim() && !treatment.trim() && !notes.trim()) {
-      setError('Vui lòng nhập ít nhất một nội dung: Chẩn đoán, Phác đồ điều trị hoặc Ghi chú dặn dò.');
+    if (!diagnosis.trim() && !notes.trim()) {
+      setError('Vui lòng nhập kết luận ngắn hoặc ghi chú cho buổi hẹn.');
       return;
     }
 
@@ -142,7 +92,6 @@ export default function MedicalExamDialog({ visit, token, onClose, onSaved }) {
         petId: visit.petId,
         visitDate,
         diagnosis: diagnosis.trim() || undefined,
-        treatment: treatment.trim() || undefined,
         notes: notes.trim() || undefined,
       };
       const record = savedRecordId
@@ -168,12 +117,12 @@ export default function MedicalExamDialog({ visit, token, onClose, onSaved }) {
       // 4. Complete visit if requested
       if (completeAfterSave) {
         await clinicApi.visitAction(visit, 'complete', token);
-        onSaved?.(`Đã lưu bệnh án và hoàn tất ca khám cho ${visit.petName}. Ca khám chuyển sang thu ngân.`);
+        onSaved?.(`Đã lưu kết luận và hoàn tất ca khám cho ${visit.petName}. Ca khám chuyển sang thu ngân.`);
       } else {
-        onSaved?.(`Đã lưu thành công hồ sơ bệnh án cho ${visit.petName}.`);
+        onSaved?.(`Đã lưu thành công kết luận buổi hẹn cho ${visit.petName}.`);
       }
     } catch (err) {
-      setError(err.message || 'Không thể lưu hồ sơ bệnh án. Vui lòng kiểm tra lại quyền truy cập.');
+      setError(err.message || 'Không thể lưu kết luận buổi hẹn. Vui lòng kiểm tra lại quyền truy cập.');
     } finally {
       setSaving(false);
       setCompleting(false);
@@ -186,7 +135,7 @@ export default function MedicalExamDialog({ visit, token, onClose, onSaved }) {
     <Modal
       isOpen
       onClose={busy ? undefined : onClose}
-      title="Khám bệnh lâm sàng & Ghi bệnh án"
+      title="Ghi kết luận buổi hẹn"
       size="xl"
       className="pc-light pc-dialog"
     >
@@ -200,7 +149,7 @@ export default function MedicalExamDialog({ visit, token, onClose, onSaved }) {
             <div>
               <div className="font-bold text-slate-900 text-base flex items-center gap-2">
                 {visit.petName}
-                {petDetails?.species && <span className="text-xs font-normal text-slate-500">({petDetails.species}{petDetails.breed ? ` · ${petDetails.breed}` : ''})</span>}
+                {petDetails?.species && <span className="text-xs font-normal text-slate-500">({speciesLabel(petDetails.species)}{petDetails.breed ? ` · ${petDetails.breed}` : ''})</span>}
               </div>
               <div className="text-slate-500 text-xs mt-0.5">
                 Chủ nuôi: <strong className="text-slate-700">{visit.customerName}</strong> · Dịch vụ: <strong className="text-sky-700">{visit.serviceName}</strong>
@@ -232,7 +181,7 @@ export default function MedicalExamDialog({ visit, token, onClose, onSaved }) {
           >
             <span className="flex items-center gap-1.5">
               <History size={15} className="text-slate-500" />
-              Tiền sử bệnh án & Sổ tiêm phòng cũ ({historyRecords.length} bệnh án · {historyVaccines.length} mũi tiêm)
+              Kết luận các buổi hẹn & Tiêm chủng ({historyRecords.length} kết luận · {historyVaccines.length} mũi tiêm)
             </span>
             {historyOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>
@@ -243,15 +192,15 @@ export default function MedicalExamDialog({ visit, token, onClose, onSaved }) {
                 <p className="text-slate-400 py-2">Đang tải lịch sử y khoa của bé…</p>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {/* Cột bệnh án cũ */}
+                  {/* Cột kết luận cũ */}
                   <div className="space-y-2">
                     <h4 className="font-bold text-slate-700 flex items-center gap-1">
                       <FileText size={13} className="text-sky-600" /> Các lần khám trước
                     </h4>
                     {recordsFailed ? (
-                      <p className="text-rose-700">Không tải được bệnh án. <button type="button" className="underline" onClick={() => setHistoryRevision(n => n + 1)}>Thử lại</button></p>
+                      <p className="text-rose-700">Không tải được kết luận. <button type="button" className="underline" onClick={() => setHistoryRevision(n => n + 1)}>Thử lại</button></p>
                     ) : historyRecords.length === 0 ? (
-                      <p className="text-slate-400 italic">Chưa có hồ sơ bệnh án cũ.</p>
+                      <p className="text-slate-400 italic">Chưa có kết luận buổi hẹn cũ.</p>
                     ) : (
                       <div className="space-y-2 max-h-40 overflow-y-auto">
                         {historyRecords.map(r => (
@@ -261,8 +210,7 @@ export default function MedicalExamDialog({ visit, token, onClose, onSaved }) {
                               <span className="font-semibold text-slate-600">{r.vetName || 'Bác sĩ'}</span>
                             </div>
                             {r.diagnosis && <p><strong>C/Đoán:</strong> {r.diagnosis}</p>}
-                            {r.treatment && <p className="text-slate-600"><strong>Đ/Trị:</strong> {r.treatment}</p>}
-                          </div>
+                                                      </div>
                         ))}
                       </div>
                     )}
@@ -304,7 +252,7 @@ export default function MedicalExamDialog({ visit, token, onClose, onSaved }) {
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
               <Stethoscope size={16} className="text-sky-600" />
-              Nội dung khám và điều trị
+              Kết luận buổi hẹn
             </h3>
             <label className="text-xs text-slate-500 flex items-center gap-1.5">
               <span>Ngày khám:</span>
@@ -320,12 +268,12 @@ export default function MedicalExamDialog({ visit, token, onClose, onSaved }) {
 
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Chẩn đoán lâm sàng & Triệu chứng <span className="text-rose-500">*</span>
+              Kết luận ngắn <span className="text-rose-500">*</span>
             </label>
             <textarea
               rows={2}
               className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-none"
-              placeholder="Vd: Viêm da dị ứng tiếp xúc, đỏ rát vùng bụng; tai có mủ nhẹ..."
+              placeholder="Ghi nhận ngắn kết quả của buổi hẹn."
               value={diagnosis}
               onChange={e => setDiagnosis(e.target.value)}
               disabled={busy}
@@ -333,49 +281,13 @@ export default function MedicalExamDialog({ visit, token, onClose, onSaved }) {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1 flex items-center justify-between">
-              Hướng điều trị và thuốc (nếu có)
-              <div className="flex items-center gap-2">
-                <Select
-                  value={selectedTemplate}
-                  onChange={e => {
-                    const id = e.target.value;
-                    setSelectedTemplate(id);
-                    if (id) {
-                      const content = getTemplateContent(id);
-                      setTreatment(prev => prev + (prev ? '\n\n' : '') + content);
-                      setSelectedTemplate(''); // reset after insert
-                    }
-                  }}
-                  options={[
-                    { value: '', label: '-- Chọn mẫu đơn thuốc --' },
-                    ...PRESCRIPTION_TEMPLATES.map(t => ({ value: t.id, label: `${t.name} (${t.category})` }))
-                  ]}
-                  placeholder="-- Chọn mẫu đơn thuốc --"
-                  disabled={busy}
-                  style={{ minWidth: '280px', fontSize: '11px' }}
-                />
-                <span className="text-[10px] text-slate-400">Chọn mẫu để chèn nhanh</span>
-              </div>
-            </label>
-            <textarea
-              rows={3}
-              className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-none font-mono"
-              placeholder="Vd: 1. Otomax nhỏ tai 2 giọt/tai x 2 lần/ngày (7 ngày)&#10;2. Kháng sinh Cephalexin 250mg: 1 viên/lần x 2 lần/ngày sau ăn (5 ngày)"
-              value={treatment}
-              onChange={e => setTreatment(e.target.value)}
-              disabled={busy}
-            />
-          </div>
-
-          <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Dặn dò theo dõi & Lịch tái khám
+              Ghi chú cho chủ nuôi
             </label>
             <textarea
               rows={2}
               className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-none"
-              placeholder="Vd: Giữ khô vùng tai, kiêng ăn thịt gà trong thời gian điều trị. Hẹn tái khám sau 7 ngày."
+              placeholder="Lưu ý chăm sóc hoặc thời gian hẹn lại nếu có."
               value={notes}
               onChange={e => setNotes(e.target.value)}
               disabled={busy}
@@ -458,7 +370,7 @@ export default function MedicalExamDialog({ visit, token, onClose, onSaved }) {
               disabled={busy}
               onClick={() => handleSave(false)}
             >
-              {saving ? 'Đang lưu…' : 'Lưu bệnh án'}
+              {saving ? 'Đang lưu…' : 'Lưu kết luận'}
             </Button>
 
             <Button

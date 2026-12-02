@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import { PawPrint, Plus, CalendarDays, ArrowRight, ArrowUpRight, Clock3, Phone, AlertCircle, Check, Pencil, RefreshCw, MessageSquare } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { PawPrint, Plus, CalendarDays, ArrowRight, ArrowUpRight, Clock3, Phone, AlertCircle, Check, Pencil, RefreshCw, MessageSquare, HeartPulse, Stethoscope, Headphones, Scissors } from 'lucide-react';
 import { clinicApi } from '../../api/clinic';
 import BookingReview from '../../components/BookingReview';
-import { Modal } from '../../design-system/components';
+import { Avatar, Modal } from '../../design-system/components';
 import BookingWizard, { formatMoney, formatTime, localDate } from '../../components/BookingWizard';
 import VietQrPaymentModal from '../../components/VietQrPaymentModal';
 import RescheduleDialog from '../../components/RescheduleDialog';
@@ -12,6 +12,7 @@ import CustomerPromotions from '../../components/CustomerPromotions';
 import PhotoInput from '../../components/PhotoInput';
 import { canPayBooking, paymentStatusLabel } from './bookingPayment';
 import { canCustomerCancelAppointment, isActiveAppointment } from './appointmentLifecycle';
+import { PET_SPECIES, speciesLabel, speciesValue } from '../../utils/petSpecies';
 
 const emptyPet = { name: '', species: '', gender: 'Đực', dateOfBirth: '', weight: '', photoUrl: '', notes: '' };
 const statuses = { PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', IN_PROGRESS: 'Đang thực hiện', COMPLETED: 'Đã hoàn thành', CANCELLED: 'Đã hủy', NO_SHOW: 'Khách không đến' };
@@ -20,7 +21,7 @@ function Status({ booking }) {
   return <span className={`pc-status ${['CONFIRMED', 'COMPLETED'].includes(booking.status) ? 'pc-status--ok' : ['CANCELLED', 'NO_SHOW'].includes(booking.status) ? 'pc-status--cancel' : ''}`}>{booking.status === 'CONFIRMED' && <Check size={13} />}{statuses[booking.status] || booking.status}</span>;
 }
 
-export default function CustomerDashboard({ user, token, activeTab, setActiveTab }) {
+export default function CustomerDashboard({ user, token, activeTab, setActiveTab, onDataChange, target }) {
   const [pets, setPets] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [services, setServices] = useState([]);
@@ -50,6 +51,29 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
   const [reportText, setReportText] = useState('');
   const [reportError, setReportError] = useState('');
   const [reporting, setReporting] = useState(false);
+  const [healthPetId, setHealthPetId] = useState('');
+  const [bookingFilter, setBookingFilter] = useState('upcoming');
+  const handledTarget = useRef(null);
+  const openedLandingBooking = useRef(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (loading || openedLandingBooking.current || params.get('book') !== '1') return;
+    openedLandingBooking.current = true;
+    const name = params.get('service');
+    const service = services.find(item => item.name.toLocaleLowerCase('vi-VN') === name?.toLocaleLowerCase('vi-VN'));
+    book(null, service ? { serviceId: service.id } : null);
+    window.history.replaceState(null, '', '/dashboard');
+  }, [loading, services]);
+
+  useEffect(() => { if (!loading) onDataChange?.({ pets, bookings }); }, [pets, bookings, loading, onDataChange]);
+  useEffect(() => {
+    if (!target || loading || handledTarget.current === target) return;
+    handledTarget.current = target;
+    if (target?.petId) setHealthPetId(target.petId);
+    if (target?.bookingId) setDetailBooking(bookings.find(booking => booking.id === target.bookingId) || null);
+  }, [target, bookings, loading]);
+
+  function openHealth(petId) { setHealthPetId(petId); setActiveTab('health'); }
 
   useEffect(() => {
     let alive = true;
@@ -102,7 +126,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
 
   const isOngoing = (booking) => {
     const { start, end } = getBookingTimeRange(booking);
-    return start && end && start <= now && now < end;
+    return isActiveAppointment(booking.status) && start && end && start <= now && now < end;
   };
 
   const isHistory = (booking) => {
@@ -122,7 +146,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
 
   function editPet(pet) {
     setPetEditor(pet || {});
-    setPetDraft(pet ? { ...emptyPet, ...pet, weight: pet.weight ?? '', dateOfBirth: pet.dateOfBirth || '', photoUrl: pet.photoUrl || '', notes: pet.notes || '' } : emptyPet);
+    setPetDraft(pet ? { ...emptyPet, ...pet, species: speciesValue(pet.species), weight: pet.weight ?? '', dateOfBirth: pet.dateOfBirth || '', photoUrl: pet.photoUrl || '', notes: pet.notes || '' } : emptyPet);
     setPetError('');
     setDeletePetError('');
     setConfirmPetDelete(false);
@@ -155,14 +179,16 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
 
   async function savePet(event) {
     event.preventDefault();
-    if (savingPet || preparingPhoto || !petDraft.name.trim() || !petDraft.species.trim()) return;
+    if (savingPet || preparingPhoto || !petDraft.name.trim()) return;
+    const species = speciesValue(petDraft.species);
+    if (!species) { setPetError('Vui lòng chọn loài Chó hoặc Mèo.'); return; }
     setSavingPet(true);
     setPetError('');
     const payload = {
-      name: petDraft.name.trim(), species: petDraft.species.trim(), gender: petDraft.gender,
+      name: petDraft.name.trim(), species, gender: petDraft.gender,
       dateOfBirth: petDraft.dateOfBirth || null, weight: petDraft.weight === '' ? null : Number(petDraft.weight),
       photoUrl: petDraft.photoUrl.trim() || null, notes: petDraft.notes.trim() || null,
-      breedId: petEditor.breedId || null,
+      breedId: species === speciesValue(petEditor.species) ? petEditor.breedId || null : null,
     };
     try {
       const saved = petEditor.id ? await clinicApi.updatePet(petEditor.id, payload, token) : await clinicApi.createPet(payload, token);
@@ -203,11 +229,14 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
   }
 
   function petCard(pet) {
+    const gender = { MALE: 'Đực', FEMALE: 'Cái' }[pet.gender] || pet.gender;
     return <article className="pc-pet" key={pet.id}>
-      <div className="pc-pet-visual">{pet.photoUrl ? <img key={pet.photoUrl} src={pet.photoUrl} alt={pet.name} onError={event => { event.currentTarget.style.display = 'none'; }} /> : <><PawPrint /><small>Thêm ảnh trong hồ sơ của bé</small></>}</div>
-      <div className="pc-pet-body"><h3>{pet.name}</h3><p>{pet.species}{pet.gender ? ` · ${pet.gender}` : ''}</p>
-        <div className="pc-pet-details"><span>{pet.dateOfBirth ? `Sinh ${new Date(pet.dateOfBirth + 'T00:00:00').toLocaleDateString('vi-VN')}` : 'Chưa có ngày sinh'}</span><span>{pet.weight ? `${Number(pet.weight)} kg` : 'Chưa có cân nặng'}</span></div>
-        <div className="pc-pet-actions"><button className="pc-text-button" onClick={() => editPet(pet)}>Xem hồ sơ<ArrowUpRight size={15} /></button><button className="pc-button pc-button--soft pc-button--small" onClick={() => book(pet.id)}><CalendarDays />Đặt lịch</button></div>
+      <div className="pc-pet-heading"><Avatar className="pc-pet-visual" shape="rounded" src={pet.photoUrl} name={pet.name} fallbackIcon={<PawPrint size={29} />} aria-label={`Ảnh của ${pet.name}`} /><div><h3>{pet.name}</h3><p>{pet.breedName || speciesLabel(pet.species)}{gender ? ` · ${gender}` : ''}</p></div></div>
+      <div className="pc-pet-body">
+        <div className="pc-pet-details"><span><small>Ngày sinh</small>{pet.dateOfBirth ? new Date(pet.dateOfBirth + 'T00:00:00').toLocaleDateString('vi-VN') : 'Chưa cập nhật'}</span><span><small>Cân nặng</small>{pet.weight != null ? `${Number(pet.weight)} kg` : 'Chưa cập nhật'}</span></div>
+        {activeTab === 'pets' && pet.notes && <p className="pc-pet-note">{pet.notes}</p>}
+        <div className="pc-pet-actions"><button type="button" className="pc-health-link" onClick={() => openHealth(pet.id)}><HeartPulse size={16} />Lịch sử khám & tiêm</button><button type="button" className="pc-button pc-button--small" onClick={() => book(pet.id)}><CalendarDays />Đặt lịch</button></div>
+        {activeTab === 'pets' && <div className="pc-pet-actions-secondary"><button type="button" className="pc-text-button" onClick={() => editPet(pet)}><Pencil size={14} />Sửa hồ sơ</button></div>}
       </div>
     </article>;
   }
@@ -227,64 +256,37 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
   }
 
   const mainContent = ['health', 'invoices'].includes(activeTab) ? (
-    <CustomerRecords tab={activeTab} pets={pets} token={token} />
+    <CustomerRecords tab={activeTab} pets={pets} token={token} requestedPetId={healthPetId} petsLoading={loading} petsError={error} onRetryPets={() => setReload(value => value + 1)} onBook={petId => book(petId)} onAddPet={() => editPet(null)} />
   ) : activeTab === 'promotions' ? (
     <CustomerPromotions token={token} onBook={promotion => book(null, promotion ? { promotionCode: promotion.code } : null)} />
   ) : ['loyalty', 'ai-chat'].includes(activeTab) ? (
     <CustomerExtras user={user} token={token} activeTab={activeTab} onBookingSuggestion={suggestion => book(suggestion.petId, suggestion)} />
   ) : (
     <>
-      <div className="pc-heading"><div><h1>{activeTab === 'overview' ? `Chào ${user?.fullName?.split(' ').slice(-1)[0] || 'bạn'}, hôm nay bé thế nào?` : activeTab === 'pets' ? 'Những người bạn nhỏ của bạn' : 'Lịch hẹn của bé'}</h1><p>{activeTab === 'overview' ? 'Một chút quan tâm mỗi ngày, thêm nhiều niềm vui bên nhau.' : activeTab === 'pets' ? 'Lưu giữ những điều nhỏ, để chăm sóc bé tốt hơn mỗi ngày.' : 'Những buổi hẹn chăm sóc, được sắp xếp thật nhẹ nhàng.'}</p></div><button className="pc-button" disabled={loading} onClick={() => activeTab === 'pets' ? editPet(null) : book()}>{activeTab === 'pets' ? <><Plus />Thêm thú cưng</> : <><CalendarDays />Đặt lịch cho bé</>}</button></div>
+      <div className="pc-heading"><div><h1>{activeTab === 'overview' ? `Xin chào, ${user?.fullName?.split(' ').slice(-1)[0] || 'bạn'}!` : activeTab === 'pets' ? 'Thú cưng của tôi' : activeTab === 'services' ? 'Dịch vụ chăm sóc' : 'Lịch hẹn dịch vụ'}</h1><p>{activeTab === 'overview' ? 'Một nơi lưu giữ những điều quan trọng của bé.' : activeTab === 'pets' ? 'Hồ sơ cơ bản để đặt lịch và lưu ý chăm sóc cho từng bé.' : activeTab === 'services' ? 'Chọn dịch vụ phù hợp, xem giá và đặt lịch cho bé.' : 'Theo dõi lịch khám, tiêm phòng và spa của các bé.'}</p></div>{activeTab !== 'overview' && activeTab !== 'services' && <button className="pc-button" disabled={loading} onClick={() => activeTab === 'pets' ? editPet(null) : book()}>{activeTab === 'pets' ? <><Plus />Thêm thú cưng</> : <><Plus />Đặt lịch hẹn mới</>}</button>}</div>
       {error && <div className="pc-notice" role="alert"><AlertCircle size={18} /><span>{error}</span><button className="pc-text-button" onClick={() => setReload(value => value + 1)}><RefreshCw size={16} />Thử lại</button></div>}
       {success && <div className="pc-notice pc-notice--success" role="status"><Check size={18} />{success}</div>}
       {loading ? (
         <div className="pc-empty" role="status"><RefreshCw /><p>Đang chuẩn bị không gian của bạn...</p></div>
       ) : (
         <>
+          {activeTab === 'overview' && <section className="pc-welcome"><div className="pc-welcome-copy"><h2>Một buổi hẹn, thêm niềm vui cho bé.</h2><p>Tắm sấy, cắt tỉa và chăm sóc thường ngày. Chọn dịch vụ, xem giá và tìm giờ hẹn phù hợp cho bé.</p><div className="pc-form-actions"><button type="button" className="pc-button" onClick={() => book()}><Plus />Đặt lịch hẹn mới</button><button type="button" className="pc-button pc-button--soft" onClick={() => setActiveTab('services')}><Scissors />Khám phá dịch vụ</button></div></div><img src="/images/customer-clinic.jpg" alt="Không gian chăm sóc thú cưng" /></section>}
+          {activeTab === 'services' && (services.length ? <div className="pc-service-grid">{services.map(service => <article className="pc-service" key={service.id}><Scissors size={25} /><h2>{service.name}</h2><p>{service.description || 'Liên hệ phòng khám để được tư vấn thêm về dịch vụ.'}</p>{service.durationMinutes > 0 && <p><Clock3 size={14} className="inline" /> {service.durationMinutes} phút</p>}<div className="pc-service-footer"><strong>{formatMoney(service.basePrice)}</strong><button type="button" className="pc-button pc-button--small" onClick={() => book(null, { serviceId: service.id })}><CalendarDays />Đặt lịch</button></div></article>)}</div> : <div className="pc-empty"><Stethoscope /><h3>Chưa có dịch vụ để hiển thị</h3><p>Gọi 0898 520 760 để phòng khám tư vấn cho bé nhé.</p></div>)}
           {['overview', 'pets'].includes(activeTab) && (
             <div className={activeTab === 'overview' ? 'pc-workspace' : ''}>
               <section><div className="pc-section-title"><h2>Thú cưng của tôi <span className="pc-count">({pets.length})</span></h2>{activeTab === 'overview' && <button className="pc-text-button" onClick={() => setActiveTab('pets')}>Xem tất cả<ArrowRight size={15} /></button>}</div>
-              {pets.length === 0 ? <div className="pc-empty"><PawPrint /><h3>Chào đón người bạn nhỏ đầu tiên</h3><p>Thêm hồ sơ để lưu thông tin và đặt những buổi hẹn chăm sóc cho bé.</p><button className="pc-button pc-button--soft" onClick={() => editPet(null)}><Plus />Thêm thú cưng</button></div> : <div className="pc-pet-grid">{(activeTab === 'overview' ? pets.slice(0, 4) : pets).map(petCard)}<button className="pc-add-pet" onClick={() => editPet(null)}><span><Plus size={23} /></span><strong>Thêm một người bạn nhỏ</strong><span className="!bg-transparent !w-auto !h-auto">Tạo hồ sơ mới cho bé</span></button></div>}
+              {pets.length === 0 ? <div className="pc-empty"><PawPrint /><h3>Chào đón người bạn nhỏ đầu tiên</h3><p>Thêm hồ sơ để lưu thông tin và đặt những buổi hẹn chăm sóc cho bé.</p><button className="pc-button pc-button--soft" onClick={() => editPet(null)}><Plus />Thêm thú cưng</button></div> : <div className="pc-pet-grid">{(activeTab === 'overview' ? pets.slice(0, 2) : pets).map(petCard)}<button className="pc-add-pet" onClick={() => editPet(null)}><span><Plus size={23} /></span><strong>Thêm một người bạn nhỏ</strong><span className="!bg-transparent !w-auto !h-auto">Tạo hồ sơ mới cho bé</span></button></div>}
               </section>
               {activeTab === 'overview' && <aside className="pc-overview-aside" aria-label="Lịch hẹn sắp tới và hỗ trợ">
                 <section className="pc-panel pc-next"><h2>Buổi hẹn sắp tới</h2>{next ? <><Status booking={next} /><div className="pc-date"><CalendarDays size={19} />{new Date(next.items[0].startTime).toLocaleDateString('vi-VN')} · {formatTime(next.items[0].startTime)}</div><h3>{pets.find(pet => pet.id === next.petId)?.name || 'Thú cưng của bạn'}</h3><p className="pc-muted">{next.items.map(item => item.serviceName).join(', ')}</p><button className="pc-text-button" onClick={() => setActiveTab('bookings')}>Chi tiết lịch hẹn<ArrowRight size={15} /></button></> : <><CalendarDays size={30} color="#6c9dc2" /><p className="pc-muted mt-4">{error ? 'Chưa tải được lịch hẹn. Vui lòng thử lại.' : 'Chưa có buổi hẹn nào sắp tới. Chọn một ngày phù hợp, phần còn lại để Pet Service chăm lo.'}</p><button className="pc-text-button" onClick={() => book()}>Tìm một buổi hẹn<ArrowRight size={15} /></button></>}</section>
-                <section className="pc-panel pc-help"><h3>Luôn sẵn lòng giúp bạn.</h3><p>Bạn cần tư vấn dịch vụ hoặc chọn giờ hẹn? Gọi để phòng khám hỗ trợ nhé.</p><a href="tel:0898520760" className="pc-text-button"><Phone size={16} />0898 520 760<ArrowUpRight size={15} /></a></section>
+                <section className="pc-panel pc-help"><Headphones size={25} /><h3>Cần một chút hỗ trợ?</h3><p>Bạn cần tư vấn dịch vụ hoặc chọn giờ hẹn? Gọi để phòng khám hỗ trợ nhé.</p><a href="tel:0898520760" className="pc-text-button"><Phone size={16} />0898 520 760<ArrowUpRight size={15} /></a><div><button type="button" className="pc-text-button" onClick={() => setActiveTab('ai-chat')}><MessageSquare size={16} />Hỏi trợ lý AI<ArrowRight size={15} /></button></div></section>
               </aside>}
             </div>
           )}
-          {activeTab === 'bookings' && (
-            <div className="pc-booking-list">
-              <div className="space-y-6">
-                {/* Lịch sắp tới */}
-                <section>
-                  <h2 className="pc-section-title">Lịch sắp tới <span className="pc-count">({upcomingBookings.length})</span></h2>
-                  {upcomingBookings.length === 0 ? (
-                    <div className="pc-empty"><CalendarDays /><h3>Không có lịch sắp tới</h3><p>Đặt lịch để chủ động chăm sóc bé nhé.</p><button className="pc-button pc-button--soft" onClick={() => book()}><CalendarDays />Đặt lịch cho bé</button></div>
-                  ) : (
-                    upcomingBookings.map(booking => renderBookingCard(booking))
-                  )}
-                </section>
-
-                {/* Đang diễn ra */}
-                <section>
-                  <h2 className="pc-section-title">Đang diễn ra <span className="pc-count">({ongoingBookings.length})</span></h2>
-                  {ongoingBookings.length === 0 ? null : (
-                    ongoingBookings.map(booking => renderBookingCard(booking))
-                  )}
-                </section>
-
-                {/* Lịch sử */}
-                <section>
-                  <h2 className="pc-section-title">Lịch sử <span className="pc-count">({historyBookingsList.length})</span></h2>
-                  {historyBookingsList.length === 0 ? (
-                    <div className="pc-empty"><CalendarDays /><h3>Chưa có lịch sử hẹn</h3><p>Các lịch đã hoàn thành, hủy hoặc vắng mặt sẽ được lưu tại đây.</p></div>
-                  ) : (
-                    historyBookingsList.map(booking => renderBookingCard(booking))
-                  )}
-                </section>
-              </div>
-            </div>
-          )}
+          {activeTab === 'bookings' && <>
+            <div className="pc-segments" aria-label="Lọc lịch hẹn">{[['upcoming', 'Sắp tới', upcomingBookings], ['ongoing', 'Đang diễn ra', ongoingBookings], ['history', 'Lịch sử', historyBookingsList]].map(([id, label, items]) => <button type="button" key={id} aria-pressed={bookingFilter === id} onClick={() => setBookingFilter(id)}>{label} ({items.length})</button>)}</div>
+            <div className="pc-booking-list">{(bookingFilter === 'upcoming' ? upcomingBookings : bookingFilter === 'ongoing' ? ongoingBookings : historyBookingsList).length ? (bookingFilter === 'upcoming' ? upcomingBookings : bookingFilter === 'ongoing' ? ongoingBookings : historyBookingsList).map(renderBookingCard) : <div className="pc-empty"><CalendarDays /><h3>{bookingFilter === 'upcoming' ? 'Chưa có lịch hẹn sắp tới' : bookingFilter === 'ongoing' ? 'Không có buổi hẹn đang diễn ra' : 'Chưa có lịch sử hẹn'}</h3><p>{bookingFilter === 'history' ? 'Các buổi hẹn đã hoàn thành, hủy hoặc vắng mặt sẽ xuất hiện tại đây.' : 'Chọn dịch vụ và thời gian phù hợp để đặt một buổi hẹn cho bé.'}</p>{bookingFilter === 'upcoming' && <button type="button" className="pc-button pc-button--soft" onClick={() => book()}><Plus />Đặt lịch cho bé</button>}</div>}</div>
+          </>}
         </>
       )}</>
     );
@@ -292,7 +294,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
   return (
     <>
       {mainContent}
-      <Modal isOpen={Boolean(detailBooking)} onClose={() => setDetailBooking(null)} title="Chi tiết lịch hẹn" size="lg" className="pc-light pc-dialog">
+      <Modal isOpen={Boolean(detailBooking)} onClose={() => setDetailBooking(null)} title="Chi tiết lịch hẹn" size="lg" className="pc-light pc-dialog pc-workspace-dialog">
         {detailBooking && <div className="pc-form">
           <dl className="pc-summary">
             <div><dt>Trạng thái lịch</dt><dd>{statuses[detailBooking.status] || detailBooking.status}</dd></div>
@@ -314,18 +316,18 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
           <div className="pc-form-actions"><button type="button" className="pc-button pc-button--line" onClick={() => setDetailBooking(null)}>Đóng</button></div>
         </div>}
       </Modal>
-      <Modal isOpen={Boolean(petEditor) && !confirmPetDelete} onClose={savingPet || deletingPet || preparingPhoto ? undefined : () => { setPetEditor(null); setConfirmPetDelete(false); }} title={petEditor?.id ? `Hồ sơ của ${petEditor.name}` : 'Thêm một người bạn nhỏ'} size="lg" className="pc-light pc-dialog">
+      <Modal isOpen={Boolean(petEditor) && !confirmPetDelete} onClose={savingPet || deletingPet || preparingPhoto ? undefined : () => { setPetEditor(null); setConfirmPetDelete(false); }} title={petEditor?.id ? `Hồ sơ của ${petEditor.name}` : 'Thêm một người bạn nhỏ'} size="lg" className="pc-light pc-dialog pc-workspace-dialog">
       <form className="pc-form" onSubmit={savePet}>
         {petError && <div className="pc-notice" role="alert">{petError}</div>}
         <label className="pc-field">Tên của bé<input name="petName" required maxLength={100} value={petDraft.name} placeholder="Ví dụ: Bông, Milo..." onChange={event => setPetDraft({ ...petDraft, name: event.target.value })} /></label>
-        <div className="pc-form-grid"><label className="pc-field">Loài<input name="petSpecies" required maxLength={100} value={petDraft.species} placeholder="Ví dụ: Chó, mèo, thỏ..." onChange={event => setPetDraft({ ...petDraft, species: event.target.value })} /></label><label className="pc-field">Giới tính<select name="petGender" value={petDraft.gender || ''} onChange={event => setPetDraft({ ...petDraft, gender: event.target.value })}><option value="">Chưa cập nhật</option>{[...new Set(['Đực', 'Cái', petDraft.gender].filter(Boolean))].map(value => <option key={value}>{value}</option>)}</select></label></div>
+        <div className="pc-form-grid"><label className="pc-field">Loài<select name="petSpecies" required value={petDraft.species} onChange={event => setPetDraft({ ...petDraft, species: event.target.value })}><option value="" disabled>Chọn Chó hoặc Mèo</option>{PET_SPECIES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><label className="pc-field">Giới tính<select name="petGender" value={petDraft.gender || ''} onChange={event => setPetDraft({ ...petDraft, gender: event.target.value })}><option value="">Chưa cập nhật</option>{[...new Set(['Đực', 'Cái', petDraft.gender].filter(Boolean))].map(value => <option key={value}>{value}</option>)}</select></label></div>
         <div className="pc-form-grid"><label className="pc-field">Ngày sinh<input name="petBirthday" type="date" max={localDate()} value={petDraft.dateOfBirth} onChange={event => setPetDraft({ ...petDraft, dateOfBirth: event.target.value })} /></label><label className="pc-field">Cân nặng (kg)<input name="petWeight" type="number" min="0.01" step="0.01" placeholder="Ví dụ: 4.5" value={petDraft.weight} onChange={event => setPetDraft({ ...petDraft, weight: event.target.value })} /></label></div>
         <PhotoInput label="Ảnh của bé" emptyLabel="Kéo ảnh của bé vào đây" name="petPhoto" value={petDraft.photoUrl} onChange={photoUrl => setPetDraft(current => ({ ...current, photoUrl }))} disabled={savingPet} onBusyChange={setPreparingPhoto} />
         <label className="pc-field">Giống, dị ứng và điều cần lưu ý<textarea name="petNotes" maxLength={2000} value={petDraft.notes} onChange={event => setPetDraft({ ...petDraft, notes: event.target.value })} placeholder="Giống Poodle, dị ứng hải sản, thói quen chăm sóc..." /></label>
         <div className="pc-form-actions">{petEditor?.id && <button type="button" className="pc-text-button pc-text-button--danger" disabled={savingPet || preparingPhoto} aria-haspopup="dialog" onClick={() => { setConfirmPetDelete(true); setDeletePetError(''); }}>Xóa hồ sơ</button>}<span className="flex-1" /><button type="button" className="pc-button pc-button--line" disabled={savingPet || preparingPhoto} onClick={() => setPetEditor(null)}>Để sau</button><button type="submit" className="pc-button" disabled={savingPet || preparingPhoto}>{savingPet ? 'Đang lưu...' : preparingPhoto ? 'Đang chuẩn bị ảnh...' : <><Check />Lưu hồ sơ</>}</button></div>
       </form>
     </Modal>
-    <Modal isOpen={confirmPetDelete} onClose={deletingPet ? undefined : () => setConfirmPetDelete(false)} title="Xóa hồ sơ thú cưng?" description={`Bạn có chắc muốn xóa hồ sơ của ${petEditor?.name}? Hồ sơ sẽ bị ẩn khỏi danh sách; lịch hẹn và lịch sử liên quan vẫn được giữ lại.`} variant="confirmation" loading={deletingPet} aria-busy={deletingPet} className="pc-light pc-dialog">
+    <Modal isOpen={confirmPetDelete} onClose={deletingPet ? undefined : () => setConfirmPetDelete(false)} title="Xóa hồ sơ thú cưng?" description={`Bạn có chắc muốn xóa hồ sơ của ${petEditor?.name}? Hồ sơ sẽ bị ẩn khỏi danh sách; lịch hẹn và lịch sử liên quan vẫn được giữ lại.`} variant="confirmation" loading={deletingPet} aria-busy={deletingPet} className="pc-light pc-dialog pc-workspace-dialog">
       <div className="pc-form">
         {deletePetError && <div className="pc-notice" role="alert">{deletePetError}</div>}
         <div className="pc-form-actions"><button type="button" className="pc-button pc-button--line" disabled={deletingPet} onClick={() => setConfirmPetDelete(false)}>Quay lại</button><button type="button" className="pc-button" disabled={deletingPet} onClick={deletePetProfile}>{deletingPet ? 'Đang xóa...' : 'Xóa hồ sơ'}</button></div>
@@ -336,8 +338,8 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
       setMoveBooking(null); setSuccess('Đã cập nhật lịch hẹn.'); setReload(n => n + 1);
     }} />}
     <VietQrPaymentModal open={Boolean(paymentBooking)} booking={paymentBooking} onClose={() => setPaymentBooking(null)} onPaid={payment => { setPaymentBooking(null); setSuccess(`Đã nhận thanh toán ${formatMoney(payment.amount)}. Hóa đơn sẽ xuất hiện sau khi hoàn tất buổi khám.`); setReload(value => value + 1); }} />
-    <Modal isOpen={Boolean(cancelBooking)} onClose={cancelling ? undefined : () => setCancelBooking(null)} title="Hủy lịch hẹn này?" className="pc-light pc-dialog"><form className="pc-form" onSubmit={confirmCancellation}><p className="pc-muted">Bạn có thể hủy khi còn ít nhất 30 phút trước giờ hẹn. Giờ hẹn sau khi hủy sẽ được trả lại cho phòng khám.</p>{cancelBooking?.paymentStatus === 'PAID' && <p className="pc-notice">Lịch đã thanh toán sẽ không tự động được hoàn tiền. Vui lòng liên hệ phòng khám để được hỗ trợ.</p>}{cancelError && <p className="pc-notice" role="alert">{cancelError}</p>}<label className="pc-field">Lý do hủy<textarea maxLength={1000} value={cancelReason} onChange={event => setCancelReason(event.target.value)} placeholder="Bạn có thể cho phòng khám biết lý do..." /></label><div className="pc-form-actions"><button type="button" className="pc-button pc-button--line" disabled={cancelling} onClick={() => setCancelBooking(null)}>Giữ lịch hẹn</button><button className="pc-button" disabled={cancelling}>{cancelling ? 'Đang hủy...' : 'Xác nhận hủy lịch'}</button></div></form></Modal>
-    <Modal isOpen={Boolean(reportBooking)} onClose={reporting ? undefined : () => setReportBooking(null)} title="Trao đổi với phòng khám" className="pc-light pc-dialog"><form className="pc-form" onSubmit={sendReport}>{reportError && <p className="pc-notice" role="alert">{reportError}</p>}<label className="pc-field">Nội dung cần hỗ trợ<textarea required maxLength={2000} value={reportText} onChange={event => setReportText(event.target.value)} /></label><div className="pc-form-actions"><button className="pc-button" disabled={reporting}>{reporting ? 'Đang gửi...' : 'Gửi nội dung'}</button></div></form></Modal>
+    <Modal isOpen={Boolean(cancelBooking)} onClose={cancelling ? undefined : () => setCancelBooking(null)} title="Hủy lịch hẹn này?" className="pc-light pc-dialog pc-workspace-dialog"><form className="pc-form" onSubmit={confirmCancellation}><p className="pc-muted">Bạn có thể hủy khi còn ít nhất 30 phút trước giờ hẹn. Giờ hẹn sau khi hủy sẽ được trả lại cho phòng khám.</p>{cancelBooking?.paymentStatus === 'PAID' && <p className="pc-notice">Lịch đã thanh toán sẽ không tự động được hoàn tiền. Vui lòng liên hệ phòng khám để được hỗ trợ.</p>}{cancelError && <p className="pc-notice" role="alert">{cancelError}</p>}<label className="pc-field">Lý do hủy<textarea maxLength={1000} value={cancelReason} onChange={event => setCancelReason(event.target.value)} placeholder="Bạn có thể cho phòng khám biết lý do..." /></label><div className="pc-form-actions"><button type="button" className="pc-button pc-button--line" disabled={cancelling} onClick={() => setCancelBooking(null)}>Giữ lịch hẹn</button><button className="pc-button" disabled={cancelling}>{cancelling ? 'Đang hủy...' : 'Xác nhận hủy lịch'}</button></div></form></Modal>
+    <Modal isOpen={Boolean(reportBooking)} onClose={reporting ? undefined : () => setReportBooking(null)} title="Trao đổi với phòng khám" className="pc-light pc-dialog pc-workspace-dialog"><form className="pc-form" onSubmit={sendReport}>{reportError && <p className="pc-notice" role="alert">{reportError}</p>}<label className="pc-field">Nội dung cần hỗ trợ<textarea required maxLength={2000} value={reportText} onChange={event => setReportText(event.target.value)} /></label><div className="pc-form-actions"><button className="pc-button" disabled={reporting}>{reporting ? 'Đang gửi...' : 'Gửi nội dung'}</button></div></form></Modal>
     </>
   );
 }

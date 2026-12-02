@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CalendarDays, AlertCircle, RefreshCw, UserCheck, Stethoscope } from 'lucide-react';
 import { Modal } from '../design-system/components';
 import { clinicApi, promotionApi } from '../api/clinic';
+import { speciesLabel } from '../utils/petSpecies';
 
 export const formatMoney = value => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(value || 0));
 export const localDate = (date = new Date()) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
@@ -128,14 +129,14 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
     finally { setSaving(false); }
   }
 
-  return <Modal isOpen onClose={saving ? undefined : onClose} title={walkInCustomerId ? "Tiếp nhận khách tại quầy" : "Đặt một buổi hẹn cho bé"} size="lg" className="pc-light pc-dialog">
+  return <Modal isOpen onClose={saving ? undefined : onClose} title={walkInCustomerId ? "Tiếp nhận khách tại quầy" : "Đặt một buổi hẹn cho bé"} size="lg" className={`pc-light pc-dialog ${walkInCustomerId ? '' : 'pc-workspace-dialog'}`}>
     <div className="pc-steps" aria-label={`Bước ${step + 1} trên 3`}>
       {['Bé & dịch vụ', 'Ngày & giờ', 'Xác nhận'].map((label, index) => <div className="pc-step" key={label} aria-current={step === index ? 'step' : undefined}><span>{index < step ? <Check size={14} /> : index + 1}</span>{label}</div>)}
     </div>
     {error && <div className="pc-notice" role="alert"><AlertCircle size={18} />{error}</div>}
     <form onSubmit={submit} className="pc-form">
       {step === 0 && <>
-        <label className="pc-field">Bạn muốn đặt lịch cho bé nào?<select name="bookingPet" value={petId} onChange={event => setPetId(event.target.value)} required><option value="">Chọn thú cưng</option>{pets.map(item => <option key={item.id} value={item.id}>{item.name} · {item.species}</option>)}</select></label>
+        <label className="pc-field">Bạn muốn đặt lịch cho bé nào?<select name="bookingPet" value={petId} onChange={event => setPetId(event.target.value)} required><option value="">Chọn thú cưng</option>{pets.map(item => <option key={item.id} value={item.id}>{item.name} · {speciesLabel(item.species)}</option>)}</select></label>
         <div><p className="pc-field mb-3">Chọn dịch vụ</p>{services.length === 0 ? <div className="pc-empty"><CalendarDays /><h3>Chưa có dịch vụ khả dụng</h3><p>Vui lòng thử lại sau hoặc gọi phòng khám để được hỗ trợ.</p></div> : <div className="pc-choice-grid">{services.map(item => <button type="button" className="pc-choice" aria-pressed={serviceId === item.id} key={item.id} onClick={() => { setServiceId(item.id); setPromotion(null); }}><strong>{item.name}</strong><small>{item.durationMinutes} phút · {formatMoney(item.basePrice)}</small></button>)}</div>}</div>
       </>}
       {step === 1 && <>
@@ -166,7 +167,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
                   onClick={() => setPreference('')}
                 >
                   <div className="flex items-center gap-2">
-                    <span className="w-8 h-8 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center text-sm font-bold">🏥</span>
+                    <span className="w-8 h-8 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center"><Stethoscope size={18} aria-hidden="true" /></span>
                     <div>
                       <strong>Để phòng khám sắp xếp</strong>
                       <div className="text-xs text-slate-500">Phân công tự động bác sĩ còn trống</div>

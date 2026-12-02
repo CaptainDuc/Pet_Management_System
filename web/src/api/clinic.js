@@ -18,7 +18,7 @@ async function request(endpoint, { method = "GET", token, body } = {}) {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     if (response.status === 401 && token) {
-      const freshToken = await refreshAccessToken();
+      const freshToken = await refreshAccessToken(token);
       response = await fetch(`${API_BASE}${endpoint}`, {
         method,
         headers: { ...headers, Authorization: `Bearer ${freshToken}` },

@@ -199,7 +199,7 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier }
               disabled={busy}
               onClick={() => setExamVisit(v)}
             >
-              Vào khám & ghi bệnh án
+              Tiếp nhận & ghi kết luận
             </button>
           )}
           {!reception && done && (
@@ -208,7 +208,7 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier }
               disabled={busy}
               onClick={() => setExamVisit(v)}
             >
-              🩺 Xem bệnh án
+              Xem kết luận
             </button>
           )}
           {!reception && working && (
