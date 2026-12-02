@@ -3,6 +3,7 @@ param(
     [string]$Email,
     [string]$AccessToken,
     [string]$StaffId,
+    [string]$ServiceId,
     [switch]$Bootstrap,
     [string]$DatabaseContainer = 'petcare-backend-postgres',
     [string]$DatabaseUser = 'petcare',
@@ -80,20 +81,15 @@ if ($schedules.Count -gt 0 -and -not $schedules[0].isAvailable) {
     throw "Nhan vien da co ca nghi ngay $day. Chon ngay khac bang -Date YYYY-MM-DD."
 }
 $existingSkills = Invoke-PetCare 'GET' "/staff/$($selected.id)/skills"
-$categories = @(Invoke-PetCare 'GET' '/services/categories')
-$catalog = Invoke-PetCare 'GET' '/services?search=DEMO&size=50'
-$serviceName = '[DEMO] Kham thu cung - 30 phut'
-$service = $catalog.content | Where-Object { $_.name -eq $serviceName } | Select-Object -First 1
-if (-not $service) {
-    $category = $categories | Where-Object { $_.name -eq '[DEMO] Kiem thu dat lich' } | Select-Object -First 1
-    if (-not $category) {
-        $category = Invoke-PetCare 'POST' '/services/categories' @{ name = '[DEMO] Kiem thu dat lich'; description = 'Du lieu thu nghiem'; icon = 'Stethoscope' }
-    }
-    $service = Invoke-PetCare 'POST' '/services' @{
-        name = $serviceName; categoryId = $category.id; description = 'DEMO: gia mau de thu dat lich, khong phai bang gia thuc te.'
-        basePrice = 150000; durationMinutes = 30
-    }
+if ($ServiceId) { $service = Invoke-PetCare 'GET' "/services/$ServiceId" }
+else {
+    $catalog = Invoke-PetCare 'GET' '/services?size=50'
+    $assignedServices = @($existingSkills.skills | ForEach-Object { $_.serviceId })
+    $service = $catalog.content | Where-Object { $_.durationMinutes -eq 30 -and $_.id -in $assignedServices } | Select-Object -First 1
+    if (-not $service) { $service = $catalog.content | Where-Object { $_.durationMinutes -eq 30 } | Select-Object -First 1 }
+    if (-not $service) { throw 'Chua co dich vu 30 phut. Tao dich vu phu hop trong quan ly, hoac truyen -ServiceId ID_DICH_VU_HIEN_CO. Script khong tu tao dich vu DEMO.' }
 }
+$serviceName = $service.name
 if (-not ($existingSkills.skills | Where-Object { $_.serviceId -eq $service.id })) {
     $null = Invoke-PetCare 'POST' "/staff/$($selected.id)/skills" @{ serviceIds = @($service.id); proficiencyLevel = 'INTERMEDIATE' }
 }
@@ -106,6 +102,6 @@ if ($schedules.Count -eq 0) {
 $availability = Invoke-PetCare 'GET' "/schedules/slots/available?date=$day&serviceId=$($service.id)&staffId=$($selected.id)"
 $slots = @($availability.staff | ForEach-Object { $_.slots } | Where-Object { $_.available })
 if ($slots.Count -eq 0) { throw "Chua co o 30 phut con trong ngay $day. Thu ngay khac; script khong sua lich da co." }
-Write-Host "OK: $serviceName | Gia DEMO: 150000 VND | Ngay: $day | So gio trong: $($slots.Count)"
+Write-Host "OK: $serviceName | Gia danh muc: $($service.basePrice) VND | Ngay: $day | So gio trong: $($slots.Count)"
 Write-Host "Staff ID: $($selected.id) | Service ID: $($service.id)"
-Write-Host "Mo http://localhost:3000, dang nhap khach hang, them thu cung, chon dich vu DEMO va ngay $day."
+Write-Host "Mo http://localhost:3000, dang nhap khach hang, them thu cung, chon dich vu $serviceName va ngay $day."

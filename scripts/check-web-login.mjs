@@ -186,6 +186,7 @@ async function checkCustomerFlow() {
   await evaluate("document.querySelector('.pc-empty .pc-button').click()");
   await waitFor("!!document.querySelector('input[name=petName]')");
   await fill('input[name=petName]', 'Milo');
+  await evaluate("(() => { const select = document.querySelector('select[name=petSpecies]'); select.value = 'DOG'; select.dispatchEvent(new Event('change', { bubbles: true })); })()");
   await fill('input[name=petWeight]', '4.5');
   await fill('textarea[name=petNotes]', 'Poodle. Bé thích đi dạo.');
   await evaluate("document.querySelector('.pc-dialog button[type=submit]').click()");
