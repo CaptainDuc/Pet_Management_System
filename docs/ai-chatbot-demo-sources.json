@@ -1,0 +1,16 @@
+{
+  "accessedAt": "2026-12-04",
+  "note": "Nguồn tham khảo công khai cho demo; không phải phê duyệt lâm sàng. Tóm tắt bằng lời riêng, không sao chép nguyên tài liệu.",
+  "sources": {
+    "clinic": {"title": "Quy trình PetCare mô phỏng", "sourceFile": "clinic-operations-demo-v1.md"},
+    "wsava": {"title": "WSAVA Global Nutrition Guidelines", "url": "https://wsava.org/Global-Guidelines/Global-Nutrition-Guidelines/"},
+    "cornell_cat_food": {"title": "Cornell Feeding Your Cat", "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat"},
+    "cornell_new_cat": {"title": "Cornell Choosing and Caring for Your New Cat", "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/choosing-and-caring-your-new-cat"},
+    "cornell_grooming": {"title": "Cornell Grooming and Cooperative Care", "url": "https://riney.vet.cornell.edu/member-benefits-health-tips/grooming-cooperative-care-february-2026?hs_amp=true"},
+    "cornell_dental": {"title": "Cornell Dental Disease and Home Dental Care", "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-information/dental-disease-and-home-dental-care"},
+    "cornell_ears": {"title": "Cornell How to Clean Your Dog's Ears", "url": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-topics/how-clean-your-dogs-ears"},
+    "fda_food": {"title": "FDA Proper Storage of Pet Food and Treats", "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats"},
+    "fda_meds": {"title": "FDA Medications for Your Pet: Questions for Your Vet", "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet"},
+    "fda_hazards": {"title": "FDA Potentially Dangerous Items for Your Pet", "url": "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet"}
+  }
+}

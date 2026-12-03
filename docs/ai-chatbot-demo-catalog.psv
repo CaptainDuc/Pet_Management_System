@@ -1,0 +1,51 @@
+id|category|species|question|answer|source
+clinic_01|clinic_faq|both|PetCare mở cửa lúc mấy giờ?|Giờ mở cửa dùng trong demo là 08:00–20:00 hằng ngày; giờ còn lịch phụ thuộc ca làm việc thực tế.|clinic
+clinic_02|clinic_faq|both|Liên hệ PetCare bằng số nào?|Số điện thoại hiển thị trong demo là 0898 520 760.|clinic
+clinic_03|clinic_faq|both|Tôi cần gì trước khi đặt lịch khám?|Bạn cần đăng nhập và có hồ sơ thú cưng; sau đó chọn dịch vụ, ngày và giờ còn trống.|clinic
+clinic_04|clinic_faq|both|Bot đã đặt lịch xong cho tôi chưa?|Gợi ý của bot chưa phải lịch hẹn đã xác nhận. Bạn cần chọn giờ và xác nhận trong màn hình đặt lịch.|clinic
+clinic_05|clinic_faq|both|Giá dịch vụ xem ở đâu?|Giá niêm yết được lấy từ danh mục dịch vụ đang hoạt động; số tiền cuối cùng được xác nhận khi đặt lịch.|clinic
+clinic_06|clinic_faq|both|Tôi muốn biết lịch tiêm cho thú cưng?|Lịch tiêm cá thể phụ thuộc loài, tuổi, sức khỏe và các mũi trước đó; hãy mang sổ tiêm để bác sĩ thú y tư vấn.|clinic
+clinic_07|clinic_faq|both|Đi khám tiêm phòng cần mang gì?|Nên mang sổ tiêm hoặc thông tin các mũi đã tiêm để bác sĩ thú y xem lịch sử tiêm.|clinic
+clinic_08|clinic_faq|both|Có ca khẩn cấp sau giờ đóng cửa thì sao?|Đưa thú cưng đến cơ sở thú y đang tiếp nhận gần nhất; không chờ lịch hẹn của PetCare.|clinic
+clinic_09|clinic_faq|both|Hôm nay hết giờ trống thì làm gì?|Có thể xem lịch sáng hôm sau hoặc liên hệ PetCare; nếu tình trạng nặng hơn, hãy đến cơ sở cấp cứu đang tiếp nhận.|clinic
+clinic_10|clinic_faq|both|Chatbot có thay bác sĩ chẩn đoán được không?|Không. Chatbot chỉ tư vấn sơ bộ cho demo môn học và không thay thế thăm khám, chẩn đoán của bác sĩ thú y.|clinic
+care_01|pet_care|both|Chọn thức ăn cho chó mèo dựa vào điều gì?|Hãy xem thức ăn có phù hợp loài và giai đoạn sống, có thông tin dinh dưỡng đầy đủ; hỏi bác sĩ thú y nếu thú cưng có bệnh hoặc nhu cầu riêng.|wsava
+care_02|pet_care|both|Danh sách nguyên liệu có đủ để đánh giá thức ăn không?|Danh sách nguyên liệu một mình không cho biết đầy đủ chất lượng hay mức phù hợp của thức ăn; cần xem thêm thông tin dinh dưỡng và nhà sản xuất.|wsava
+care_03|pet_care|both|Chó mèo đổi thức ăn theo tuổi như thế nào?|Nhu cầu dinh dưỡng thay đổi theo giai đoạn sống. Hãy chọn sản phẩm phù hợp giai đoạn của thú cưng và hỏi bác sĩ khi cần đổi khẩu phần.|wsava
+care_04|pet_care|both|Làm sao theo dõi chó mèo có tăng cân quá mức?|Theo dõi cân nặng và tình trạng cơ thể theo thời gian; bác sĩ thú y có thể giúp đánh giá thể trạng và điều chỉnh khẩu phần.|wsava
+care_05|pet_care|both|Thú cưng có bệnh thì có nên tự chọn thức ăn điều trị không?|Khẩu phần khi có bệnh cần được bác sĩ thú y đánh giá theo từng con; không tự thay thức ăn điều trị chỉ dựa vào câu trả lời chung.|wsava
+care_06|pet_care|both|Có nên chỉ chọn thức ăn theo quảng cáo thành phần không?|Đừng quyết định chỉ dựa trên quảng cáo hay bảng nguyên liệu; hãy xem thông tin dinh dưỡng đáng tin cậy và trao đổi với bác sĩ thú y.|wsava
+care_07|pet_care|cat|Mèo có cần chế độ ăn riêng so với chó không?|Mèo có nhu cầu dinh dưỡng riêng; hãy dùng thức ăn được thiết kế cho mèo và phù hợp giai đoạn sống.|cornell_cat_food
+care_08|pet_care|cat|Mèo cần uống nước như thế nào?|Luôn để nước sạch, mới cho mèo; theo dõi thay đổi rõ về lượng uống và hỏi bác sĩ thú y nếu có bất thường.|cornell_cat_food
+care_09|pet_care|cat|Thức ăn ướt giúp mèo nhận nước không?|Thức ăn ướt chứa nhiều nước và có thể góp phần cung cấp nước; mèo vẫn cần nước sạch luôn sẵn có.|cornell_cat_food
+care_10|pet_care|cat|Có nên tự bổ sung vitamin cho mèo không?|Nếu mèo ăn khẩu phần cân đối, thường không cần tự thêm vitamin; việc bổ sung có thể gây hại và nên hỏi bác sĩ thú y trước.|cornell_cat_food
+care_11|pet_care|cat|Thức ăn sống cho mèo có rủi ro gì?|Thức ăn sống có thể mang vi khuẩn hoặc ký sinh trùng cho mèo và người; hãy trao đổi với bác sĩ thú y về khẩu phần an toàn.|cornell_cat_food
+care_12|pet_care|cat|Mèo ăn thức ăn đặc biệt có cần xem nhãn không?|Một số thức ăn đặc biệt có thể không đầy đủ dinh dưỡng; hãy xem nhãn về tính đầy đủ dinh dưỡng và hỏi bác sĩ khi nghi ngờ.|cornell_cat_food
+care_13|pet_care|both|Nên giữ túi thức ăn thú cưng không?|Nên giữ bao bì gốc để có mã lô, hạn dùng và thông tin nhà sản xuất khi cần kiểm tra vấn đề sản phẩm.|fda_food
+care_14|pet_care|both|Bảo quản thức ăn khô cho chó mèo thế nào?|Giữ thức ăn khô ở nơi khô, mát, tránh ẩm và để thú cưng không tự mở được; nếu dùng hộp, giữ túi gốc bên trong khi có thể.|fda_food
+care_15|pet_care|both|Dùng hộp đựng thức ăn có cần vệ sinh không?|Nếu đổ thức ăn vào hộp, hãy dùng hộp sạch, khô, nắp kín và rửa, làm khô giữa các túi thức ăn.|fda_food
+care_16|pet_care|both|Thức ăn ướt đã mở nên làm gì?|Phần thức ăn ướt còn lại cần được cho vào tủ lạnh kịp thời hoặc bỏ đi theo hướng dẫn bảo quản của sản phẩm.|fda_food
+care_17|pet_care|both|Bát ăn uống của thú cưng cần vệ sinh ra sao?|Rửa và làm khô bát thức ăn sau khi dùng; thay và rửa bát nước hằng ngày.|fda_food
+care_18|pet_care|both|Thức ăn có mùi lạ hoặc bao bì phồng thì sao?|Ngừng cho ăn sản phẩm có mùi lạ, bao bì phồng hay rò rỉ; giữ thông tin lô và liên hệ bác sĩ thú y nếu thú cưng có dấu hiệu bệnh.|fda_food
+care_19|pet_care|cat|Nhà có nhiều mèo cần bao nhiêu khay vệ sinh?|Một gợi ý là số khay bằng số mèo cộng thêm một; giữ khay sạch vì mèo có thể tránh khay bẩn.|cornell_new_cat
+care_20|pet_care|cat|Khay vệ sinh cho mèo già nên chọn ra sao?|Mèo già hoặc khó vận động có thể cần khay có thành thấp để ra vào dễ hơn.|cornell_new_cat
+care_21|pet_care|cat|Đặt bát ăn của mèo gần khay vệ sinh được không?|Nên để bát thức ăn và nước tách xa khay vệ sinh để giảm nguy cơ nhiễm bẩn.|cornell_new_cat
+care_22|pet_care|cat|Mới đón mèo về nên chuẩn bị gì?|Chuẩn bị khay vệ sinh, bát thức ăn, nước sạch và chỗ cào phù hợp trước khi đón mèo.|cornell_new_cat
+care_23|pet_care|cat|Đổi thức ăn cho mèo mới nhận nuôi ra sao?|Tìm hiểu thức ăn mèo đang dùng và chuyển dần sang thức ăn mới nếu cần, thay vì đổi đột ngột.|cornell_new_cat
+care_24|pet_care|dog|Chải lông cho chó có ích gì?|Chải lông đều đặn giúp giảm rối lông và tạo dịp quan sát da, lông để phát hiện điều bất thường.|cornell_grooming
+care_25|pet_care|dog|Chó sợ cắt móng thì tập như thế nào?|Làm quen dần với việc chạm chân và dụng cụ khi chó bình tĩnh, giữ buổi tập ngắn và khen thưởng; nhờ nhân viên chuyên môn nếu chó quá sợ.|cornell_grooming
+care_26|pet_care|dog|Có nên làm sạch tai chó hằng ngày không?|Tai chó khỏe mạnh không cần vệ sinh quá thường xuyên; làm sạch khi có bụi bẩn theo hướng dẫn phù hợp, vì làm quá nhiều có thể kích ứng.|cornell_ears
+care_27|pet_care|dog|Chăm sóc răng chó tại nhà thế nào?|Chải răng cho chó là biện pháp chăm sóc tại nhà quan trọng để giảm bệnh răng miệng; hãy hỏi bác sĩ về cách thực hiện phù hợp.|cornell_dental
+care_28|pet_care|dog|Đồ nhai quá cứng có tốt cho răng chó không?|Đồ nhai quá cứng có thể làm mòn hoặc gãy răng; chọn đồ nhai an toàn và hỏi bác sĩ nếu chó có vấn đề răng miệng.|cornell_dental
+care_29|pet_care|both|Trước khi dùng thuốc cho thú cưng nên hỏi gì?|Hỏi bác sĩ thú y thuốc dùng để làm gì, cách dùng theo đơn, thời gian dùng và dấu hiệu cần theo dõi; bot không đưa liều cá thể.|fda_meds
+care_30|pet_care|both|Quên một lần thuốc cho chó mèo thì sao?|Cách xử lý phụ thuộc từng thuốc; liên hệ bác sĩ kê đơn để biết bước tiếp theo, không tự gấp đôi liều.|fda_meds
+care_31|pet_care|both|Thú cưng nôn ngay sau khi uống thuốc thì có cho lại không?|Không tự cho lại thuốc vì có thể đã hấp thu một phần; hỏi bác sĩ kê đơn về cách xử lý.|fda_meds
+care_32|pet_care|both|Thuốc thú cưng có tương tác với thuốc khác không?|Thuốc có thể tương tác; hãy báo cho bác sĩ toàn bộ thuốc và chất bổ sung thú cưng đang dùng.|fda_meds
+care_33|pet_care|both|Tác dụng phụ của thuốc thú cưng cần hỏi ai?|Hỏi bác sĩ kê đơn về tác dụng phụ cần theo dõi và cách liên hệ khi có dấu hiệu bất thường.|fda_meds
+care_34|pet_care|both|Thú cưng đang bệnh mạn tính thì dùng thuốc mới có lưu ý gì?|Bệnh nền có thể ảnh hưởng lựa chọn thuốc; hãy báo đầy đủ tình trạng sức khỏe cho bác sĩ trước khi dùng thuốc mới.|fda_meds
+care_35|pet_care|both|Có cần tái khám khi thú cưng dùng thuốc dài ngày không?|Bác sĩ có thể cần tái khám và theo dõi xét nghiệm khi dùng thuốc dài ngày; hãy làm theo lịch được chỉ định.|fda_meds
+care_36|pet_care|both|Có thể tự cho thú cưng uống thuốc của người không?|Không tự dùng thuốc của người hoặc thuốc của thú cưng khác nếu bác sĩ thú y chưa hướng dẫn; một số thuốc có thể gây hại nghiêm trọng.|fda_hazards
+care_37|pet_care|both|Socola có an toàn cho chó mèo không?|Socola nằm trong danh sách vật có thể gây hại cho thú cưng; nếu nghi đã ăn, liên hệ bác sĩ thú y ngay.|fda_hazards
+care_38|pet_care|both|Kẹo không đường có nguy hiểm cho chó mèo không?|Một số sản phẩm không đường chứa xylitol, chất có thể gây hại cho thú cưng; kiểm tra bao bì và liên hệ bác sĩ nếu nghi đã ăn.|fda_hazards
+care_39|pet_care|both|Hành có nên cho chó mèo ăn không?|Hành là thực phẩm có thể gây hại cho thú cưng; tránh cho ăn và hỏi bác sĩ nếu đã ăn phải.|fda_hazards
+care_40|pet_care|both|Thú cưng nuốt xương hoặc lõi bắp thì sao?|Xương và lõi bắp có thể mắc trong đường tiêu hóa; nếu nghi nuốt phải, liên hệ bác sĩ thú y để được hướng dẫn, không tự xử lý bằng thuốc.|fda_hazards

@@ -1,0 +1,442 @@
+[
+  {
+    "id": "chatbot_demo_v1_care_01",
+    "content": "Câu hỏi: Chọn thức ăn cho chó mèo dựa vào điều gì?\nTrả lời tham khảo: Hãy xem thức ăn có phù hợp loài và giai đoạn sống, có thông tin dinh dưỡng đầy đủ; hỏi bác sĩ thú y nếu thú cưng có bệnh hoặc nhu cầu riêng.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://wsava.org/Global-Guidelines/Global-Nutrition-Guidelines/",
+      "species": "both",
+      "Header_1": "WSAVA Global Nutrition Guidelines",
+      "char_count": 210
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_02",
+    "content": "Câu hỏi: Danh sách nguyên liệu có đủ để đánh giá thức ăn không?\nTrả lời tham khảo: Danh sách nguyên liệu một mình không cho biết đầy đủ chất lượng hay mức phù hợp của thức ăn; cần xem thêm thông tin dinh dưỡng và nhà sản xuất.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://wsava.org/Global-Guidelines/Global-Nutrition-Guidelines/",
+      "species": "both",
+      "Header_1": "WSAVA Global Nutrition Guidelines",
+      "char_count": 226
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_03",
+    "content": "Câu hỏi: Chó mèo đổi thức ăn theo tuổi như thế nào?\nTrả lời tham khảo: Nhu cầu dinh dưỡng thay đổi theo giai đoạn sống. Hãy chọn sản phẩm phù hợp giai đoạn của thú cưng và hỏi bác sĩ khi cần đổi khẩu phần.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://wsava.org/Global-Guidelines/Global-Nutrition-Guidelines/",
+      "species": "both",
+      "Header_1": "WSAVA Global Nutrition Guidelines",
+      "char_count": 205
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_04",
+    "content": "Câu hỏi: Làm sao theo dõi chó mèo có tăng cân quá mức?\nTrả lời tham khảo: Theo dõi cân nặng và tình trạng cơ thể theo thời gian; bác sĩ thú y có thể giúp đánh giá thể trạng và điều chỉnh khẩu phần.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://wsava.org/Global-Guidelines/Global-Nutrition-Guidelines/",
+      "species": "both",
+      "Header_1": "WSAVA Global Nutrition Guidelines",
+      "char_count": 197
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_05",
+    "content": "Câu hỏi: Thú cưng có bệnh thì có nên tự chọn thức ăn điều trị không?\nTrả lời tham khảo: Khẩu phần khi có bệnh cần được bác sĩ thú y đánh giá theo từng con; không tự thay thức ăn điều trị chỉ dựa vào câu trả lời chung.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://wsava.org/Global-Guidelines/Global-Nutrition-Guidelines/",
+      "species": "both",
+      "Header_1": "WSAVA Global Nutrition Guidelines",
+      "char_count": 217
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_06",
+    "content": "Câu hỏi: Có nên chỉ chọn thức ăn theo quảng cáo thành phần không?\nTrả lời tham khảo: Đừng quyết định chỉ dựa trên quảng cáo hay bảng nguyên liệu; hãy xem thông tin dinh dưỡng đáng tin cậy và trao đổi với bác sĩ thú y.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://wsava.org/Global-Guidelines/Global-Nutrition-Guidelines/",
+      "species": "both",
+      "Header_1": "WSAVA Global Nutrition Guidelines",
+      "char_count": 217
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_07",
+    "content": "Câu hỏi: Mèo có cần chế độ ăn riêng so với chó không?\nTrả lời tham khảo: Mèo có nhu cầu dinh dưỡng riêng; hãy dùng thức ăn được thiết kế cho mèo và phù hợp giai đoạn sống.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat",
+      "species": "cat",
+      "Header_1": "Cornell Feeding Your Cat",
+      "char_count": 171
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_08",
+    "content": "Câu hỏi: Mèo cần uống nước như thế nào?\nTrả lời tham khảo: Luôn để nước sạch, mới cho mèo; theo dõi thay đổi rõ về lượng uống và hỏi bác sĩ thú y nếu có bất thường.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat",
+      "species": "cat",
+      "Header_1": "Cornell Feeding Your Cat",
+      "char_count": 164
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_09",
+    "content": "Câu hỏi: Thức ăn ướt giúp mèo nhận nước không?\nTrả lời tham khảo: Thức ăn ướt chứa nhiều nước và có thể góp phần cung cấp nước; mèo vẫn cần nước sạch luôn sẵn có.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat",
+      "species": "cat",
+      "Header_1": "Cornell Feeding Your Cat",
+      "char_count": 162
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_10",
+    "content": "Câu hỏi: Có nên tự bổ sung vitamin cho mèo không?\nTrả lời tham khảo: Nếu mèo ăn khẩu phần cân đối, thường không cần tự thêm vitamin; việc bổ sung có thể gây hại và nên hỏi bác sĩ thú y trước.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat",
+      "species": "cat",
+      "Header_1": "Cornell Feeding Your Cat",
+      "char_count": 191
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_11",
+    "content": "Câu hỏi: Thức ăn sống cho mèo có rủi ro gì?\nTrả lời tham khảo: Thức ăn sống có thể mang vi khuẩn hoặc ký sinh trùng cho mèo và người; hãy trao đổi với bác sĩ thú y về khẩu phần an toàn.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat",
+      "species": "cat",
+      "Header_1": "Cornell Feeding Your Cat",
+      "char_count": 185
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_12",
+    "content": "Câu hỏi: Mèo ăn thức ăn đặc biệt có cần xem nhãn không?\nTrả lời tham khảo: Một số thức ăn đặc biệt có thể không đầy đủ dinh dưỡng; hãy xem nhãn về tính đầy đủ dinh dưỡng và hỏi bác sĩ khi nghi ngờ.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat",
+      "species": "cat",
+      "Header_1": "Cornell Feeding Your Cat",
+      "char_count": 197
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_13",
+    "content": "Câu hỏi: Nên giữ túi thức ăn thú cưng không?\nTrả lời tham khảo: Nên giữ bao bì gốc để có mã lô, hạn dùng và thông tin nhà sản xuất khi cần kiểm tra vấn đề sản phẩm.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats",
+      "species": "both",
+      "Header_1": "FDA Proper Storage of Pet Food and Treats",
+      "char_count": 164
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_14",
+    "content": "Câu hỏi: Bảo quản thức ăn khô cho chó mèo thế nào?\nTrả lời tham khảo: Giữ thức ăn khô ở nơi khô, mát, tránh ẩm và để thú cưng không tự mở được; nếu dùng hộp, giữ túi gốc bên trong khi có thể.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats",
+      "species": "both",
+      "Header_1": "FDA Proper Storage of Pet Food and Treats",
+      "char_count": 191
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_15",
+    "content": "Câu hỏi: Dùng hộp đựng thức ăn có cần vệ sinh không?\nTrả lời tham khảo: Nếu đổ thức ăn vào hộp, hãy dùng hộp sạch, khô, nắp kín và rửa, làm khô giữa các túi thức ăn.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats",
+      "species": "both",
+      "Header_1": "FDA Proper Storage of Pet Food and Treats",
+      "char_count": 165
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_16",
+    "content": "Câu hỏi: Thức ăn ướt đã mở nên làm gì?\nTrả lời tham khảo: Phần thức ăn ướt còn lại cần được cho vào tủ lạnh kịp thời hoặc bỏ đi theo hướng dẫn bảo quản của sản phẩm.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats",
+      "species": "both",
+      "Header_1": "FDA Proper Storage of Pet Food and Treats",
+      "char_count": 165
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_17",
+    "content": "Câu hỏi: Bát ăn uống của thú cưng cần vệ sinh ra sao?\nTrả lời tham khảo: Rửa và làm khô bát thức ăn sau khi dùng; thay và rửa bát nước hằng ngày.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats",
+      "species": "both",
+      "Header_1": "FDA Proper Storage of Pet Food and Treats",
+      "char_count": 145
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_18",
+    "content": "Câu hỏi: Thức ăn có mùi lạ hoặc bao bì phồng thì sao?\nTrả lời tham khảo: Ngừng cho ăn sản phẩm có mùi lạ, bao bì phồng hay rò rỉ; giữ thông tin lô và liên hệ bác sĩ thú y nếu thú cưng có dấu hiệu bệnh.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats",
+      "species": "both",
+      "Header_1": "FDA Proper Storage of Pet Food and Treats",
+      "char_count": 201
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_19",
+    "content": "Câu hỏi: Nhà có nhiều mèo cần bao nhiêu khay vệ sinh?\nTrả lời tham khảo: Một gợi ý là số khay bằng số mèo cộng thêm một; giữ khay sạch vì mèo có thể tránh khay bẩn.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/choosing-and-caring-your-new-cat",
+      "species": "cat",
+      "Header_1": "Cornell Choosing and Caring for Your New Cat",
+      "char_count": 164
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_20",
+    "content": "Câu hỏi: Khay vệ sinh cho mèo già nên chọn ra sao?\nTrả lời tham khảo: Mèo già hoặc khó vận động có thể cần khay có thành thấp để ra vào dễ hơn.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/choosing-and-caring-your-new-cat",
+      "species": "cat",
+      "Header_1": "Cornell Choosing and Caring for Your New Cat",
+      "char_count": 143
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_21",
+    "content": "Câu hỏi: Đặt bát ăn của mèo gần khay vệ sinh được không?\nTrả lời tham khảo: Nên để bát thức ăn và nước tách xa khay vệ sinh để giảm nguy cơ nhiễm bẩn.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/choosing-and-caring-your-new-cat",
+      "species": "cat",
+      "Header_1": "Cornell Choosing and Caring for Your New Cat",
+      "char_count": 150
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_22",
+    "content": "Câu hỏi: Mới đón mèo về nên chuẩn bị gì?\nTrả lời tham khảo: Chuẩn bị khay vệ sinh, bát thức ăn, nước sạch và chỗ cào phù hợp trước khi đón mèo.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/choosing-and-caring-your-new-cat",
+      "species": "cat",
+      "Header_1": "Cornell Choosing and Caring for Your New Cat",
+      "char_count": 143
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_23",
+    "content": "Câu hỏi: Đổi thức ăn cho mèo mới nhận nuôi ra sao?\nTrả lời tham khảo: Tìm hiểu thức ăn mèo đang dùng và chuyển dần sang thức ăn mới nếu cần, thay vì đổi đột ngột.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/choosing-and-caring-your-new-cat",
+      "species": "cat",
+      "Header_1": "Cornell Choosing and Caring for Your New Cat",
+      "char_count": 162
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_24",
+    "content": "Câu hỏi: Chải lông cho chó có ích gì?\nTrả lời tham khảo: Chải lông đều đặn giúp giảm rối lông và tạo dịp quan sát da, lông để phát hiện điều bất thường.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://riney.vet.cornell.edu/member-benefits-health-tips/grooming-cooperative-care-february-2026?hs_amp=true",
+      "species": "dog",
+      "Header_1": "Cornell Grooming and Cooperative Care",
+      "char_count": 152
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_25",
+    "content": "Câu hỏi: Chó sợ cắt móng thì tập như thế nào?\nTrả lời tham khảo: Làm quen dần với việc chạm chân và dụng cụ khi chó bình tĩnh, giữ buổi tập ngắn và khen thưởng; nhờ nhân viên chuyên môn nếu chó quá sợ.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://riney.vet.cornell.edu/member-benefits-health-tips/grooming-cooperative-care-february-2026?hs_amp=true",
+      "species": "dog",
+      "Header_1": "Cornell Grooming and Cooperative Care",
+      "char_count": 201
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_26",
+    "content": "Câu hỏi: Có nên làm sạch tai chó hằng ngày không?\nTrả lời tham khảo: Tai chó khỏe mạnh không cần vệ sinh quá thường xuyên; làm sạch khi có bụi bẩn theo hướng dẫn phù hợp, vì làm quá nhiều có thể kích ứng.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-topics/how-clean-your-dogs-ears",
+      "species": "dog",
+      "Header_1": "Cornell How to Clean Your Dog's Ears",
+      "char_count": 204
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_27",
+    "content": "Câu hỏi: Chăm sóc răng chó tại nhà thế nào?\nTrả lời tham khảo: Chải răng cho chó là biện pháp chăm sóc tại nhà quan trọng để giảm bệnh răng miệng; hãy hỏi bác sĩ về cách thực hiện phù hợp.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-information/dental-disease-and-home-dental-care",
+      "species": "dog",
+      "Header_1": "Cornell Dental Disease and Home Dental Care",
+      "char_count": 188
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_28",
+    "content": "Câu hỏi: Đồ nhai quá cứng có tốt cho răng chó không?\nTrả lời tham khảo: Đồ nhai quá cứng có thể làm mòn hoặc gãy răng; chọn đồ nhai an toàn và hỏi bác sĩ nếu chó có vấn đề răng miệng.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-information/dental-disease-and-home-dental-care",
+      "species": "dog",
+      "Header_1": "Cornell Dental Disease and Home Dental Care",
+      "char_count": 183
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_29",
+    "content": "Câu hỏi: Trước khi dùng thuốc cho thú cưng nên hỏi gì?\nTrả lời tham khảo: Hỏi bác sĩ thú y thuốc dùng để làm gì, cách dùng theo đơn, thời gian dùng và dấu hiệu cần theo dõi; bot không đưa liều cá thể.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet",
+      "species": "both",
+      "Header_1": "FDA Medications for Your Pet: Questions for Your Vet",
+      "char_count": 200
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_30",
+    "content": "Câu hỏi: Quên một lần thuốc cho chó mèo thì sao?\nTrả lời tham khảo: Cách xử lý phụ thuộc từng thuốc; liên hệ bác sĩ kê đơn để biết bước tiếp theo, không tự gấp đôi liều.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet",
+      "species": "both",
+      "Header_1": "FDA Medications for Your Pet: Questions for Your Vet",
+      "char_count": 169
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_31",
+    "content": "Câu hỏi: Thú cưng nôn ngay sau khi uống thuốc thì có cho lại không?\nTrả lời tham khảo: Không tự cho lại thuốc vì có thể đã hấp thu một phần; hỏi bác sĩ kê đơn về cách xử lý.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet",
+      "species": "both",
+      "Header_1": "FDA Medications for Your Pet: Questions for Your Vet",
+      "char_count": 173
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_32",
+    "content": "Câu hỏi: Thuốc thú cưng có tương tác với thuốc khác không?\nTrả lời tham khảo: Thuốc có thể tương tác; hãy báo cho bác sĩ toàn bộ thuốc và chất bổ sung thú cưng đang dùng.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet",
+      "species": "both",
+      "Header_1": "FDA Medications for Your Pet: Questions for Your Vet",
+      "char_count": 170
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_33",
+    "content": "Câu hỏi: Tác dụng phụ của thuốc thú cưng cần hỏi ai?\nTrả lời tham khảo: Hỏi bác sĩ kê đơn về tác dụng phụ cần theo dõi và cách liên hệ khi có dấu hiệu bất thường.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet",
+      "species": "both",
+      "Header_1": "FDA Medications for Your Pet: Questions for Your Vet",
+      "char_count": 162
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_34",
+    "content": "Câu hỏi: Thú cưng đang bệnh mạn tính thì dùng thuốc mới có lưu ý gì?\nTrả lời tham khảo: Bệnh nền có thể ảnh hưởng lựa chọn thuốc; hãy báo đầy đủ tình trạng sức khỏe cho bác sĩ trước khi dùng thuốc mới.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet",
+      "species": "both",
+      "Header_1": "FDA Medications for Your Pet: Questions for Your Vet",
+      "char_count": 201
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_35",
+    "content": "Câu hỏi: Có cần tái khám khi thú cưng dùng thuốc dài ngày không?\nTrả lời tham khảo: Bác sĩ có thể cần tái khám và theo dõi xét nghiệm khi dùng thuốc dài ngày; hãy làm theo lịch được chỉ định.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet",
+      "species": "both",
+      "Header_1": "FDA Medications for Your Pet: Questions for Your Vet",
+      "char_count": 191
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_36",
+    "content": "Câu hỏi: Có thể tự cho thú cưng uống thuốc của người không?\nTrả lời tham khảo: Không tự dùng thuốc của người hoặc thuốc của thú cưng khác nếu bác sĩ thú y chưa hướng dẫn; một số thuốc có thể gây hại nghiêm trọng.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet",
+      "species": "both",
+      "Header_1": "FDA Potentially Dangerous Items for Your Pet",
+      "char_count": 212
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_37",
+    "content": "Câu hỏi: Socola có an toàn cho chó mèo không?\nTrả lời tham khảo: Socola nằm trong danh sách vật có thể gây hại cho thú cưng; nếu nghi đã ăn, liên hệ bác sĩ thú y ngay.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet",
+      "species": "both",
+      "Header_1": "FDA Potentially Dangerous Items for Your Pet",
+      "char_count": 167
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_38",
+    "content": "Câu hỏi: Kẹo không đường có nguy hiểm cho chó mèo không?\nTrả lời tham khảo: Một số sản phẩm không đường chứa xylitol, chất có thể gây hại cho thú cưng; kiểm tra bao bì và liên hệ bác sĩ nếu nghi đã ăn.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet",
+      "species": "both",
+      "Header_1": "FDA Potentially Dangerous Items for Your Pet",
+      "char_count": 201
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_39",
+    "content": "Câu hỏi: Hành có nên cho chó mèo ăn không?\nTrả lời tham khảo: Hành là thực phẩm có thể gây hại cho thú cưng; tránh cho ăn và hỏi bác sĩ nếu đã ăn phải.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet",
+      "species": "both",
+      "Header_1": "FDA Potentially Dangerous Items for Your Pet",
+      "char_count": 151
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_care_40",
+    "content": "Câu hỏi: Thú cưng nuốt xương hoặc lõi bắp thì sao?\nTrả lời tham khảo: Xương và lõi bắp có thể mắc trong đường tiêu hóa; nếu nghi nuốt phải, liên hệ bác sĩ thú y để được hướng dẫn, không tự xử lý bằng thuốc.",
+    "metadata": {
+      "category": "pet_care",
+      "source_file": "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet",
+      "species": "both",
+      "Header_1": "FDA Potentially Dangerous Items for Your Pet",
+      "char_count": 206
+    }
+  }
+]

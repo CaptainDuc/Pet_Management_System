@@ -1,0 +1,112 @@
+[
+  {
+    "id": "chatbot_demo_v1_clinic_01",
+    "content": "Câu hỏi: PetCare mở cửa lúc mấy giờ?\nTrả lời tham khảo: Giờ mở cửa dùng trong demo là 08:00–20:00 hằng ngày; giờ còn lịch phụ thuộc ca làm việc thực tế.",
+    "metadata": {
+      "category": "clinic_faq",
+      "source_file": "clinic-operations-demo-v1.md",
+      "species": "both",
+      "Header_1": "Quy trình PetCare mô phỏng",
+      "char_count": 152
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_clinic_02",
+    "content": "Câu hỏi: Liên hệ PetCare bằng số nào?\nTrả lời tham khảo: Số điện thoại hiển thị trong demo là 0898 520 760.",
+    "metadata": {
+      "category": "clinic_faq",
+      "source_file": "clinic-operations-demo-v1.md",
+      "species": "both",
+      "Header_1": "Quy trình PetCare mô phỏng",
+      "char_count": 107
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_clinic_03",
+    "content": "Câu hỏi: Tôi cần gì trước khi đặt lịch khám?\nTrả lời tham khảo: Bạn cần đăng nhập và có hồ sơ thú cưng; sau đó chọn dịch vụ, ngày và giờ còn trống.",
+    "metadata": {
+      "category": "clinic_faq",
+      "source_file": "clinic-operations-demo-v1.md",
+      "species": "both",
+      "Header_1": "Quy trình PetCare mô phỏng",
+      "char_count": 147
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_clinic_04",
+    "content": "Câu hỏi: Bot đã đặt lịch xong cho tôi chưa?\nTrả lời tham khảo: Gợi ý của bot chưa phải lịch hẹn đã xác nhận. Bạn cần chọn giờ và xác nhận trong màn hình đặt lịch.",
+    "metadata": {
+      "category": "clinic_faq",
+      "source_file": "clinic-operations-demo-v1.md",
+      "species": "both",
+      "Header_1": "Quy trình PetCare mô phỏng",
+      "char_count": 162
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_clinic_05",
+    "content": "Câu hỏi: Giá dịch vụ xem ở đâu?\nTrả lời tham khảo: Giá niêm yết được lấy từ danh mục dịch vụ đang hoạt động; số tiền cuối cùng được xác nhận khi đặt lịch.",
+    "metadata": {
+      "category": "clinic_faq",
+      "source_file": "clinic-operations-demo-v1.md",
+      "species": "both",
+      "Header_1": "Quy trình PetCare mô phỏng",
+      "char_count": 154
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_clinic_06",
+    "content": "Câu hỏi: Tôi muốn biết lịch tiêm cho thú cưng?\nTrả lời tham khảo: Lịch tiêm cá thể phụ thuộc loài, tuổi, sức khỏe và các mũi trước đó; hãy mang sổ tiêm để bác sĩ thú y tư vấn.",
+    "metadata": {
+      "category": "clinic_faq",
+      "source_file": "clinic-operations-demo-v1.md",
+      "species": "both",
+      "Header_1": "Quy trình PetCare mô phỏng",
+      "char_count": 175
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_clinic_07",
+    "content": "Câu hỏi: Đi khám tiêm phòng cần mang gì?\nTrả lời tham khảo: Nên mang sổ tiêm hoặc thông tin các mũi đã tiêm để bác sĩ thú y xem lịch sử tiêm.",
+    "metadata": {
+      "category": "clinic_faq",
+      "source_file": "clinic-operations-demo-v1.md",
+      "species": "both",
+      "Header_1": "Quy trình PetCare mô phỏng",
+      "char_count": 141
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_clinic_08",
+    "content": "Câu hỏi: Có ca khẩn cấp sau giờ đóng cửa thì sao?\nTrả lời tham khảo: Đưa thú cưng đến cơ sở thú y đang tiếp nhận gần nhất; không chờ lịch hẹn của PetCare.",
+    "metadata": {
+      "category": "clinic_faq",
+      "source_file": "clinic-operations-demo-v1.md",
+      "species": "both",
+      "Header_1": "Quy trình PetCare mô phỏng",
+      "char_count": 154
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_clinic_09",
+    "content": "Câu hỏi: Hôm nay hết giờ trống thì làm gì?\nTrả lời tham khảo: Có thể xem lịch sáng hôm sau hoặc liên hệ PetCare; nếu tình trạng nặng hơn, hãy đến cơ sở cấp cứu đang tiếp nhận.",
+    "metadata": {
+      "category": "clinic_faq",
+      "source_file": "clinic-operations-demo-v1.md",
+      "species": "both",
+      "Header_1": "Quy trình PetCare mô phỏng",
+      "char_count": 175
+    }
+  },
+  {
+    "id": "chatbot_demo_v1_clinic_10",
+    "content": "Câu hỏi: Chatbot có thay bác sĩ chẩn đoán được không?\nTrả lời tham khảo: Không. Chatbot chỉ tư vấn sơ bộ cho demo môn học và không thay thế thăm khám, chẩn đoán của bác sĩ thú y.",
+    "metadata": {
+      "category": "clinic_faq",
+      "source_file": "clinic-operations-demo-v1.md",
+      "species": "both",
+      "Header_1": "Quy trình PetCare mô phỏng",
+      "char_count": 178
+    }
+  }
+]
