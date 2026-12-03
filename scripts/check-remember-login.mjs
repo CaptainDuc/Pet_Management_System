@@ -35,11 +35,11 @@ async function mobileStore(platform, persistent) {
   globalThis.rememberTest = { Platform: { OS: platform }, persistent };
   const source = mobileSource
     .replace("import { Platform } from 'react-native';", 'const Platform = globalThis.rememberTest.Platform;')
-    .replace("import AsyncStorage from '@react-native-async-storage/async-storage';", 'const AsyncStorage = globalThis.rememberTest.persistent;')
-    .replace("import * as SecureStore from 'expo-secure-store';", 'const store = globalThis.rememberTest.persistent; const SecureStore = { getItemAsync: store.getItem, setItemAsync: store.setItem, deleteItemAsync: store.removeItem };');
+    .replace("import AsyncStorage from '@react-native-async-storage/async-storage';", "const AsyncStorage = Platform.OS === 'web' ? globalThis.rememberTest.persistent : {};")
+    .replace("import * as SecureStore from 'expo-secure-store';", "const store = globalThis.rememberTest.persistent; const SecureStore = Platform.OS === 'web' ? {} : { getItemAsync: store.getItem, setItemAsync: store.setItem, deleteItemAsync: store.removeItem };");
   return (await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}#${++sequence}`)).default;
 }
-for (const platform of ['android', 'web']) {
+for (const platform of ['android', 'ios', 'web']) {
   const persistent = storage();
   sessionStorage.clear();
   let mobile = await mobileStore(platform, persistent);
@@ -142,6 +142,10 @@ const clientSource = (await readFile(new URL('../mobile/src/api/client.js', impo
   .replace("import tokenStorage from '../tokenStorage';", 'const tokenStorage = globalThis.nativeRefreshTest.tokens;')
   .replace("await import('../store/authStore')", '({ useAuthStore: { setState() {} } })');
 await import(`data:text/javascript;base64,${Buffer.from(clientSource).toString('base64')}#${++sequence}`);
+await tokens.setRemember(true);
+await tokens.setItem('accessToken', 'stale-access');
+assert.equal((await handlers.request({ url: '/auth/login', headers: {} })).headers.Authorization, undefined, 'login must not send a stale bearer token');
+assert.equal((await handlers.request({ url: '/auth/logout', headers: {} })).headers.Authorization, 'Bearer stale-access', 'logout remains authenticated');
 const oldSession = { accessToken: 'old-access', refreshToken: 'old-refresh' };
 const rotatedSession = { user: customer, accessToken: 'late-access', refreshToken: 'late-refresh' };
 async function delayed401() {
