@@ -59,23 +59,18 @@ class AiServiceTriageTest {
         assertThat(result.get("followUpQuestions")).isEqualTo(List.of("tuổi", "thời gian triệu chứng kéo dài"));
     }
 
-    @Test void approvedVaccinationFaqUsesClinicRagSource() {
+    @Test void demoVaccinationFaqUsesFrozenClinicDocument() {
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
-        when(existingAi.askApprovedClinicFaq("Lịch tiêm phòng cho chó con?"))
-                .thenReturn(java.util.Map.of("answer", "Lịch tham khảo do bác sĩ duyệt.",
-                        "sources", List.of(java.util.Map.of("sourceFile", "clinic-vaccination-v1.md"))));
         var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, false, true);
         var result = readyAi.respond(user, "Lịch tiêm phòng cho chó con?", conversation, null);
-        assertThat(result.get("answer")).isEqualTo("Lịch tham khảo do bác sĩ duyệt.");
-        assertThat(result.get("sources").toString()).contains("clinic-vaccination-v1.md");
+        assertThat(result.get("answer").toString()).contains("sổ tiêm", "bác sĩ thú y");
+        assertThat(result.get("sources").toString()).contains("clinic-vaccination-demo-v1.md");
+        verifyNoInteractions(existingAi);
     }
 
-    @Test void unavailableClinicRagFallsBackWithoutInventingASource() {
+    @Test void disabledDemoVaccinationFaqDoesNotClaimAReviewedSource() {
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
-        when(existingAi.askApprovedClinicFaq("Lịch tiêm phòng cho chó con?"))
-                .thenReturn(java.util.Map.of("status", "error", "answer", "RAG unavailable"));
-        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, false, true);
-        var result = readyAi.respond(user, "Lịch tiêm phòng cho chó con?", conversation, null);
+        var result = ai.respond(user, "Lịch tiêm phòng cho chó con?", conversation, null);
         assertThat(result.get("answer").toString()).contains("chưa có lịch tiêm");
         assertThat(result.get("sources")).isEqualTo(List.of());
     }
@@ -113,6 +108,63 @@ class AiServiceTriageTest {
         var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, true, true);
         var result = readyAi.respond(user, "Mèo 2 tuổi nôn 2 ngày", null, null);
         assertThat(result.get("urgency")).isEqualTo("same_day");
+        verifyNoInteractions(existingAi);
+    }
+
+    @Test void approvedCareAnswerUsesOnlyPublicCareSource() {
+        when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
+        String question = "Mèo nên uống nước như thế nào?";
+        when(existingAi.askPublicCare(question, null)).thenReturn(java.util.Map.of(
+                "answer", "Luôn chuẩn bị nước sạch cho mèo.",
+                "sources", List.of(java.util.Map.of("sourceFile", "https://example.org/cat-care"))));
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, true, true);
+        var result = readyAi.respond(user, question, null, null);
+        assertThat(result.get("mode")).isEqualTo("care");
+        assertThat(result.get("answer").toString()).contains("nước sạch");
+        assertThat(result.get("sources").toString()).contains("https://example.org/cat-care");
+    }
+
+    @Test void medicationDoseQuestionIsNotMisreadAsServicePrice() {
+        when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, true, true);
+        var result = readyAi.respond(user, "Cho mèo uống thuốc kháng sinh liều bao nhiêu mg?", null, null);
+        assertThat(result.get("mode")).isEqualTo("care");
+        assertThat(result.get("answer").toString()).contains("bác sĩ thú y").doesNotContain("Giá niêm yết", "mg/kg");
+        assertThat(result.get("sources").toString()).contains("fda.gov");
+        verifyNoInteractions(services);
+    }
+
+    @Test void mixedSymptomAndCareKeepsTriageAndAddsSourcedCare() {
+        when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
+        String question = "Mèo 2 tuổi biếng ăn 1 ngày, nước uống cần chú ý gì?";
+        when(existingAi.askPublicCare(question, null)).thenReturn(java.util.Map.of(
+                "answer", "Để nước sạch luôn sẵn có.",
+                "sources", List.of(java.util.Map.of("sourceFile", "https://example.org/cat-water"))));
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, true, true);
+        var result = readyAi.respond(user, question, null, null);
+        assertThat(result.get("mode")).isEqualTo("triage");
+        assertThat(result.get("urgency")).isEqualTo("same_day");
+        assertThat(result.get("answer").toString()).contains("khám", "nước sạch");
+        assertThat(result.get("sources").toString()).contains("https://example.org/cat-water");
+    }
+
+    @Test void missingCareSourceDoesNotMakeUpAnAnswer() {
+        when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
+        String question = "Mèo cần ăn gì sau thủ thuật?";
+        when(existingAi.askPublicCare(question, null)).thenReturn(java.util.Map.of(
+                "answer", "An unsupported guess", "sources", List.of()));
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, true, true);
+        var result = readyAi.respond(user, question, null, null);
+        assertThat(result.get("answer").toString()).contains("Chưa có tài liệu phù hợp");
+        assertThat(result.get("sources")).isEqualTo(List.of());
+    }
+
+    @Test void emergencyNeverAddsCareEvenWhenQuestionAsksForIt() {
+        when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, true, true);
+        var result = readyAi.respond(user, "Mèo khó thở, nên cho ăn gì?", null, null);
+        assertThat(result.get("urgency")).isEqualTo("emergency");
+        assertThat(result.get("sources")).isEqualTo(List.of());
         verifyNoInteractions(existingAi);
     }
 

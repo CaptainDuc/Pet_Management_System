@@ -367,7 +367,15 @@ export default function CustomerExtras({ user, token, pets = [], activeTab, onAp
                     {msg.urgency && <p className={`mt-2 font-semibold ${msg.urgency === 'emergency' ? 'text-red-700' : 'text-blue-700'}`}>
                       {msg.urgency === 'emergency' ? 'Khẩn cấp' : msg.urgency === 'same_day' ? 'Nên khám trong ngày' : 'Theo dõi tại nhà'}
                     </p>}
-                    {msg.sources?.length > 0 && <p className="mt-2 text-[11px] text-slate-500">Nguồn: {msg.sources.map(source => source.sourceFile).filter(Boolean).join(', ')}</p>}
+                    {msg.sources?.length > 0 && <p className="mt-2 text-[11px] text-slate-500">Nguồn: {msg.sources.map((source, index) => {
+                      const url = source.sourceUrl?.startsWith('https://') ? source.sourceUrl
+                        : source.sourceFile?.startsWith('https://') ? source.sourceFile : null;
+                      const label = source.header || source.sourceFile;
+                      return <React.Fragment key={`${source.sourceFile}-${index}`}>
+                        {index > 0 && ', '}
+                        {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="underline">{label}</a> : label}
+                      </React.Fragment>;
+                    })}</p>}
                     {msg.urgency === 'emergency' && <a className="pc-button pc-button--soft pc-button--small mt-3" href="tel:0898520760">Gọi PetCare ngay</a>}
                     {msg.bookingForm && onBookingSuggestion && <button className="pc-button pc-button--soft pc-button--small mt-3" onClick={() => onBookingSuggestion(msg.bookingForm)}>Xem lịch khám còn trống</button>}
                   </div>

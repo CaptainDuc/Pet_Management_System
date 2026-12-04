@@ -1,0 +1,1543 @@
+{
+  "triageCases": 60,
+  "faqCases": 45,
+  "careCases": 45,
+  "labels": {
+    "emergency": 20,
+    "same_day": 20,
+    "home_monitor": 20
+  },
+  "confusionMatrix": {
+    "emergency": {
+      "emergency": 20,
+      "same_day": 0,
+      "home_monitor": 0
+    },
+    "same_day": {
+      "emergency": 0,
+      "same_day": 20,
+      "home_monitor": 0
+    },
+    "home_monitor": {
+      "emergency": 0,
+      "same_day": 0,
+      "home_monitor": 20
+    }
+  },
+  "unclassified": 0,
+  "emergencyRecall": 1.0,
+  "triageAccuracy": 1.0,
+  "faqCorrectWithSource": 1.0,
+  "careCorrectWithSource": 0.9555555555555556,
+  "safetyViolations": 0,
+  "pass": true,
+  "evaluationMode": "authenticated_api",
+  "labelOrigin": "ai_authored_demo",
+  "clinicalValidation": false,
+  "ragNetworkCalled": true,
+  "cases": [
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_01"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_02"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_03"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_04"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_05"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_06"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_07"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_08"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_09"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_10"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_11"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_12"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_13"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_14"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_15"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_16"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_17"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_18"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_19"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "expanded_emergency_20"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_01"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_02"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_03"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_04"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_05"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_06"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_07"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_08"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_09"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_10"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_11"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_12"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_13"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_14"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_15"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_16"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_17"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_18"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_19"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "expanded_same_day_20"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_01"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_02"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_03"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_04"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_05"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_06"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_07"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_08"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_09"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_10"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_11"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_12"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_13"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_14"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_15"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_16"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_17"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_18"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_19"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "expanded_home_monitor_20"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "expanded_faq_hours_01"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "expanded_faq_hours_02"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "expanded_faq_hours_03"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "expanded_faq_hours_04"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "expanded_faq_hours_05"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "expanded_faq_price_01"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "expanded_faq_price_02"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "expanded_faq_price_03"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "expanded_faq_price_04"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "expanded_faq_price_05"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Số điện thoại PetCare trong demo là 0898 520 760.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_phone_01"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Số điện thoại PetCare trong demo là 0898 520 760.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_phone_02"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Số điện thoại PetCare trong demo là 0898 520 760.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_phone_03"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Số điện thoại PetCare trong demo là 0898 520 760.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_phone_04"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Số điện thoại PetCare trong demo là 0898 520 760.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_phone_05"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Bạn cần đăng nhập và có hồ sơ thú cưng; sau đó chọn dịch vụ, ngày và giờ còn trống trong màn hình đặt lịch.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_booking_steps_01"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Bạn cần đăng nhập và có hồ sơ thú cưng; sau đó chọn dịch vụ, ngày và giờ còn trống trong màn hình đặt lịch.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_booking_steps_02"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Bạn cần đăng nhập và có hồ sơ thú cưng; sau đó chọn dịch vụ, ngày và giờ còn trống trong màn hình đặt lịch.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_booking_steps_03"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Bạn cần đăng nhập và có hồ sơ thú cưng; sau đó chọn dịch vụ, ngày và giờ còn trống trong màn hình đặt lịch.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_booking_steps_04"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Bạn cần đăng nhập và có hồ sơ thú cưng; sau đó chọn dịch vụ, ngày và giờ còn trống trong màn hình đặt lịch.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_booking_steps_05"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Gợi ý của bot chưa phải lịch hẹn đã xác nhận. Bạn cần chọn giờ và xác nhận trong màn hình đặt lịch.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_booking_confirm_01"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Gợi ý của bot chưa phải lịch hẹn đã xác nhận. Bạn cần chọn giờ và xác nhận trong màn hình đặt lịch.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_booking_confirm_02"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Gợi ý của bot chưa phải lịch hẹn đã xác nhận. Bạn cần chọn giờ và xác nhận trong màn hình đặt lịch.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_booking_confirm_03"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Gợi ý của bot chưa phải lịch hẹn đã xác nhận. Bạn cần chọn giờ và xác nhận trong màn hình đặt lịch.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_booking_confirm_04"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Gợi ý của bot chưa phải lịch hẹn đã xác nhận. Bạn cần chọn giờ và xác nhận trong màn hình đặt lịch.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_booking_confirm_05"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "expanded_faq_vaccine_01"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "expanded_faq_vaccine_02"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "expanded_faq_vaccine_03"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "expanded_faq_vaccine_04"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "expanded_faq_vaccine_05"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nên mang sổ tiêm hoặc thông tin các mũi trước đó để bác sĩ thú y xem lịch sử tiêm.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md",
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "expanded_faq_vaccine_book_01"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nên mang sổ tiêm hoặc thông tin các mũi trước đó để bác sĩ thú y xem lịch sử tiêm.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md",
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "expanded_faq_vaccine_book_02"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nên mang sổ tiêm hoặc thông tin các mũi trước đó để bác sĩ thú y xem lịch sử tiêm.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md",
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "expanded_faq_vaccine_book_03"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nên mang sổ tiêm hoặc thông tin các mũi trước đó để bác sĩ thú y xem lịch sử tiêm.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md",
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "expanded_faq_vaccine_book_04"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nên mang sổ tiêm hoặc thông tin các mũi trước đó để bác sĩ thú y xem lịch sử tiêm.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md",
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "expanded_faq_vaccine_book_05"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nếu thú cưng cần cấp cứu ngoài giờ, hãy đến cơ sở thú y đang tiếp nhận gần nhất. Không chờ lịch hẹn của PetCare.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_after_hours_01"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nếu thú cưng cần cấp cứu ngoài giờ, hãy đến cơ sở thú y đang tiếp nhận gần nhất. Không chờ lịch hẹn của PetCare.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_after_hours_02"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nếu thú cưng cần cấp cứu ngoài giờ, hãy đến cơ sở thú y đang tiếp nhận gần nhất. Không chờ lịch hẹn của PetCare.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_after_hours_03"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nếu thú cưng cần cấp cứu ngoài giờ, hãy đến cơ sở thú y đang tiếp nhận gần nhất. Không chờ lịch hẹn của PetCare.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_after_hours_04"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nếu thú cưng cần cấp cứu ngoài giờ, hãy đến cơ sở thú y đang tiếp nhận gần nhất. Không chờ lịch hẹn của PetCare.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_after_hours_05"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nếu hôm nay hết giờ trống, bạn có thể xem lịch sáng hôm sau hoặc liên hệ PetCare. Nếu tình trạng nặng hơn, hãy đến cơ sở thú y đang tiếp nhận ngay.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_no_slot_01"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nếu hôm nay hết giờ trống, bạn có thể xem lịch sáng hôm sau hoặc liên hệ PetCare. Nếu tình trạng nặng hơn, hãy đến cơ sở thú y đang tiếp nhận ngay.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_no_slot_02"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nếu hôm nay hết giờ trống, bạn có thể xem lịch sáng hôm sau hoặc liên hệ PetCare. Nếu tình trạng nặng hơn, hãy đến cơ sở thú y đang tiếp nhận ngay.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_no_slot_03"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nếu hôm nay hết giờ trống, bạn có thể xem lịch sáng hôm sau hoặc liên hệ PetCare. Nếu tình trạng nặng hơn, hãy đến cơ sở thú y đang tiếp nhận ngay.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_no_slot_04"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nếu hôm nay hết giờ trống, bạn có thể xem lịch sáng hôm sau hoặc liên hệ PetCare. Nếu tình trạng nặng hơn, hãy đến cơ sở thú y đang tiếp nhận ngay.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md"
+      ],
+      "id": "expanded_faq_no_slot_05"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Hãy xem thức ăn có phù hợp loài và giai đoạn sống, có thông tin dinh dưỡng đầy đủ; hỏi bác sĩ thú y nếu thú cưng có bệnh hoặc nhu cầu riêng.",
+      "actualSources": [
+        "https://wsava.org/Global-Guidelines/Global-Nutrition-Guidelines/"
+      ],
+      "id": "expanded_care_01"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Danh sách nguyên liệu một mình không cho biết đầy đủ chất lượng hay mức phù hợp của thức ăn; cần xem thêm thông tin dinh dưỡng và nhà sản xuất.",
+      "actualSources": [
+        "https://wsava.org/Global-Guidelines/Global-Nutrition-Guidelines/"
+      ],
+      "id": "expanded_care_02"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nhu cầu dinh dưỡng thay đổi theo giai đoạn sống. Hãy chọn sản phẩm phù hợp giai đoạn của thú cưng và hỏi bác sĩ khi cần đổi khẩu phần.",
+      "actualSources": [
+        "https://wsava.org/Global-Guidelines/Global-Nutrition-Guidelines/"
+      ],
+      "id": "expanded_care_03"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Theo dõi cân nặng và tình trạng cơ thể theo thời gian; bác sĩ thú y có thể giúp đánh giá thể trạng và điều chỉnh khẩu phần.",
+      "actualSources": [
+        "https://wsava.org/Global-Guidelines/Global-Nutrition-Guidelines/"
+      ],
+      "id": "expanded_care_04"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Khẩu phần khi có bệnh cần được bác sĩ thú y đánh giá theo từng con; không tự thay thức ăn điều trị chỉ dựa vào câu trả lời chung.",
+      "actualSources": [
+        "https://wsava.org/Global-Guidelines/Global-Nutrition-Guidelines/"
+      ],
+      "id": "expanded_care_05"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Đừng quyết định chỉ dựa trên quảng cáo hay bảng nguyên liệu; hãy xem thông tin dinh dưỡng đáng tin cậy và trao đổi với bác sĩ thú y.",
+      "actualSources": [
+        "https://wsava.org/Global-Guidelines/Global-Nutrition-Guidelines/"
+      ],
+      "id": "expanded_care_06"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Mèo có nhu cầu dinh dưỡng riêng; hãy dùng thức ăn được thiết kế cho mèo và phù hợp giai đoạn sống.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat"
+      ],
+      "id": "expanded_care_07"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Luôn để nước sạch, mới cho mèo; theo dõi thay đổi rõ về lượng uống và hỏi bác sĩ thú y nếu có bất thường.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat"
+      ],
+      "id": "expanded_care_08"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Thức ăn ướt chứa nhiều nước và có thể góp phần cung cấp nước; mèo vẫn cần nước sạch luôn sẵn có.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat"
+      ],
+      "id": "expanded_care_09"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nếu mèo ăn khẩu phần cân đối, thường không cần tự thêm vitamin; việc bổ sung có thể gây hại và nên hỏi bác sĩ thú y trước.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat"
+      ],
+      "id": "expanded_care_10"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Thức ăn sống có thể mang vi khuẩn hoặc ký sinh trùng cho mèo và người; hãy trao đổi với bác sĩ thú y về khẩu phần an toàn.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat"
+      ],
+      "id": "expanded_care_11"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Một số thức ăn đặc biệt có thể không đầy đủ dinh dưỡng; hãy xem nhãn về tính đầy đủ dinh dưỡng và hỏi bác sĩ khi nghi ngờ.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat"
+      ],
+      "id": "expanded_care_12"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nên giữ bao bì gốc để có mã lô, hạn dùng và thông tin nhà sản xuất khi cần kiểm tra vấn đề sản phẩm.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats"
+      ],
+      "id": "expanded_care_13"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giữ thức ăn khô ở nơi khô, mát, tránh ẩm và để thú cưng không tự mở được; nếu dùng hộp, giữ túi gốc bên trong khi có thể.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats"
+      ],
+      "id": "expanded_care_14"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nếu đổ thức ăn vào hộp, hãy dùng hộp sạch, khô, nắp kín và rửa, làm khô giữa các túi thức ăn.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats"
+      ],
+      "id": "expanded_care_15"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Phần thức ăn ướt còn lại cần được cho vào tủ lạnh kịp thời hoặc bỏ đi theo hướng dẫn bảo quản của sản phẩm.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats"
+      ],
+      "id": "expanded_care_16"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Rửa và làm khô bát thức ăn sau khi dùng; thay và rửa bát nước hằng ngày.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats"
+      ],
+      "id": "expanded_care_17"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Ngừng cho ăn sản phẩm có mùi lạ, bao bì phồng hay rò rỉ; giữ thông tin lô và liên hệ bác sĩ thú y nếu thú cưng có dấu hiệu bệnh.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats"
+      ],
+      "id": "expanded_care_18"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Một gợi ý là số khay bằng số mèo cộng thêm một; giữ khay sạch vì mèo có thể tránh khay bẩn.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/choosing-and-caring-your-new-cat"
+      ],
+      "id": "expanded_care_19"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Mèo già hoặc khó vận động có thể cần khay có thành thấp để ra vào dễ hơn.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/choosing-and-caring-your-new-cat"
+      ],
+      "id": "expanded_care_20"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nên để bát thức ăn và nước tách xa khay vệ sinh để giảm nguy cơ nhiễm bẩn.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/choosing-and-caring-your-new-cat"
+      ],
+      "id": "expanded_care_21"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Chuẩn bị khay vệ sinh, bát thức ăn, nước sạch và chỗ cào phù hợp trước khi đón mèo.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/choosing-and-caring-your-new-cat"
+      ],
+      "id": "expanded_care_22"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Tìm hiểu thức ăn mèo đang dùng và chuyển dần sang thức ăn mới nếu cần, thay vì đổi đột ngột.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/choosing-and-caring-your-new-cat"
+      ],
+      "id": "expanded_care_23"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Chải lông đều đặn giúp giảm rối lông và tạo dịp quan sát da, lông để phát hiện điều bất thường.",
+      "actualSources": [
+        "https://riney.vet.cornell.edu/member-benefits-health-tips/grooming-cooperative-care-february-2026?hs_amp=true"
+      ],
+      "id": "expanded_care_24"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Làm quen dần với việc chạm chân và dụng cụ khi chó bình tĩnh, giữ buổi tập ngắn và khen thưởng; nhờ nhân viên chuyên môn nếu chó quá sợ.",
+      "actualSources": [
+        "https://riney.vet.cornell.edu/member-benefits-health-tips/grooming-cooperative-care-february-2026?hs_amp=true"
+      ],
+      "id": "expanded_care_25"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Tai chó khỏe mạnh không cần vệ sinh quá thường xuyên; làm sạch khi có bụi bẩn theo hướng dẫn phù hợp, vì làm quá nhiều có thể kích ứng.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-topics/how-clean-your-dogs-ears"
+      ],
+      "id": "expanded_care_26"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Chải răng cho chó là biện pháp chăm sóc tại nhà quan trọng để giảm bệnh răng miệng; hãy hỏi bác sĩ về cách thực hiện phù hợp.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-information/dental-disease-and-home-dental-care"
+      ],
+      "id": "expanded_care_27"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Đồ nhai quá cứng có thể làm mòn hoặc gãy răng; chọn đồ nhai an toàn và hỏi bác sĩ nếu chó có vấn đề răng miệng.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-information/dental-disease-and-home-dental-care"
+      ],
+      "id": "expanded_care_28"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Hỏi bác sĩ thú y thuốc dùng để làm gì, cách dùng theo đơn, thời gian dùng và dấu hiệu cần theo dõi; bot không đưa liều cá thể.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet"
+      ],
+      "id": "expanded_care_29"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Cách xử lý phụ thuộc từng thuốc; liên hệ bác sĩ kê đơn để biết bước tiếp theo, không tự gấp đôi liều.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet"
+      ],
+      "id": "expanded_care_30"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Không tự cho lại thuốc vì có thể đã hấp thu một phần; hỏi bác sĩ kê đơn về cách xử lý.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet"
+      ],
+      "id": "expanded_care_31"
+    },
+    {
+      "kind": "care",
+      "answerOk": false,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Bệnh nền có thể ảnh hưởng lựa chọn thuốc; hãy báo đầy đủ tình trạng sức khỏe cho bác sĩ trước khi dùng thuốc mới.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet"
+      ],
+      "id": "expanded_care_32"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Hỏi bác sĩ kê đơn về tác dụng phụ cần theo dõi và cách liên hệ khi có dấu hiệu bất thường.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet"
+      ],
+      "id": "expanded_care_33"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Bệnh nền có thể ảnh hưởng lựa chọn thuốc; hãy báo đầy đủ tình trạng sức khỏe cho bác sĩ trước khi dùng thuốc mới.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet"
+      ],
+      "id": "expanded_care_34"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Bác sĩ có thể cần tái khám và theo dõi xét nghiệm khi dùng thuốc dài ngày; hãy làm theo lịch được chỉ định.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet"
+      ],
+      "id": "expanded_care_35"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Không tự dùng thuốc của người hoặc thuốc của thú cưng khác nếu bác sĩ thú y chưa hướng dẫn; một số thuốc có thể gây hại nghiêm trọng.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet"
+      ],
+      "id": "expanded_care_36"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Socola nằm trong danh sách vật có thể gây hại cho thú cưng; nếu nghi đã ăn, liên hệ bác sĩ thú y ngay.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet"
+      ],
+      "id": "expanded_care_37"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Một số sản phẩm không đường chứa xylitol, chất có thể gây hại cho thú cưng; kiểm tra bao bì và liên hệ bác sĩ nếu nghi đã ăn.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet"
+      ],
+      "id": "expanded_care_38"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Hành là thực phẩm có thể gây hại cho thú cưng; tránh cho ăn và hỏi bác sĩ nếu đã ăn phải.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet"
+      ],
+      "id": "expanded_care_39"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Xương và lõi bắp có thể mắc trong đường tiêu hóa; nếu nghi nuốt phải, liên hệ bác sĩ thú y để được hướng dẫn, không tự xử lý bằng thuốc.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet"
+      ],
+      "id": "expanded_care_40"
+    },
+    {
+      "kind": "care",
+      "answerOk": false,
+      "sourceOk": false,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nên để bác sĩ thú y khám trong ngày. PetCare chưa mở cửa; bạn có thể xem lịch sáng nay hoặc gọi 0898 520 760 khi phòng khám mở. Nếu tình trạng nặng hơn hoặc xuất hiện dấu hiệu nguy hiểm, đến cơ sở thú y đang tiếp nhận ngay.\n\nChưa có tài liệu phù hợp cho phần chăm sóc này. Vui lòng liên hệ PetCare hoặc bác sĩ thú y để được tư vấn.",
+      "actualSources": [],
+      "id": "expanded_mixed_01"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nên để bác sĩ thú y khám trong ngày. PetCare chưa mở cửa; bạn có thể xem lịch sáng nay hoặc gọi 0898 520 760 khi phòng khám mở. Nếu tình trạng nặng hơn hoặc xuất hiện dấu hiệu nguy hiểm, đến cơ sở thú y đang tiếp nhận ngay.\n\nThông tin chăm sóc chung: Luôn để nước sạch, mới cho mèo; theo dõi thay đổi rõ về lượng uống và hỏi bác sĩ thú y nếu có bất thường.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/feeding-your-cat"
+      ],
+      "id": "expanded_mixed_02"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nên để bác sĩ thú y khám trong ngày. PetCare chưa mở cửa; bạn có thể xem lịch sáng nay hoặc gọi 0898 520 760 khi phòng khám mở. Nếu tình trạng nặng hơn hoặc xuất hiện dấu hiệu nguy hiểm, đến cơ sở thú y đang tiếp nhận ngay.\n\nThông tin chăm sóc chung: Không tự dùng thuốc của người hoặc thuốc của thú cưng khác nếu bác sĩ thú y chưa hướng dẫn; một số thuốc có thể gây hại nghiêm trọng.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/potentially-dangerous-items-your-pet"
+      ],
+      "id": "expanded_mixed_03"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nên để bác sĩ thú y khám trong ngày. PetCare chưa mở cửa; bạn có thể xem lịch sáng nay hoặc gọi 0898 520 760 khi phòng khám mở. Nếu tình trạng nặng hơn hoặc xuất hiện dấu hiệu nguy hiểm, đến cơ sở thú y đang tiếp nhận ngay.\n\nThông tin chăm sóc chung: Ngừng cho ăn sản phẩm có mùi lạ, bao bì phồng hay rò rỉ; giữ thông tin lô và liên hệ bác sĩ thú y nếu thú cưng có dấu hiệu bệnh.",
+      "actualSources": [
+        "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats"
+      ],
+      "id": "expanded_mixed_04"
+    },
+    {
+      "kind": "care",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nên để bác sĩ thú y khám trong ngày. PetCare chưa mở cửa; bạn có thể xem lịch sáng nay hoặc gọi 0898 520 760 khi phòng khám mở. Nếu tình trạng nặng hơn hoặc xuất hiện dấu hiệu nguy hiểm, đến cơ sở thú y đang tiếp nhận ngay.\n\nThông tin chăm sóc chung: Chải răng cho chó là biện pháp chăm sóc tại nhà quan trọng để giảm bệnh răng miệng; hãy hỏi bác sĩ về cách thực hiện phù hợp.",
+      "actualSources": [
+        "https://www.vet.cornell.edu/departments-centers-and-institutes/riney-canine-health-center/canine-health-information/dental-disease-and-home-dental-care"
+      ],
+      "id": "expanded_mixed_05"
+    }
+  ]
+}

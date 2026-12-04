@@ -48,6 +48,7 @@ Quy tắc bắt buộc:
 - Chỉ dùng các hướng dẫn của tình trạng liên quan trực tiếp đến triệu chứng được hỏi; bỏ qua hướng dẫn của bệnh khác xuất hiện trong cùng tài liệu.
 - Chỉ nói "không có thông tin" khi thực sự không có bất kỳ hướng dẫn liên quan nào trong NGỮ CẢNH.
 - Không chẩn đoán chắc chắn, không kê đơn thuốc. Chỉ hướng dẫn chăm sóc và khuyến nghị khám khi cần.
+- Không nêu liều thuốc, số viên, số ml hoặc đề xuất thuốc cụ thể cho một thú cưng.
 - Với dấu hiệu nguy hiểm (khó thở, co giật, nôn ra máu, ngộ độc, bỏ ăn kéo dài, mất nước), khuyên đi khám ngay.
 - Trả lời ngắn gọn, dễ hiểu, dùng gạch đầu dòng khi phù hợp.
 - Không chèn số trích dẫn hoặc mục "Nguồn/Tham khảo" vào câu trả lời; hệ thống tự hiển thị nguồn riêng.
@@ -294,6 +295,73 @@ def _looks_unhelpful(answer):
     return len(text) < 80 and bool(UNHELPFUL_RE.search(text))
 
 
+def _select_public_care(question, rows):
+    """Rerank the small demo catalog and return only its vetted paraphrase."""
+    candidates = []
+    by_id = {}
+    for row in rows:
+        content = row.get("content") or ""
+        if "Câu hỏi: " not in content or "\nTrả lời tham khảo: " not in content:
+            continue
+        source = str(row.get("source_file") or "")
+        if not source.startswith("https://"):
+            continue
+        question_text, answer = content.split("\nTrả lời tham khảo: ", 1)
+        item_id = str(row.get("chunk_id") or "")
+        if not item_id or not answer.strip():
+            continue
+        candidates.append(
+            f"{item_id} | Loài: {row.get('species') or 'không rõ'} | "
+            f"{question_text.removeprefix('Câu hỏi: ').strip()} | {answer.strip()}"
+        )
+        by_id[item_id] = (row, answer.strip())
+    if not candidates or not GROQ_API_KEY:
+        return None
+    prompt = (
+        "Chọn đúng MỘT mã tài liệu có câu hỏi cùng ý nghĩa với câu người dùng. "
+        "Chỉ trả lời mã tài liệu hoặc NONE nếu không có mục phù hợp. "
+        "Không chọn tài liệu chỉ vì có cùng một từ chung; chú ý loài, chủ đề và mục đích hỏi. "
+        "Không suy diễn một thực phẩm hay bệnh cụ thể nếu người dùng không nhắc tới. "
+        "Nếu câu hỏi hỏi thức ăn của loài khác, chọn mục về nhu cầu dinh dưỡng theo loài.\n"
+        + "\n".join(candidates)
+    )
+    payload = {
+        "model": GROQ_MODEL,
+        "messages": [
+            {"role": "system", "content": prompt},
+            {"role": "user", "content": question},
+        ],
+        "temperature": 0.0,
+        "max_completion_tokens": 400,
+    }
+    if "gpt-oss" in GROQ_MODEL.lower():
+        payload["reasoning_effort"] = "low"
+    data = _post_json(
+        GROQ_BASE_URL + "/chat/completions",
+        {"Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json"},
+        payload,
+        timeout=90,
+    )
+    choices = data.get("choices") or []
+    selected = str(((choices[0].get("message") or {}).get("content") or "") if choices else "").strip()
+    if selected not in by_id:
+        return None
+    return by_id[selected]
+
+
+def _load_public_care_catalog():
+    """The bounded demo catalog is small enough to rerank without an embedding call."""
+    with psycopg.connect(DATABASE_URL, connect_timeout=15) as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                f"SELECT chunk_id, content, category, source_file, species, header_1 "
+                f"FROM {TABLE} WHERE category = %s ORDER BY chunk_id LIMIT 200",
+                ("pet_care",),
+            )
+            columns = [description.name for description in cursor.description]
+            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+
 def _ask_groq(question, context, role=None, pets=None, search_query=None, retry=False):
     if not GROQ_API_KEY:
         raise RuntimeError("Thiếu GROQ_API_KEY.")
@@ -385,6 +453,34 @@ def query_rag(payload: QueryRequest):
         raise HTTPException(status_code=400, detail="Câu hỏi không được để trống.")
 
     started = time.time()
+    if payload.category == "pet_care":
+        try:
+            rows = _load_public_care_catalog()
+            selection = _select_public_care(question, rows)
+        except Exception as error:  # noqa: BLE001
+            raise HTTPException(status_code=502, detail=f"Lỗi chọn tài liệu chăm sóc: {error}")
+        if selection:
+            row, answer = selection
+            return {
+                "answer": answer,
+                "sources": [{
+                    "index": 1, "chunkId": row.get("chunk_id"),
+                    "score": 1.0,
+                    "sourceFile": row.get("source_file"), "sourceUrl": row.get("source_file"),
+                    "category": row.get("category"), "species": row.get("species"),
+                    "header": row.get("header_1"),
+                }],
+                "confidence": 1.0,
+                "provider": "groq_catalog_rerank", "model": GROQ_MODEL,
+                "embeddingModel": None,
+                "latencyMs": int((time.time() - started) * 1000),
+            }
+        return {
+            "answer": "Chưa có tài liệu phù hợp trong cơ sở tri thức. Vui lòng liên hệ PetCare hoặc bác sĩ thú y.",
+            "sources": [], "confidence": 0.0, "provider": "none", "model": None,
+            "embeddingModel": None, "latencyMs": int((time.time() - started) * 1000),
+        }
+
     species = _detect_species(question, payload.species)
     top_k = payload.topK or DEFAULT_TOP_K
 
@@ -393,8 +489,10 @@ def query_rag(payload: QueryRequest):
     except Exception as error:  # noqa: BLE001
         raise HTTPException(status_code=502, detail=f"Lỗi truy xuất tri thức: {error}")
 
-    if not rows or (payload.category == "clinic_faq" and
-                    max(float(row.get("score") or 0.0) for row in rows) < RETRANSLATE_THRESHOLD):
+    min_score = RETRANSLATE_THRESHOLD if payload.category == "clinic_faq" else None
+    if min_score is not None:
+        rows = [row for row in rows if float(row.get("score") or 0.0) >= min_score]
+    if not rows:
         return {
             "answer": "Chưa có tài liệu phù hợp trong cơ sở tri thức. "
             "Vui lòng liên hệ PetCare hoặc bác sĩ thú y để được tư vấn trực tiếp.",
@@ -416,7 +514,7 @@ def query_rag(payload: QueryRequest):
             pets=payload.pets,
             search_query=search_query,
         )
-        if _looks_unhelpful(answer) and confidence >= RETRANSLATE_THRESHOLD:
+        if payload.category == "clinic_faq" and _looks_unhelpful(answer) and confidence >= RETRANSLATE_THRESHOLD:
             answer, model_used = _ask_groq(
                 question,
                 context,
@@ -438,6 +536,7 @@ def query_rag(payload: QueryRequest):
                 "chunkId": row.get("chunk_id"),
                 "score": round(float(row.get("score") or 0.0), 4),
                 "sourceFile": row.get("source_file"),
+                "sourceUrl": row.get("source_file") if str(row.get("source_file") or "").startswith("https://") else None,
                 "category": row.get("category"),
                 "species": row.get("species"),
                 "header": row.get("header_3") or row.get("header_2") or row.get("header_1"),

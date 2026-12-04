@@ -20,6 +20,8 @@ import java.util.UUID;
 @Service
 public class AiChatOrchestrator {
     public static final String DISCLAIMER = "Bản demo môn học, nội dung chưa được bác sĩ thú y xác nhận. Thông tin chỉ để tham khảo, không thay thế thăm khám và chẩn đoán của bác sĩ thú y.";
+    private static final String NO_CARE_SOURCE = "Chưa có tài liệu phù hợp cho phần chăm sóc này. Vui lòng liên hệ PetCare hoặc bác sĩ thú y để được tư vấn.";
+    private static final String MEDICATION_SOURCE = "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet";
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private final AiService existingAi;
     private final PetRepository pets;
@@ -94,6 +96,16 @@ public class AiChatOrchestrator {
                 default -> sameDayAnswer(LocalTime.now(ZONE));
             };
             var result = triageAnswer(decision.urgency(), id, answer, List.of(), ownedPets, selected, details);
+            if (!"emergency".equals(decision.urgency()) && clinicalReviewReady
+                    && CareIntentClassifier.isCareQuestion(q)) {
+                appendCare(result, q, selected);
+            }
+            return result;
+        }
+
+        if (CareIntentClassifier.asksForTreatment(q)) {
+            var result = base("care", "", id);
+            appendCare(result, q, selected);
             return result;
         }
 
@@ -102,11 +114,13 @@ public class AiChatOrchestrator {
         if (faqAnswer.isPresent()) {
             var answer = base("faq", String.valueOf(faqAnswer.get().get("answer")), id);
             answer.put("sources", faqAnswer.get().get("sources"));
-            if (clinicalReviewReady && TriageClassifier.normalize(q).matches(".*(lich tiem|tiem phong|tiem chung|chich ngua|vac xin|vaccine).*")) {
-                Map<String, Object> knowledge = existingAi.askApprovedClinicFaq(q);
-                if (knowledge.get("sources") instanceof List<?> sources && !sources.isEmpty()) {
-                    answer.put("answer", knowledge.get("answer"));
-                    answer.put("sources", sources);
+            if (clinicalReviewReady && TriageClassifier.normalize(q)
+                    .matches(".*(lich tiem|tiem phong|tiem chung|chich ngua|vac xin|vaccine|so tiem).*")) {
+                List<?> directSources = (List<?>) faqAnswer.get().get("sources");
+                if (directSources.isEmpty()) {
+                    answer.put("answer", "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. "
+                            + "Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.");
+                    answer.put("sources", List.of(Map.of("sourceFile", "clinic-vaccination-demo-v1.md")));
                 }
             }
             return answer;
@@ -119,7 +133,32 @@ public class AiChatOrchestrator {
                     ? "Bạn cần thêm hồ sơ thú cưng trước khi đặt lịch khám."
                     : "Bạn có thể chọn thú cưng và giờ còn trống để đặt lịch khám.", id);
         }
+        if (clinicalReviewReady && CareIntentClassifier.isCareQuestion(q)) {
+            var result = base("care", "", id);
+            appendCare(result, q, selected);
+            return result;
+        }
         return base("faq", "Chưa có tài liệu phù hợp đã được duyệt. Vui lòng liên hệ PetCare để được tư vấn.", id);
+    }
+
+    private void appendCare(Map<String, Object> result, String question, Pet selected) {
+        String prefix = String.valueOf(result.get("answer"));
+        if (CareIntentClassifier.asksForTreatment(question)) {
+            result.put("answer", (prefix.isBlank() ? "" : prefix + " ")
+                    + "Thuốc và liều dùng cần bác sĩ thú y quyết định theo từng thú cưng; vui lòng hỏi bác sĩ trước khi sử dụng.");
+            result.put("sources", List.of(Map.of("sourceFile", MEDICATION_SOURCE, "header", "FDA Medications for Your Pet")));
+            return;
+        }
+        Map<String, Object> knowledge = existingAi.askPublicCare(question, selected == null ? null : selected.getSpecies());
+        Object sourceValue = knowledge.get("sources");
+        if (sourceValue instanceof List<?> sources && sources.stream().anyMatch(source ->
+                source instanceof Map<?, ?> item && String.valueOf(item.get("sourceFile")).startsWith("https://"))
+                && !CareIntentClassifier.containsDose(String.valueOf(knowledge.get("answer")))) {
+            result.put("answer", prefix.isBlank() ? knowledge.get("answer") : prefix + "\n\nThông tin chăm sóc chung: " + knowledge.get("answer"));
+            result.put("sources", sources);
+        } else {
+            result.put("answer", prefix.isBlank() ? NO_CARE_SOURCE : prefix + "\n\n" + NO_CARE_SOURCE);
+        }
     }
 
     private Map<String, Object> base(String mode, String answer, UUID id) {

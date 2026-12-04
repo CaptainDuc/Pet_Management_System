@@ -36,6 +36,26 @@ class QuerySafetyTest(unittest.TestCase):
         self.assertIn("Chưa có tài liệu", result["answer"])
         llm.assert_not_called()
 
+    def test_weak_public_care_match_does_not_ask_llm(self):
+        row = {"score": 0.01, "source_file": "https://example.org/unrelated", "category": "pet_care"}
+        with patch.object(main, "_load_public_care_catalog", return_value=[row]):
+            with patch.object(main, "_ask_groq") as llm:
+                result = main.query_rag(main.QueryRequest(question="Mèo uống nước ra sao?", category="pet_care"))
+        self.assertEqual(result["sources"], [])
+        llm.assert_not_called()
+
+    def test_public_care_source_has_clickable_url(self):
+        url = "https://example.org/cat-water"
+        row = {"score": 0.9, "source_file": url, "category": "pet_care", "chunk_id": "care_01",
+               "content": "Câu hỏi: Mèo uống nước ra sao?\nTrả lời tham khảo: Luôn có nước sạch cho mèo.",
+               "header_1": "Cat care", "species": "cat"}
+        with patch.object(main, "_load_public_care_catalog", return_value=[row]):
+            with patch.object(main, "GROQ_API_KEY", "test"):
+                with patch.object(main, "_post_json", return_value={"choices": [{"message": {"content": "care_01"}}]}):
+                    result = main.query_rag(main.QueryRequest(question="Mèo uống nước ra sao?", category="pet_care"))
+        self.assertEqual(result["sources"][0]["sourceUrl"], url)
+        self.assertEqual(result["answer"], "Luôn có nước sạch cho mèo.")
+
 
 if __name__ == "__main__":
     unittest.main()

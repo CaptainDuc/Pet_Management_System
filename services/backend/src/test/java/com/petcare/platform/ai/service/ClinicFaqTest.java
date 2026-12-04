@@ -32,5 +32,20 @@ class ClinicFaqTest {
         assertThat(answer.get("sources")).isEqualTo(List.of());
         assertThat(faq.answer("Lịch chích ngừa cho mèo?", List.of()).orElseThrow().get("answer").toString())
                 .contains("chưa có lịch tiêm");
+        assertThat(faq.answer("Chó tiêm phòng bao nhiêu mũi?", List.of()).orElseThrow().get("answer").toString())
+                .contains("chưa có lịch tiêm");
+    }
+
+    @Test void extendedClinicQuestionsKeepDocumentedDemoSource() {
+        var phone = faq.answer("Hotline PetCare là gì?", List.of()).orElseThrow();
+        assertThat(phone.get("answer").toString()).contains("0898 520 760");
+        assertThat(phone.get("sources").toString()).contains("clinic-operations-demo-v1.md");
+
+        var booking = faq.answer("Chưa có hồ sơ thú cưng thì đặt lịch được không?", List.of()).orElseThrow();
+        assertThat(booking.get("answer").toString()).contains("hồ sơ");
+        assertThat(booking.get("sources").toString()).contains("clinic-operations-demo-v1.md");
+
+        var slots = faq.answer("Hôm nay hết slot thì sao?", List.of()).orElseThrow();
+        assertThat(slots.get("answer").toString()).contains("sáng hôm sau");
     }
 }

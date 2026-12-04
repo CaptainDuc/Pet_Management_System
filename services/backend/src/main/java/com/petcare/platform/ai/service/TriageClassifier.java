@@ -23,7 +23,10 @@ public final class TriageClassifier {
 
     public boolean looksLikeSymptoms(String text) {
         String normalized = normalize(text).replaceAll("\\bo dau\\b", "o_dau")
-                .replaceAll("\\bchich ngua\\b", "tiem_phong");
+                .replaceAll("\\bchich ngua\\b", "tiem_phong")
+                .replaceAll("\\bthuoc giam dau\\b", "thuoc_giam_dau")
+                .replaceAll("\\bho so\\b", "ho_so")
+                .replaceAll("\\b(di|den) dau\\b", "dia_diem");
         return SYMPTOM.matcher(normalized).find() || DANGER.matcher(normalized).find();
     }
 
@@ -64,11 +67,12 @@ public final class TriageClassifier {
     }
 
     private boolean onlyMildSymptoms(String normalized) {
-        Matcher symptoms = SYMPTOM.matcher(normalized);
+        String withoutDuration = normalized.replaceAll(DURATION.pattern(), " ");
+        Matcher symptoms = SYMPTOM.matcher(withoutDuration);
         while (symptoms.find()) {
             String sign = symptoms.group();
             if (!(sign.equals("ngua") || sign.equals("ho"))
-                    || !normalized.substring(symptoms.end()).matches("^ nhe\\b.*")) return false;
+                    || !withoutDuration.substring(symptoms.end()).matches("^ nhe\\b.*")) return false;
         }
         String remaining = normalized.replaceAll(HOME.pattern(), " ")
                 .replaceAll(AGE.pattern(), " ").replaceAll(DURATION.pattern(), " ")
