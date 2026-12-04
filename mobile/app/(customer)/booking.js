@@ -8,7 +8,7 @@ import { Button, Choice, Field, Message, Page } from '../../src/ui';
 import { speciesLabel } from '../../src/petSpecies';
 
 export default function Booking() {
-  const { promotionCode, petId: requestedPetId, serviceId: requestedServiceId, start } = useLocalSearchParams();
+  const { promotionCode, petId: requestedPetId, serviceId: requestedServiceId, suggestedDate, start } = useLocalSearchParams();
   const [pets, setPets] = useState([]);
   const [services, setServices] = useState([]);
   const [petId, setPetId] = useState('');
@@ -29,6 +29,13 @@ export default function Booking() {
   const [error, setError] = useState('');
   const [step, setStep] = useState(0);
   const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    if (typeof suggestedDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(suggestedDate) && suggestedDate >= localDate()) {
+      const last = new Date(); last.setDate(last.getDate() + 13);
+      if (suggestedDate <= localDate(last)) { setDate(suggestedDate); setSlot(null); setDoctorId(''); }
+      router.setParams({ suggestedDate: '' });
+    }
+  }, [suggestedDate]);
   const service = services.find(item => item.id === serviceId);
   useEffect(() => {
     if (start === '1') {
@@ -107,9 +114,10 @@ export default function Booking() {
     if (code.trim() && !promotion?.valid) return setError('Vui lòng kiểm tra mã ưu đãi trước khi đặt lịch.');
     setBusy(true); setError('');
     try {
-      await api.post('/bookings', { petId, branchId: slot.branchId || null, notes: notes.trim() || null,
+      const created = await api.post('/bookings', { petId, branchId: slot.branchId || null, notes: notes.trim() || null,
         promotionCode: code.trim() || null, items: [{ serviceId, timeSlotId: slot.slotId, preferredStaffId: doctorId || null }] });
-      setSlot(null); setDoctorId(''); setCode(''); setPromotion(null); setStep(0); router.replace('/(customer)/appointments');
+      setSlot(null); setDoctorId(''); setCode(''); setPromotion(null); setStep(0);
+      router.replace({ pathname: '/(customer)/appointments', params: { createdBookingId: created.id } });
     } catch (err) {
       if ([409, 422].includes(err.status)) { setSlot(null); setStep(1); setRetry(value => value + 1); }
       setError(err.status === 409 ? 'Giờ này vừa được đặt. Vui lòng chọn giờ khác.' : err.message);

@@ -32,7 +32,7 @@ public interface StaffRepository extends JpaRepository<Staff, UUID> {
     String IS_DOCTOR = "(u.role = 'VETERINARIAN' or exists (select 1 from User doctor join doctor.roles role "
             + "where doctor.id = u.id and role.name = 'VETERINARIAN'))";
     String SERVICE_SKILL_JOIN = " left join StaffSkill skill on skill.staffId = st.id and skill.serviceId = c.id ";
-    String PROVIDES_SERVICE = IS_DOCTOR;
+    String PROVIDES_SERVICE = "(" + IS_DOCTOR + " or skill.id is not null)";
 
     interface StaffServiceEntry {
         UUID getStaffId();
@@ -41,7 +41,7 @@ public interface StaffRepository extends JpaRepository<Staff, UUID> {
 
     @org.springframework.data.jpa.repository.Query("select st.id as staffId, c.id as serviceId from Staff st "
             + "join User u on u.id = st.userId cross join CareService c " + SERVICE_SKILL_JOIN
-            + "where st.id in :ids and c.active = true and " + PROVIDES_SERVICE)
+            + "where st.id in :ids and st.active = true and u.status = 'ACTIVE' and c.active = true and " + PROVIDES_SERVICE)
     List<StaffServiceEntry> availableServices(Collection<UUID> ids);
 
     interface DoctorEntry {

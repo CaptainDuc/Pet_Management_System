@@ -109,7 +109,7 @@ async function main() {
   } else { run('shell', 'input', 'keyevent', '4'); await wait('Thú cưng của tôi'); }
   await tab('Đặt lịch', 'Dịch vụ'); capture('booking');
   pass('Booking screen, prices and sticky next action render natively');
-  await tab('Lịch hẹn', 'Đang theo dõi'); click('Lịch sử'); await delay(400);
+  await tab('Lịch hẹn', 'Sắp tới'); click('Lịch sử'); await delay(400);
   const history = await wait('Lịch sử');
   assert.ok(history.some(item => item.selected === 'true' && item['content-desc'].includes('Lịch sử')), 'History filter must be selected');
   capture('history');

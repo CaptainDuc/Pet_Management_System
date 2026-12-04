@@ -33,6 +33,7 @@ public class InternalPayableController {
     private final BookingRepository bookingRepository;
     private final InvoiceRepository invoiceRepository;
     private final LoyaltyService loyaltyService;
+    private final com.petcare.platform.booking.service.BookingPaymentLedger paymentLedger;
 
     @Value("${app.internal.api-key:petcare_internal_dev_key}")
     private String internalApiKey;
@@ -57,10 +58,11 @@ public class InternalPayableController {
         requireKey(key);
         Invoice invoice = invoiceRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found"));
-        bookingRepository.findById(invoice.getBookingId()).ifPresent(this::rejectCancelled);
-        boolean paid = invoice.getStatus() == InvoiceStatus.PAID;
+        Booking booking = bookingRepository.findById(invoice.getBookingId()).orElseThrow();
+        rejectCancelled(booking);
+        boolean paid = booking.getPaymentStatus() == PaymentStatus.PAID;
         return new PayableResponse(invoice.getBookingId(), invoice.getId(), invoice.getInvoiceNumber(),
-                invoice.getTotalAmount(), invoice.getStatus().name(), paid, 0);
+                invoice.getTotalAmount(), booking.getPaymentStatus().name(), paid, 0);
     }
 
     @GetMapping("/loyalty/discount/{userId}")
@@ -84,8 +86,11 @@ public class InternalPayableController {
     }
 
     private void rejectCancelled(Booking booking) {
-        if ("CANCELLED".equals(booking.getStatus().name())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Booking cancelled");
+        if (booking.getPaymentStatus() == PaymentStatus.REFUNDED || paymentLedger.summary(booking).reviewRequired()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment requires reconciliation");
+        }
+        if (java.util.Set.of("CANCELLED", "NO_SHOW").contains(booking.getStatus().name())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Booking cancelled or customer absent");
         }
     }
 

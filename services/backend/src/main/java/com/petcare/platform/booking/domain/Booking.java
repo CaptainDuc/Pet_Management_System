@@ -63,4 +63,7 @@ public class Booking extends BaseEntity {
     private Instant staffNoteAt;
 
     private String notes;
+
+    @Column(name = "reminder_revision", nullable = false)
+    private UUID reminderRevision = UUID.randomUUID();
 }

@@ -38,9 +38,14 @@ logs/
 /.github/*.bak
 
 web/dist/
+/mobile/.expo-export/
+/mobile/.expo/
 .agents
 .claude
 .impeccable
+!/web/.impeccable/
+/web/.impeccable/*
+!/web/.impeccable/design.json
 .scripts
 
 # Local test login credentials

@@ -7,11 +7,14 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
+import java.util.Locale;
 
 @Schema(description = "Create pet request")
 public record CreatePetRequest(
         @Schema(description = "Pet name") @NotBlank String name,
-        @Schema(description = "Species") @NotBlank String species,
+        @Schema(description = "Species: DOG (Chó) or CAT (Mèo)", allowableValues = {"DOG", "CAT"})
+        @NotBlank(message = "Vui lòng chọn loài Chó hoặc Mèo")
+        @Pattern(regexp = "^(DOG|CAT)$", message = "Chỉ hỗ trợ loài Chó hoặc Mèo") String species,
         @Schema(description = "Breed ID") UUID breedId,
         @Schema(description = "Gender") String gender,
         @Schema(description = "Date of birth") LocalDate dateOfBirth,
@@ -21,4 +24,14 @@ public record CreatePetRequest(
         @Pattern(regexp = "^(https?://[^\\s]{1,493}|data:image/jpeg;base64,/9j/[A-Za-z0-9+/]*={0,2})?$",
                 message = "Ảnh phải là đường dẫn HTTP/HTTPS hoặc ảnh JPEG hợp lệ") String photoUrl,
         @Schema(description = "Notes") String notes
-) {}
+) {
+    public CreatePetRequest {
+        if (species != null) {
+            species = switch (species.strip().toUpperCase(Locale.ROOT)) {
+                case "DOG", "CHÓ" -> "DOG";
+                case "CAT", "MÈO" -> "CAT";
+                default -> species.strip();
+            };
+        }
+    }
+}

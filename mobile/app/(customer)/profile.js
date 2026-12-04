@@ -73,6 +73,7 @@ export default function Profile() {
       <LinkRow title="Hạng thành viên" detail="Điểm tích lũy và quyền lợi của bạn" icon="ribbon-outline" onPress={() => router.push('/(customer)/loyalty')} />
       <LinkRow title="Ưu đãi của tôi" icon="pricetag-outline" onPress={() => router.push('/(customer)/promotions')} />
       <LinkRow title="Hóa đơn" icon="receipt-outline" onPress={() => router.push('/(customer)/invoices')} />
+      <LinkRow title="Trò chuyện với AI" detail="Hỏi về dịch vụ và chăm sóc bé" icon="chatbubble-ellipses-outline" onPress={() => router.push('/(customer)/chat')} />
     </View>
     <View style={[S.card, { gap: 13 }]}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: changingPassword }} onPress={() => setChangingPassword(value => !value)} style={[S.row, { minHeight: 48 }]}><View style={{ flexDirection: 'row', gap: 12, alignItems: 'center', flex: 1 }}><Ionicons name="lock-closed-outline" size={22} color={C.navy} /><Text style={S.label}>Đổi mật khẩu</Text></View><Ionicons name={changingPassword ? 'chevron-up' : 'chevron-down'} size={18} color={C.muted} /></Pressable>

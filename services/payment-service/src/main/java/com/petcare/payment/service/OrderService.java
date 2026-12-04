@@ -47,6 +47,9 @@ public class OrderService {
         UUID bookingId = payable.bookingId();
         UUID target = bookingId == null ? request.invoiceId() : bookingId;
         orderRepository.lockPayable(target.toString());
+        // A counter payment or cancellation may have committed while we waited for the order lock.
+        payable = request.invoiceId() == null ? payableClient.booking(request.bookingId()) : payableClient.invoice(request.invoiceId());
+        ensureUnpaid(payable);
         var open = java.util.List.of(OrderStatus.PENDING, OrderStatus.PARTIALLY_PAID, OrderStatus.PAID);
         Optional<Order> existing = bookingId == null ? Optional.empty()
                 : orderRepository.findFirstByBookingIdAndStatusInOrderByCreatedAtDesc(bookingId, open);
@@ -99,16 +102,29 @@ public class OrderService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Order not found: " + orderCode));
 
-        String targetStatus = payableClient.requireAccess(order.getBookingId(),
+        var target = payableClient.accessData(order.getBookingId(),
                 order.getBookingId() == null ? order.getInvoiceId() : null, authorization);
-        if ("CANCELLED".equals(targetStatus)) {
+        String targetStatus = target.path("status").asText();
+        String paymentStatus = target.path("paymentStatus").asText(targetStatus);
+        if (target.path("payment").path("reviewRequired").asBoolean()) return closedResponse(order, "REFUND_REVIEW");
+        if ("REFUNDED".equals(paymentStatus)) return closedResponse(order, "REFUNDED");
+        if (java.util.Set.of("CANCELLED", "NO_SHOW").contains(targetStatus)) {
             boolean fundsReceived = transactions.received(order.getId()).signum() > 0;
             return new OrderStatusResponse(orderCode, fundsReceived ? "REFUND_REVIEW" : "CANCELLED",
                     order.getTotalAmount(), BigDecimal.ZERO, null, order.getPaidAt());
         }
+        if (java.util.Set.of(OrderStatus.CANCELLED, OrderStatus.EXPIRED).contains(order.getStatus()))
+            return closedResponse(order, order.getStatus().name());
+        if ("PAID".equals(paymentStatus)) return closedResponse(order, "PAID");
+        if (order.getStatus() == OrderStatus.PAID) return closedResponse(order, "CONFIRMING");
         BigDecimal remaining = remainingAmount(order);
         return new OrderStatusResponse(order.getOrderCode(), order.getStatus().name(),
                 order.getTotalAmount(), remaining, buildQrUrl(order, remaining), order.getPaidAt());
+    }
+
+    private OrderStatusResponse closedResponse(Order order, String status) {
+        return new OrderStatusResponse(order.getOrderCode(), status, order.getTotalAmount(),
+                BigDecimal.ZERO, null, order.getPaidAt());
     }
 
     private BigDecimal remainingAmount(Order order) {

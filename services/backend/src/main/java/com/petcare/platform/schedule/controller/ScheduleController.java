@@ -4,6 +4,7 @@ import com.petcare.platform.common.dto.ApiResponse;
 import com.petcare.platform.schedule.dto.AvailableSlotsResponse;
 import com.petcare.platform.schedule.dto.CreateScheduleRequest;
 import com.petcare.platform.schedule.dto.ScheduleResponse;
+import com.petcare.platform.schedule.dto.UpdateScheduleRequest;
 import com.petcare.platform.schedule.service.ScheduleService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -74,6 +75,12 @@ public class ScheduleController {
     public ApiResponse<Void> delete(@PathVariable UUID id) {
         scheduleService.delete(id);
         return ApiResponse.ok(null);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('schedule:write')")
+    public ApiResponse<ScheduleResponse> update(@PathVariable UUID id, @Valid @RequestBody UpdateScheduleRequest body) {
+        return ApiResponse.ok(scheduleService.update(id, body));
     }
 
     @PostMapping

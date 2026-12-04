@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, Check, CheckCircle2, Copy, Loader2, QrCode, RefreshCw, X } from 'lucide-react';
+import { Building2, Check, Copy, Loader2, RefreshCw } from 'lucide-react';
 import { paymentApi } from '../api/payments';
+import { Modal } from '../design-system/components';
+import PaymentSummary from './PaymentSummary';
 
 const POLL_INTERVAL_MS = 3000;
 
@@ -61,31 +63,41 @@ export default function VietQrPaymentModal({ open, invoice, booking, onClose, on
 
   useEffect(() => {
     if (!open || !orderCode) return undefined;
-
+    let active = true;
+    let checking = false;
     const timer = setInterval(async () => {
-      if (paidRef.current) return;
+      if (paidRef.current || checking) return;
+      checking = true;
       try {
         const data = await paymentApi.orderStatus(orderCode);
-        if (data?.status) setStatus(data.status);
-        if (data?.status === 'PARTIALLY_PAID') {
+        if (!active) return;
+        if (data?.status) { setStatus(data.status); setError(''); }
+        if (data) {
           setPayment(current => current?.orderCode === orderCode
-            ? { ...current, amount: data.remainingAmount, qrUrl: data.qrUrl } : current);
+            ? { ...current, amount: data.remainingAmount, remainingAmount: data.remainingAmount, qrUrl: data.qrUrl } : current);
         }
         if (data?.status === 'PAID') {
           paidRef.current = true;
           clearInterval(timer);
           if (onPaid) onPaid(data);
         }
+        if (['CANCELLED', 'EXPIRED', 'REFUNDED'].includes(data?.status)) clearInterval(timer);
       } catch {
-        // Transient polling errors are ignored; the next tick retries.
+        if (active) setError('Chưa kiểm tra được giao dịch. Vui lòng kiểm tra kết nối; không chuyển lại nếu đã thanh toán.');
       }
+      finally { checking = false; }
     }, POLL_INTERVAL_MS);
 
-    return () => clearInterval(timer);
+    return () => { active = false; clearInterval(timer); };
   }, [open, orderCode, onPaid]);
 
   const isPaid = status === 'PAID';
-  const closed = ['CANCELLED', 'REFUND_REVIEW', 'EXPIRED'].includes(status);
+  const closed = ['CANCELLED', 'REFUND_REVIEW', 'EXPIRED', 'REFUNDED', 'CONFIRMING'].includes(status);
+  const statusMessage = { CANCELLED: 'Lịch đã đóng. Liên hệ cơ sở nếu bạn đã chuyển tiền.',
+    REFUND_REVIEW: 'Khoản tiền đang chờ cơ sở đối soát hoặc hoàn tiền. Vui lòng không chuyển thêm.',
+    EXPIRED: 'Mã thanh toán đã hết hạn. Vui lòng mở lại từ lịch hẹn.',
+    REFUNDED: 'Cơ sở đã ghi nhận hoàn tiền cho lịch này.',
+    CONFIRMING: 'Đã nhận giao dịch, đang cập nhật lịch hẹn. Vui lòng không chuyển thêm tiền.' };
   const bankInfo = payment?.bankInfo;
 
   const copy = async (value, field) => {
@@ -107,6 +119,10 @@ export default function VietQrPaymentModal({ open, invoice, booking, onClose, on
         return { label: 'Thanh toán một phần', cls: 'bg-amber-50 text-amber-700 border-amber-200' };
       case 'REFUND_REVIEW':
         return { label: 'Chờ đối soát hoàn tiền', cls: 'bg-amber-50 text-amber-700' };
+      case 'CONFIRMING':
+        return { label: 'Đang cập nhật thanh toán', cls: 'bg-sky-50 text-sky-700' };
+      case 'REFUNDED':
+        return { label: 'Đã hoàn tiền', cls: 'bg-slate-100 text-slate-600' };
       case 'CANCELLED':
         return { label: 'Đã hủy', cls: 'bg-slate-100 text-slate-500 border-slate-200' };
       case 'EXPIRED':
@@ -119,26 +135,8 @@ export default function VietQrPaymentModal({ open, invoice, booking, onClose, on
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-      <div className="bg-white rounded-2xl max-w-lg w-full shadow-xl border border-slate-200 overflow-hidden">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <div className="flex items-center space-x-2">
-            <span className="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
-              <QrCode className="w-5 h-5" />
-            </span>
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">Thanh toán VietQR</h3>
-                <p className="text-[11px] text-slate-500">
-                  {isBooking ? `Lịch hẹn ${reference || ''}` : 'Quét mã hoặc chuyển khoản đúng nội dung'}
-                </p>
-              </div>
-          </div>
-          <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-6 space-y-4">
+    <Modal open={open} onClose={onClose} title="Thanh toán VietQR" className="pc-light pc-work pc-work-dialog">
+        <div className="space-y-4">
           {loading && (
             <div className="flex flex-col items-center justify-center py-14 text-slate-500 space-y-3">
               <Loader2 className="w-7 h-7 animate-spin text-sky-600" />
@@ -169,28 +167,29 @@ export default function VietQrPaymentModal({ open, invoice, booking, onClose, on
             <>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-[11px] uppercase tracking-wide text-slate-400">Mã đơn</p>
+                  <p className="text-sm text-slate-600">Mã thanh toán</p>
                   <p className="font-mono font-bold text-slate-900">{payment.orderCode}</p>
                 </div>
-                <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusMeta.cls}`}>
+                <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${statusMeta.cls}`}>
                   {statusMeta.label}
                 </span>
               </div>
 
-              {closed ? <p role="status">Lịch đã hủy. Vui lòng liên hệ lễ tân nếu bạn đã chuyển tiền.</p> : <div className="flex flex-col sm:flex-row gap-5 items-center">
+              <PaymentSummary source={{ ...(booking || invoice), payment: {
+                ...(booking || invoice)?.payment,
+                ...(['PENDING', 'PARTIALLY_PAID', 'PAID'].includes(status) ? {
+                  remainingAmount: isPaid ? 0 : payment.amount,
+                  paidAmount: isPaid ? Number((booking || invoice)?.totalAmount ?? invoice?.total ?? 0)
+                    : Math.max(0, Number((booking || invoice)?.totalAmount ?? invoice?.total ?? 0) - Number(payment.amount)),
+                } : {}),
+              } }} />
+              {closed ? <p role="status">{statusMessage[status]}</p> : isPaid ? <p role="status" className="font-semibold">Đã nhận thanh toán cho lịch hẹn của bé.</p> : <div className="flex flex-col sm:flex-row gap-5 items-center">
                 <div className={`shrink-0 rounded-2xl border p-2 ${isPaid ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
-                  {isPaid ? (
-                    <div className="w-44 h-44 flex flex-col items-center justify-center text-emerald-600">
-                      <CheckCircle2 className="w-14 h-14" />
-                      <span className="mt-2 text-xs font-semibold">Đã nhận thanh toán</span>
-                    </div>
-                  ) : (
                     <img
                       src={payment.qrUrl}
                       alt={`VietQR ${payment.orderCode}`}
                       className="w-44 h-44 object-contain"
                     />
-                  )}
                 </div>
 
                 <div className="flex-1 w-full space-y-2.5 text-xs">
@@ -226,11 +225,11 @@ export default function VietQrPaymentModal({ open, invoice, booking, onClose, on
                       highlight
                     />
                   </div>
-                  <p className="text-[11px] text-amber-600">
+                  <p className="text-xs text-amber-800">
                     Vui lòng chuyển đúng số tiền và nội dung để hệ thống tự xác nhận.
                   </p>
-                  {isBooking && !isPaid && !closed && (
-                    <p className="text-[11px] text-slate-500">
+                  {isBooking && status === 'PENDING' && !closed && (
+                    <p className="text-xs text-slate-500">
                       Nếu chưa chuyển khoản được, bạn có thể đóng cửa sổ này và thanh toán tại quầy lễ tân.
                     </p>
                   )}
@@ -238,16 +237,15 @@ export default function VietQrPaymentModal({ open, invoice, booking, onClose, on
               </div>}
 
               {!isPaid && !closed && (
-                <div className="flex items-center justify-center space-x-2 text-[11px] text-slate-500">
+                <div className="flex items-center justify-center space-x-2 text-xs text-slate-500">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-500" />
-                  <span>Đang chờ xác nhận từ SePay... (tự động kiểm tra mỗi 3 giây)</span>
+                  <span>Đang chờ xác nhận giao dịch…</span>
                 </div>
               )}
             </>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -258,7 +256,7 @@ function CopyRow({ label, value, copied, onCopy, mono, highlight }) {
       <button
         type="button"
         onClick={onCopy}
-        className={`inline-flex items-center space-x-1 font-semibold rounded-lg px-2 py-1 transition ${
+        className={`inline-flex min-h-11 items-center space-x-1 font-semibold rounded-lg px-2 py-1 transition ${
           highlight ? 'bg-sky-50 text-sky-700 hover:bg-sky-100' : 'text-slate-800 hover:bg-slate-100'
         } ${mono ? 'font-mono' : ''}`}
       >

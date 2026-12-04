@@ -29,6 +29,10 @@ public class PayableClient {
     }
 
     public String requireAccess(UUID booking, UUID invoice, String authorization) {
+        return accessData(booking, invoice, authorization).path("status").asText();
+    }
+
+    public com.fasterxml.jackson.databind.JsonNode accessData(UUID booking, UUID invoice, String authorization) {
         if (authorization == null || !authorization.startsWith("Bearer ")) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Login required");
         }
@@ -42,7 +46,7 @@ public class PayableClient {
             if (response == null || !response.path("success").asBoolean()) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Core unavailable");
             }
-            return response.path("data").path("status").asText();
+            return response.path("data");
         } catch (RestClientResponseException ex) {
             throw new ResponseStatusException(ex.getStatusCode().is4xxClientError()
                     ? ex.getStatusCode() : HttpStatus.SERVICE_UNAVAILABLE, "Payment access unavailable");

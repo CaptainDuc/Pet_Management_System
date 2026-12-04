@@ -13,6 +13,9 @@ import java.util.UUID;
 
 public interface TimeSlotRepository extends JpaRepository<TimeSlot, UUID> {
 
+    @Query("select count(i) > 0 from BookingItem i join TimeSlot t on t.id = i.timeSlotId where t.scheduleId = :scheduleId")
+    boolean hasBookingHistory(UUID scheduleId);
+
     interface Candidate {
         UUID getSlotId();
         UUID getScheduleId();

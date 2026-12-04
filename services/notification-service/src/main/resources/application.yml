@@ -38,6 +38,7 @@ server:
   port: ${NOTIFICATION_SERVICE_PORT:8083}
 
 app:
+  core-service-url: ${CORE_SERVICE_URL:http://localhost:8080}
   internal:
     api-key: ${INTERNAL_API_KEY:petcare_internal_dev_key}
   mail:

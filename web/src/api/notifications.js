@@ -1,5 +1,6 @@
 const API_BASE =
   import.meta.env.VITE_NOTIFICATION_URL || "http://localhost:8000/api/v1";
+import { refreshAccessToken } from './session';
 
 async function request(endpoint, { method = "GET", token } = {}) {
   const headers = {};
@@ -10,7 +11,12 @@ async function request(endpoint, { method = "GET", token } = {}) {
   let response;
   try {
     response = await fetch(`${API_BASE}${endpoint}`, { method, headers });
-  } catch {
+    if (response.status === 401 && token) {
+      const fresh = await refreshAccessToken(token);
+      response = await fetch(`${API_BASE}${endpoint}`, { method, headers: { ...headers, Authorization: `Bearer ${fresh}` } });
+    }
+  } catch (cause) {
+    if (!(cause instanceof TypeError)) throw cause;
     const error = new Error("Không thể kết nối đến máy chủ thông báo.");
     error.status = 0;
     throw error;

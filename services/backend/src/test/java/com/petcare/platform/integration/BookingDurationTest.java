@@ -158,6 +158,9 @@ class BookingDurationTest extends IntegrationTestBase {
         var moved = send(HttpMethod.POST, path, s.staffUser().token(), move);
         assertThat(moved.getStatusCode()).as(moved.getBody()).isEqualTo(HttpStatus.OK);
         assertThat(json(moved).at("/data/items/0/staffId").asText()).isEqualTo(alternate.staffId().toString());
+        assertThat(jdbc.queryForObject("select payload::jsonb->'data'->>'reason' from outbox_events where aggregate_id=? "
+                + "and event_type='booking.rescheduled' order by occurred_at desc limit 1", String.class, idOf(created)))
+                .isEqualTo(alternate.staffUser().fullName());
         assertThat(heldSlots(s)).isZero();
     }
 

@@ -6,6 +6,7 @@ import OwnerReport from '../../components/OwnerReport';
 import DoctorRoster from '../../components/DoctorRoster';
 import ShiftManager from '../../components/ShiftManager';
 import PromotionsManager from '../../components/PromotionsManager';
+import PaymentReviews from '../../components/PaymentReviews';
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 
@@ -167,6 +168,7 @@ export default function OwnerDashboard({
 
   return (
     <div className="space-y-6">
+      {activeTab === 'payment-reviews' && <PaymentReviews token={token} />}
       {activeTab === 'analytics' && <OwnerReport token={token} />}
 
       {/* TAB 2: QUẢN LÝ NHÂN SỰ & BÁC SĨ */}

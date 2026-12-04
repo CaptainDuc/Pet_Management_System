@@ -6,6 +6,9 @@ import RescheduleDialog from '../../components/RescheduleDialog';
 import VietQrPaymentModal from '../../components/VietQrPaymentModal';
 import StaffAppointmentDetail from '../../components/StaffAppointmentDetail';
 import MyShifts from '../../components/MyShifts';
+import PaymentReviews from '../../components/PaymentReviews';
+import PaymentSummary from '../../components/PaymentSummary';
+import { appointmentTimeRange } from './appointmentLifecycle';
 import { Card, Button, Badge, Table, Input, Select, Modal } from '../../design-system/components';
 
 const INVOICE_STATUS = {
@@ -18,6 +21,7 @@ const INVOICE_STATUS = {
 };
 
 const BOOKING_STATUS = {
+  NO_SHOW: { label: 'Khách không đến', cls: 'bg-slate-100 text-slate-500 border-slate-200' },
   PENDING: { label: 'Chờ xác nhận', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
   CONFIRMED: { label: 'Đã xác nhận', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
   IN_PROGRESS: { label: 'Đang thực hiện', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
@@ -26,6 +30,7 @@ const BOOKING_STATUS = {
 };
 
 const BOOKING_PAYMENT = {
+  PARTIALLY_PAID: { label: 'Thanh toán một phần' },
   UNPAID: { label: 'Chưa thanh toán', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
   PAID: { label: 'Đã thanh toán', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
   REFUNDED: { label: 'Đã hoàn tiền', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
@@ -62,7 +67,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
 
   const formatDateTime = (value) => {
     if (!value) return '—';
-    return new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' });
+    return new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
   };
 
   const mapInvoice = (inv) => ({
@@ -73,6 +78,8 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
     total: Number(inv.totalAmount || 0),
     currency: inv.currency || 'VND',
     status: inv.status,
+    payment: inv.payment,
+    discountAmount: -(inv.items || []).reduce((sum, item) => sum + Math.min(0, Number(item.subtotal || 0)), 0),
     issuedAt: inv.issuedAt,
   });
 
@@ -95,8 +102,8 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
 
   const mapStaffBooking = (booking) => {
     const items = booking.items || [];
-    const firstItem = items[0];
-    const startTime = firstItem?.startTime ? new Date(firstItem.startTime) : null;
+    const range = appointmentTimeRange(booking);
+    const startTime = range.start !== null ? new Date(range.start) : null;
     return {
       id: booking.id,
       code: `BK-${String(booking.id).slice(0, 8).toUpperCase()}`,
@@ -107,10 +114,14 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
       customerName: booking.customerName || 'Khách hàng',
       service: items.map(i => i.serviceName).filter(Boolean).join(', ') || 'Dịch vụ khám',
       dateTime: startTime
-        ? startTime.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })
+        ? startTime.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
+          + (range.end !== null ? ' – ' + new Date(range.end).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }) : '')
         : 'Chưa xác định',
       status: booking.status || 'PENDING',
       paymentStatus: booking.paymentStatus || 'UNPAID',
+      payment: booking.payment,
+      totalAmount: booking.totalAmount,
+      discountAmount: booking.discountAmount,
       amount: Number(booking.totalAmount || 0),
       promotionCode: booking.promotionCode || '',
       staffNote: booking.staffNote || '',
@@ -234,6 +245,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
   return (
     <div className="space-y-6">
       {activeTab === 'reception' && <ClinicVisitQueue token={token} reception onCashier={goCashier} />}
+      {activeTab === 'assigned' && <ClinicVisitQueue token={token} care />}
       {activeTab === 'my-shifts' && <MyShifts user={user} token={token} />}
       {staffNotice && <p className="pc-notice pc-notice--success" role="status">{staffNotice}</p>}
 
@@ -273,6 +285,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
               { key: 'customerName', header: 'Chủ nuôi' },
               { key: 'petName', header: 'Thú cưng' },
               { key: 'service', header: 'Dịch vụ', render: (value, b) => <div>{value}
+                <small className="block">Phụ trách: {[...new Set(b.items.map(item => item.staffName).filter(Boolean))].join(', ') || 'Chưa phân công'}</small>
                 {b.promotionCode && <small className="block">Mã ưu đãi: {b.promotionCode}</small>}
                 {b.staffNote && <small className="block">Ghi chú: {b.staffNote}</small>}
               </div> },
@@ -284,7 +297,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
                 <Button size="xs" variant="outline" onClick={() => setDetailBookingId(b.id)}>Chi tiết</Button>
                 {['PENDING', 'CONFIRMED'].includes(b.status) && b.items.some(i => new Date(i.startTime) > new Date()) &&
                   <Button size="xs" onClick={() => setMoveBooking(b)}>Đổi lịch hẹn</Button>}
-                {b.paymentStatus !== 'PAID' && b.status !== 'CANCELLED' &&
+                {b.paymentStatus === 'UNPAID' && !b.payment?.reviewRequired && !['CANCELLED', 'NO_SHOW'].includes(b.status) &&
                   <Button size="xs" variant="success" disabled={bookingActionId === b.id} onClick={() => handleCounterPay(b)}>
                     Thu tiền tại quầy
                   </Button>}
@@ -308,6 +321,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
       {/* TAB 2: HÓA ĐƠN & THU NGÂN */}
       {activeTab === 'invoices' && (
         <div className="space-y-6">
+            <PaymentReviews token={token} onResolved={() => { fetchInvoices(); fetchBookings(); }} />
           <Card variant="outlined" padding="lg" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <div className="flex items-center space-x-2">
@@ -340,11 +354,12 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
           </div>}
           {cashierBookingId && <div className="pc-light pc-panel space-y-2">
             <div className="flex flex-wrap justify-between gap-2"><strong>Đang xử lý: {focusedBooking ? `${focusedBooking.customerName} · ${focusedBooking.petName}` : `Lịch ${cashierBookingId.slice(0, 8)}`}</strong><button className="pc-text-button" onClick={() => setCashierBookingId('')}>Xem tất cả</button></div>
+            {focusedBooking && <PaymentSummary source={focusedBooking} />}
             {focusedBooking && <p>Giá lịch: {focusedBooking.amount.toLocaleString('vi-VN')} đ · {focusedBooking.paymentStatus === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán'} · {BOOKING_STATUS[focusedBooking.status]?.label || focusedBooking.status}</p>}
             {focusedInvoice ? <p>Hóa đơn {focusedInvoice.number}: {INVOICE_STATUS[focusedInvoice.status]?.label || focusedInvoice.status}.</p>
               : focusedBooking?.status === 'COMPLETED' ? <button className="pc-button pc-button--small" onClick={() => { setNewInvoice({ bookingId: cashierBookingId }); setShowAddInvoiceModal(true); }}>Phát hành hóa đơn</button>
                 : <p className="pc-muted">Hóa đơn được phát hành sau khi bác sĩ hoàn tất dịch vụ.</p>}
-            {focusedBooking && focusedBooking.paymentStatus !== 'PAID' && focusedBooking.status !== 'CANCELLED' && <button className="pc-button pc-button--soft pc-button--small" disabled={bookingActionId === focusedBooking.id} onClick={() => handleCounterPay(focusedBooking)}>Xác nhận thu tiền mặt · {focusedBooking.amount.toLocaleString('vi-VN')} đ</button>}
+            {focusedBooking && focusedBooking.paymentStatus === 'UNPAID' && !focusedBooking.payment?.reviewRequired && !['CANCELLED', 'NO_SHOW'].includes(focusedBooking.status) && <button className="pc-button pc-button--soft pc-button--small" disabled={bookingActionId === focusedBooking.id} onClick={() => handleCounterPay(focusedBooking)}>Xác nhận thu tiền mặt · {focusedBooking.amount.toLocaleString('vi-VN')} đ</button>}
           </div>}
           {!cashierBookingId && missingInvoices.length > 0 && <section className="pc-light pc-panel space-y-3"><h3 className="pc-section-title">Cần phát hành hóa đơn</h3>{missingInvoices.map(booking => <div key={booking.id} className="flex flex-wrap justify-between items-center gap-2 border-t border-slate-200 pt-2"><span>{booking.customerName} · {booking.petName} · {Number(booking.totalAmount).toLocaleString('vi-VN')} đ</span><button className="pc-button pc-button--small" onClick={() => { setNewInvoice({ bookingId: booking.id }); setShowAddInvoiceModal(true); }}>Tạo hóa đơn</button></div>)}</section>}
 

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { clinicApi } from '../api/clinic';
 import { Modal } from '../design-system/components';
 import { localDate } from './BookingWizard';
-import { canCustomerCancelAppointment } from '../pages/dashboard/appointmentLifecycle';
+import { canChangeAppointmentItem } from '../pages/dashboard/appointmentLifecycle';
 
 const time = stamp => new Date(stamp).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
 const when = stamp => new Date(stamp).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
@@ -10,7 +10,7 @@ const timeKey = slot => `${Date.parse(slot.startTime)}/${Date.parse(slot.endTime
 
 export default function RescheduleDialog({ booking, token, onClose, onSaved, customer = false }) {
   const items = booking.items.filter(item => item.timeSlotId && item.startTime
-    && (!customer || canCustomerCancelAppointment(booking.status, item.startTime)));
+    && (!customer || canChangeAppointmentItem(booking, item)));
   const [itemId, setItemId] = useState(items[0]?.id);
   const item = items.find(i => i.id === itemId);
   const [date, setDate] = useState(item?.startTime.slice(0, 10) || localDate());
@@ -81,11 +81,11 @@ export default function RescheduleDialog({ booking, token, onClose, onSaved, cus
             {timeKey(slot) === currentTime && <small>Giờ hẹn hiện tại</small>}
           </button>)}</div>
         </div>
-        {selectedTime && <div><p className="pc-field mb-3">Chọn bác sĩ khả dụng</p>
+        {selectedTime && <div><p className="pc-field mb-3">Chọn người phụ trách khả dụng</p>
           <div className="pc-choice-grid">
             {selectedTime === currentTime && <button type="button" className="pc-choice" disabled={saving}
               aria-pressed={!slotId} onClick={() => { setSlotId(''); setSubmitError(''); }}>
-              <strong>{item.staffName || item.preferredStaffName || 'Bác sĩ hiện tại'}</strong>
+              <strong>{item.staffName || item.preferredStaffName || 'Người phụ trách hiện tại'}</strong>
               <small>Đang giữ lịch</small>
             </button>}
             {availableDoctors.map(slot => <button key={slot.slotId} type="button" className="pc-choice"

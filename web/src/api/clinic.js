@@ -76,6 +76,8 @@ async function listAll(endpoint, token) {
 }
 
 export const clinicApi = {
+  paymentReviews: token => request('/bookings/payment-reviews', { token }),
+  recordRefund: (id, token, body) => request(`/bookings/${id}/record-refund`, { token, method: 'POST', body }),
   publicReviews: () => request('/reviews/public'),
   myReview: (id, token) => request('/reviews/' + id, { token }),
   submitReview: (id, token, body) => request('/reviews/' + id, { token, method: 'POST', body }),
@@ -98,7 +100,7 @@ export const clinicApi = {
   },
 
   getBooking(id, token) {
-    return request(`/bookings/${id}`, { token });
+    return request(`/bookings/${encodeURIComponent(id)}`, { token });
   },
 
   pendingAssignments(token) {
@@ -221,6 +223,10 @@ export const clinicApi = {
     return request('/schedules', { method: 'POST', body, token });
   },
 
+  updateShift(id, body, token) {
+    return request(`/schedules/${id}`, { method: 'PUT', body, token });
+  },
+
   setShiftAvailability(id, available, token) {
     return request(`/schedules/${id}/availability`, { method: 'PATCH', body: { available }, token });
   },
@@ -263,6 +269,7 @@ export const clinicApi = {
 };
 
 export const invoiceApi = {
+  getByBooking: (id, token) => request(`/invoices/by-booking/${id}`, { token }),
   listInvoices(token, params = {}) {
     return request(`/invoices${query({ page: 0, size: 50, ...params })}`, {
       token,

@@ -173,6 +173,11 @@ public class RabbitMQConfig {
     }
 
     @Bean
+    public Binding paymentReceivedBinding() {
+        return bind(paymentCompletedQueue(), paymentExchange(), "payment.received");
+    }
+
+    @Bean
     public Binding paymentFailedBinding() {
         return bind(paymentFailedQueue(), paymentExchange(), RabbitMQQueues.PAYMENT_FAILED);
     }

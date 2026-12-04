@@ -1,5 +1,5 @@
 package com.petcare.platform.booking.domain;
 
 public enum PaymentStatus {
-    UNPAID, PAID, REFUNDED
+    UNPAID, PARTIALLY_PAID, PAID, REFUNDED
 }

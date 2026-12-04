@@ -22,8 +22,6 @@ export function refreshAccessToken(failedAccess = authStorage.getItem('accessTok
   }
   return authApi.refreshToken(refreshToken).then(session => {
     if (authStorage.getItem('refreshToken') !== refreshToken) {
-      const current = authStorage.getItem('accessToken');
-      if (current) return current;
       throw new Error('Phiên đăng nhập đã kết thúc. Vui lòng đăng nhập lại.');
     }
     if (!session?.accessToken) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');

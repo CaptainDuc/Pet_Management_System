@@ -49,7 +49,7 @@ class BookingTest extends IntegrationTestBase {
         }
         assertThat(availableSlotIds(s)).containsExactlyInAnyOrderElementsOf(s.slotIds());
         assertThat(jdbc.queryForObject("select count(*) from services where name = ?", Integer.class,
-                "[DEMO] Kham thu cung - 30 phut")).isEqualTo(1);
+                "[DEMO] Kham thu cung - 30 phut")).isZero();
     }
 
     @Test

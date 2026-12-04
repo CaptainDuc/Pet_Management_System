@@ -70,7 +70,7 @@ export function AuthProvider({ children }) {
       if (token) {
         try {
           const profile = await authApi.getProfile(token);
-          if (isMounted && profile) {
+          if (isMounted && profile && authStorage.getItem('accessToken') === token) {
             setUser(profile);
             authStorage.setItem('user', JSON.stringify(profile));
           }
@@ -130,12 +130,11 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async (logoutAll = false) => {
+    clearAuthSession();
     try {
       await authApi.logout({ refreshToken, logoutAll }, token);
     } catch (e) {
       console.warn('Logout request warning:', e);
-    } finally {
-      clearAuthSession();
     }
   };
 

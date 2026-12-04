@@ -1,6 +1,6 @@
 # Pet Care Platform — Entity Relationship Diagram
 
-> Đây là logical view xuyên service. Schema vật lý được chia thành Core DB, Payment DB và Notification DB; chỉ các quan hệ trong cùng database mới là foreign key. Flyway migration của từng service là nguồn sự thật cho database do service đó sở hữu.
+> Đây là logical view xuyên service, không phải schema vật lý hiện tại. Mô hình y tế được giới hạn ở kết luận khám ngắn gắn với lịch hẹn và thông tin tiêm chủng; không mô hình hóa đơn thuốc, liều dùng hay phác đồ điều trị. Schema vật lý được chia thành Core DB, Payment DB và Notification DB; Flyway migration của từng service là nguồn sự thật cho database do service đó sở hữu.
 
 ## Mermaid ERD
 
@@ -80,21 +80,6 @@ erDiagram
         boolean active
         timestamp created_at
     }
-    pet_allergies {
-        uuid id PK
-        uuid pet_id FK
-        string allergen
-        string severity
-        string notes
-    }
-    pet_medications {
-        uuid id PK
-        uuid pet_id FK
-        uuid medicine_id FK
-        string dosage
-        string status
-    }
-
     %% ─── VETERINARY & STAFF ────────────────────────
     veterinarians {
         uuid id PK
@@ -145,7 +130,7 @@ erDiagram
         decimal price_snapshot
     }
 
-    %% ─── MEDICAL RECORDS & PRESCRIPTIONS ───────────
+    %% ─── VISIT SUMMARY & VACCINATION ────────────────
     medical_records {
         uuid id PK
         uuid pet_id FK
@@ -156,29 +141,13 @@ erDiagram
         string notes
         timestamp created_at
     }
-    medicines {
-        uuid id PK
-        string name
-        string description
-        string unit
-        decimal unit_price
-        boolean active
-    }
-    prescriptions {
+    vaccinations {
         uuid id PK
         uuid medical_record_id FK
-        uuid veterinarian_id FK
-        string notes
+        string vaccine_name
+        date administered_date
+        date next_due_date
         timestamp created_at
-    }
-    prescription_items {
-        uuid id PK
-        uuid prescription_id FK
-        uuid medicine_id FK
-        integer quantity
-        decimal price_snapshot
-        string dosage
-        string instructions
     }
 
     %% ─── INVOICES & PAYMENTS ───────────────────────
@@ -199,9 +168,8 @@ erDiagram
     invoice_items {
         uuid id PK
         uuid invoice_id FK
-        string item_type "SERVICE|MEDICINE|OTHER"
+        string item_type "SERVICE|OTHER"
         uuid service_id FK
-        uuid medicine_id FK
         string description
         decimal unit_price
         integer quantity
@@ -374,25 +342,6 @@ erDiagram
         integer execution_time_ms
         timestamp created_at
     }
-    vision_analyses {
-        uuid id PK
-        uuid ai_request_id FK, UK
-        uuid user_id FK
-        uuid pet_id FK
-        string image_storage_key
-        string image_sha256
-        string image_mime_type
-        integer image_size_bytes
-        string model_name
-        string model_version
-        string status "PENDING|SUCCESS|FAILED"
-        jsonb result
-        decimal confidence
-        text error_message
-        timestamp created_at
-        timestamp completed_at
-    }
-
     %% ─── SYSTEM & NOTIFICATIONS ───────────────────
     notifications {
         uuid id PK
@@ -457,8 +406,6 @@ erDiagram
 
     pet_species ||--o{ pet_breeds : "has"
     pet_breeds ||--o{ pets : "typed_as"
-    pets ||--o{ pet_allergies : "has"
-    pets ||--o{ pet_medications : "takes"
     pets ||--o{ medical_records : "has"
     pets ||--o{ appointments : "scheduled_for"
 
@@ -472,16 +419,12 @@ erDiagram
     appointments ||--o| invoices : "billed_as"
     appointments ||--o{ appointment_status_history : "tracks"
 
-    medical_records ||--o{ prescriptions : "has"
-    prescriptions ||--o{ prescription_items : "contains"
-    medicines ||--o{ prescription_items : "prescribed"
-    medicines ||--o{ pet_medications : "used_in"
+    medical_records ||--o{ vaccinations : "records"
 
     invoices ||--o{ invoice_items : "has"
     invoices ||..o| payments : "logical reference"
     payments ||--o{ payment_transactions : "records"
     services ||--o{ invoice_items : "billed_in"
-    medicines ||--o{ invoice_items : "billed_in"
 
     promotions ||--o{ promotion_services : "applies_to"
     services ||--o{ promotion_services : "promoted_in"
@@ -497,9 +440,6 @@ erDiagram
     conversations ||--o{ conversation_messages : "contains"
     conversations ||--o{ ai_requests : "triggers"
     ai_requests ||--o{ ai_tool_calls : "executes"
-    ai_requests ||--o| vision_analyses : "produces"
-    users ||--o{ vision_analyses : "requests"
-    pets ||--o{ vision_analyses : "analyzed_for"
 ```
 
 ---
@@ -510,16 +450,15 @@ erDiagram
 |---|---|---|
 | **Access Control** | Full RBAC (`users`, `roles`, `user_roles`, `permissions`, `role_permissions`) | Flexibly assign multiple roles & granular permissions without backend code changes |
 | **Primary Key** | UUID (gen_random_uuid) | Distributed-safe, non-enumerable, standardized across services |
-| **Price Snapshot** | `price_snapshot` in `appointment_services` & `prescription_items`, `unit_price` in `invoice_items` | Prevent invoice recalculation errors when catalog prices change |
-| **Medical Linkage** | `appointment_id` FK on `medical_records` | Enable direct 1:1 workflow from appointment completion to medical history & invoicing |
-| **Itemized Invoicing** | `invoice_items` supports `item_type` (`SERVICE` / `MEDICINE`) | Accurately itemize both veterinary service fees and prescribed medicine costs |
+| **Price Snapshot** | `price_snapshot` in `appointment_services`, `unit_price` in `invoice_items` | Prevent invoice recalculation errors when catalog prices change |
+| **Visit Summary** | `appointment_id` and `veterinarian_id` on `medical_records`; vaccination rows belong to a visit summary | Keep only a short visit conclusion and vaccination dates for customer history |
+| **Itemized Invoicing** | `invoice_items` supports `SERVICE` / `OTHER` | Bill the booked service without modeling medicines or prescriptions |
 | **Doctor Scheduling** | `veterinarian_schedules` | Manage working hours and prevent overlapping appointment bookings |
 | **Appointment Conflict** | PostgreSQL GiST exclusion constraint on veterinarian and `[start, end)` for active appointments | Prevent double booking even under concurrent requests; adjacent appointments remain valid |
 | **Database Per Service** | Core, Payment and Notification each own one PostgreSQL database | Prevent direct coupling and cross-service writes |
 | **Payment Audit** | Payment DB owns `payments` plus immutable `payment_transactions` | Preserve gateway attempts, callbacks, captures and partial refunds with idempotency |
 | **Refresh Revocation** | Hashed, rotated `refresh_tokens` with token family | Support logout, multi-device sessions and replay detection without storing raw tokens |
 | **Coupon Usage** | Unique invoice redemption plus transactional per-user count | Allow `per_user_limit > 1`; do not use `UNIQUE(coupon_id, user_id)` |
-| **Vision History** | `vision_analyses` stores metadata/result, not image bytes | Keep auditable model results while large images remain in protected object storage |
 | **Inventory Scope** | Excluded from MVP | Avoid maintaining stock tables and flows when inventory management is not required |
 | **Outbox Pattern** | `notification_outbox` table | Guarantee message delivery resilience against process crashes |
 | **Vector Search** | pgvector extension on `document_chunks.embedding` | Co-locate RAG knowledge embeddings inside primary PostgreSQL database |
@@ -532,4 +471,3 @@ erDiagram
 - Cross-service IDs are ordinary UUID columns and are validated through events/API snapshots. PostgreSQL foreign keys are only used inside one service-owned database.
 - `refresh_tokens`: store only `token_hash`; require `expires_at > issued_at`; rotation atomically revokes the old token and links `replaced_by_token_id`.
 - `coupon_usages`: use `UNIQUE(invoice_id)` and optionally `UNIQUE(coupon_id, invoice_id)`. Enforce `per_user_limit` transactionally while locking the coupon row; never add `UNIQUE(coupon_id, user_id)` unless policy is permanently one use per user.
-- `vision_analyses`: require an object-storage key and checksum for persisted uploads; restrict reads by `user_id`/pet ownership and define a retention policy.

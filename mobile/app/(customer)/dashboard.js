@@ -62,6 +62,7 @@ export default function Dashboard() {
       </View>
       <Pressable accessibilityRole="button" onPress={book} style={({ pressed }) => [S.button, { backgroundColor: pressed ? C.selected : C.white, flexDirection: 'row', justifyContent: 'space-between', gap: 12 }]}><Text style={[S.buttonText, { color: C.navy, textAlign: 'left' }]}>Đặt lịch cho bé</Text><Ionicons name="arrow-forward" size={20} color={C.navy} /></Pressable>
     </View>
+    <View style={[S.card, { padding: 4 }]}><LinkRow title="Trò chuyện với AI" detail="Hỏi về dịch vụ, chuẩn bị buổi hẹn và chăm sóc bé" icon="chatbubble-ellipses-outline" onPress={() => router.push('/(customer)/chat')} /></View>
     <Message loading={loading && !pets.length && !bookings.length} error={error} retry={load} />
     {!error && !loading && <>
       <View style={{ gap: 10 }}>

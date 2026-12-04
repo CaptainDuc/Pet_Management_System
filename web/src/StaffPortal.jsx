@@ -54,6 +54,7 @@ const ROLE_CONFIGS = {
     defaultTab: 'reception',
     tabs: [
       { id: 'reception', label: 'Tiếp đón' },
+      { id: 'assigned', label: 'Lịch được giao' },
       { id: 'bookings', label: 'Lịch hẹn' },
       { id: 'invoices', label: 'Hóa đơn' },
       { id: 'customers', label: 'Khách hàng' },
@@ -70,6 +71,7 @@ const ROLE_CONFIGS = {
     defaultTab: 'analytics',
     tabs: [
       { id: 'analytics', label: 'Tổng quan kinh doanh' },
+      { id: 'payment-reviews', label: 'Đối soát & hoàn tiền' },
       { id: 'promotions', label: 'Khuyến mãi' },
       { id: 'staff-mgmt', label: 'Nhân sự' },
       { id: 'services', label: 'Dịch vụ & bảng giá' },
@@ -134,6 +136,10 @@ function AppContent({ initialScreen = 'login' }) {
       setActiveRole(userRoles[0]);
       const tab = new URLSearchParams(window.location.search).get('tab');
       setActiveTab(role === 'CUSTOMER' && ['bookings', 'services', 'pets'].includes(tab) ? tab : ROLE_CONFIGS[userRoles[0]].defaultTab);
+      const appointmentId = new URLSearchParams(window.location.search).get('appointmentId');
+      if (role === 'CUSTOMER' && appointmentId) {
+        setCustomerTarget({ tab: 'bookings', bookingId: appointmentId }); setActiveTab('bookings');
+      }
     } else if (window.location.pathname === '/dashboard') {
       if (window.location.search) {
         window.location.replace('/login?next=' + encodeURIComponent('/dashboard' + window.location.search));

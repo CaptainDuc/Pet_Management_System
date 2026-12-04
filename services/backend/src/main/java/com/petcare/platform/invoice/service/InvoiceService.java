@@ -55,6 +55,7 @@ public class InvoiceService {
     private final CareServiceRepository careServiceRepository;
     private final PromotionRepository promotionRepository;
     private final OutboxService outboxService;
+    private final com.petcare.platform.booking.service.BookingPaymentLedger paymentLedger;
 
     // ─── Lập hóa đơn ───────────────────────────────────────────────────────
 
@@ -94,8 +95,12 @@ public class InvoiceService {
         String number = "INV-" + now.atZone(ZONE).format(PERIOD) + "-"
                 + String.format("%06d", invoiceRepository.nextInvoiceSequence());
 
-        InvoiceStatus status = booking.getPaymentStatus() == PaymentStatus.PAID
-                ? InvoiceStatus.PAID : InvoiceStatus.ISSUED;
+        InvoiceStatus status = switch (booking.getPaymentStatus()) {
+            case PAID -> InvoiceStatus.PAID;
+            case PARTIALLY_PAID -> InvoiceStatus.PARTIALLY_PAID;
+            case REFUNDED -> InvoiceStatus.REFUNDED;
+            default -> InvoiceStatus.ISSUED;
+        };
 
         Invoice invoice = invoiceRepository.save(Invoice.builder()
                 .bookingId(bookingId)
@@ -195,6 +200,6 @@ public class InvoiceService {
                 .toList();
         return new InvoiceResponse(invoice.getId(), invoice.getBookingId(), invoice.getInvoiceNumber(),
                 invoice.getStatus().name(), invoice.getTotalAmount(), CURRENCY,
-                invoice.getIssuedAt(), itemResponses);
+                invoice.getIssuedAt(), itemResponses, paymentLedger.summary(bookingRepository.findById(invoice.getBookingId()).orElseThrow()));
     }
 }

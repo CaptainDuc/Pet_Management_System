@@ -25,7 +25,8 @@ public record BookingResponse(
         String notes,
         List<ItemResponse> items,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        com.petcare.platform.booking.service.BookingPaymentLedger.Summary payment
 ) {
     public record ItemResponse(
             UUID id,

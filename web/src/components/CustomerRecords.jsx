@@ -4,11 +4,12 @@ import { invoiceApi, medicalApi } from '../api/clinic';
 import { Avatar, Modal } from '../design-system/components';
 import { formatMoney, localDate } from './BookingWizard';
 import { speciesLabel } from '../utils/petSpecies';
+import PaymentSummary from './PaymentSummary';
 
 const date = value => value ? new Date(value.length === 10 ? `${value}T00:00:00` : value).toLocaleDateString('vi-VN') : 'Chưa cập nhật';
 const invoiceStatus = { PAID: 'Đã thanh toán', ISSUED: 'Chờ thanh toán', PENDING_PAYMENT: 'Chờ thanh toán', PARTIALLY_PAID: 'Thanh toán một phần', CANCELLED: 'Đã hủy', REFUNDED: 'Đã hoàn tiền' };
 
-export default function CustomerRecords({ tab, pets, token, requestedPetId, petsLoading, petsError, onRetryPets, onBook, onAddPet }) {
+export default function CustomerRecords({ tab, pets, token, requestedPetId, requestedBookingId, petsLoading, petsError, onRetryPets, onBook, onAddPet }) {
   const [petId, setPetId] = useState('');
   const [records, setRecords] = useState([]);
   const [vaccinations, setVaccinations] = useState([]);
@@ -19,6 +20,13 @@ export default function CustomerRecords({ tab, pets, token, requestedPetId, pets
   const [retry, setRetry] = useState(0);
   const [loadedPetId, setLoadedPetId] = useState('');
   const selectedPet = pets.find(pet => pet.id === petId);
+  useEffect(() => {
+    if (tab !== 'invoices' || !requestedBookingId) return;
+    let active = true;
+    invoiceApi.getByBooking(requestedBookingId, token).then(value => { if (active) setSelectedInvoice(value); })
+      .catch(err => { if (active) setError(err.status === 404 ? 'Cơ sở chưa phát hành hóa đơn cho lịch này. Bạn có thể xem lại sau khi dịch vụ hoàn tất.' : err.message); });
+    return () => { active = false; };
+  }, [tab, requestedBookingId, token]);
   useEffect(() => {
     if (requestedPetId && pets.some(pet => pet.id === requestedPetId)) setPetId(requestedPetId);
   }, [requestedPetId, pets]);
@@ -71,7 +79,7 @@ export default function CustomerRecords({ tab, pets, token, requestedPetId, pets
     </>)}
     {!pending && tab === 'invoices' && (invoices.length ? <div className="pc-table-scroll"><table className="pc-invoices-table"><caption className="sr-only">Danh sách hóa đơn dịch vụ</caption><thead><tr><th scope="col">Mã hóa đơn</th><th scope="col">Ngày phát hành</th><th scope="col">Tổng tiền</th><th scope="col">Trạng thái</th><th scope="col"><span className="sr-only">Thao tác</span></th></tr></thead><tbody>{invoices.map(invoice => <tr key={invoice.id}><td>{invoice.invoiceNumber}</td><td>{date(invoice.issuedAt)}</td><td>{formatMoney(invoice.totalAmount)}</td><td><span className={`pc-status ${invoice.status === 'PAID' ? 'pc-status--ok' : ''}`}>{invoiceStatus[invoice.status] || invoice.status}</span></td><td><button type="button" className="pc-text-button" aria-label={`Xem hóa đơn ${invoice.invoiceNumber}`} onClick={() => showInvoice(invoice.id)}>Chi tiết</button></td></tr>)}</tbody></table></div> : !error && <div className="pc-empty"><Receipt /><h3>Chưa có hóa đơn dịch vụ</h3><p>Hóa đơn do phòng khám phát hành sẽ xuất hiện tại đây.</p></div>)}
     <Modal isOpen={Boolean(selectedInvoice)} onClose={() => setSelectedInvoice(null)} title="Chi tiết hóa đơn" className="pc-light pc-dialog pc-workspace-dialog">
-      {selectedInvoice && <div className="pc-invoice-print space-y-4"><h2>Pet Service · {selectedInvoice.invoiceNumber}</h2><p>Ngày phát hành: {date(selectedInvoice.issuedAt)}</p><div className="space-y-2">{(selectedInvoice.items || []).map((item, index) => <div key={index} className="flex justify-between gap-4"><span>{item.description} × {item.quantity}</span><strong>{formatMoney(item.subtotal)}</strong></div>)}</div><div className="border-t pt-3 flex justify-between"><strong>Tổng cộng</strong><strong>{formatMoney(selectedInvoice.totalAmount)}</strong></div><p>{invoiceStatus[selectedInvoice.status] || selectedInvoice.status}</p><button type="button" className="pc-button pc-invoice-print-action" onClick={() => window.print()}>In hoặc lưu PDF</button></div>}
+      {selectedInvoice && <div className="pc-invoice-print space-y-4"><h2>Pet Service · {selectedInvoice.invoiceNumber}</h2><p>Ngày phát hành: {date(selectedInvoice.issuedAt)}</p><div className="space-y-2">{(selectedInvoice.items || []).map((item, index) => <div key={index} className="flex justify-between gap-4"><span>{item.description} × {item.quantity}</span><strong>{formatMoney(item.subtotal)}</strong></div>)}</div><div className="border-t pt-3 flex justify-between"><strong>Tổng cộng</strong><strong>{formatMoney(selectedInvoice.totalAmount)}</strong></div><p>{invoiceStatus[selectedInvoice.status] || selectedInvoice.status}</p><PaymentSummary source={selectedInvoice} /><button type="button" className="pc-button pc-invoice-print-action" onClick={() => window.print()}>In hoặc lưu PDF</button></div>}
     </Modal>
   </>;
 }

@@ -14,10 +14,12 @@ docker compose up -d --wait --wait-timeout 180
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-booking-demo.ps1 -Bootstrap
 ```
 
-Lệnh cuối tạo tài khoản quản trị DEMO mới, hồ sơ nhân viên DEMO, một dịch vụ
-`[DEMO] Kham thu cung - 30 phut` giá mẫu 150.000 đồng và các giờ từ 08:00 đến
-10:00 vào hai ngày sau ngày chạy. Script chỉ dùng với Docker local, không đổi
-mật khẩu, quyền hoặc lịch của tài khoản đang có. Dữ liệu DEMO dùng để kiểm thử.
+Lệnh cuối tạo tài khoản quản trị DEMO mới, hồ sơ nhân viên DEMO và ca từ 08:00
+đến 16:30 vào hai ngày sau ngày chạy. Script dùng một dịch vụ 30 phút đang có
+trong danh mục, ưu tiên dịch vụ nhân viên đã có kỹ năng; không tạo thêm dịch vụ
+DEMO. Có thể chỉ định dịch vụ bằng `-ServiceId ID_DICH_VU_HIEN_CO`. Nếu danh mục
+chưa có dịch vụ phù hợp, tạo dịch vụ trong phần quản lý trước. Script chỉ dùng
+với Docker local, không đổi mật khẩu, quyền hoặc ca đang có của tài khoản khác.
 
 Khi được hỏi, nhập email thử chưa đăng ký mà bạn nhận được thư, rồi đặt mật khẩu
 DEMO từ 8 ký tự trở lên. Mật khẩu không hiển thị. Nhập mã xác nhận gửi về email
@@ -32,9 +34,9 @@ Sau đó:
 1. Mở `http://localhost:3000`, dùng tài khoản **khách hàng** riêng. Có thể đăng ký
    mới trên web nếu chưa có; không dùng tài khoản quản trị DEMO làm khách hàng.
 2. Vào **Bảng điều khiển → Thú cưng của tôi → Thêm thú cưng**, điền tên và lưu.
-3. Nhấn **Đặt lịch**, chọn dịch vụ `[DEMO] Kham thu cung - 30 phut`.
+3. Nhấn **Đặt lịch**, chọn đúng tên dịch vụ được script in ra.
 4. Chọn đúng ngày được script in ra, rồi chọn một giờ trống.
-5. Kiểm tra tổng tiền mẫu 150.000 đồng, ghi chú và xác nhận.
+5. Kiểm tra tổng tiền theo dịch vụ đã chọn, ghi chú và xác nhận.
 6. Mở **Lịch hẹn** để xem kết quả. Có thể hủy lịch thử chưa thanh toán theo
    thời hạn hủy của phòng khám. Không cần chuyển tiền thật để thử đặt lịch.
 
@@ -48,7 +50,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-booking-demo
 
 Thay ngày ví dụ bằng một ngày trong tương lai. Script hỏi mật khẩu. Nếu cần
 chọn nhân viên cụ thể, thêm `-StaffId ID_NHAN_VIEN` (ID được in ở lần chạy đầu).
-Script dùng lại dịch vụ DEMO, không thay lịch hoặc kỹ năng đã gán.
+Script dùng lại dịch vụ trong danh mục, không thay ca hoặc kỹ năng đã gán.
 
 ## Ảnh thú cưng
 

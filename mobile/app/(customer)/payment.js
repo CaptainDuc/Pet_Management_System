@@ -5,6 +5,7 @@ import api from '../../src/api/client';
 import { S, money } from '../../src/theme';
 import { Button, Message, Page } from '../../src/ui';
 import { bookingStatusLabel, paymentStatusLabel } from '../../src/petPresentation';
+import PaymentSummary from '../../src/PaymentSummary';
 
 export default function Payment() {
   const { bookingId } = useLocalSearchParams();
@@ -22,18 +23,28 @@ export default function Payment() {
     return () => { active = false; };
   }, [bookingId]);
   useEffect(() => {
-    if (!order?.orderCode || status === 'PAID') return;
+    if (!order?.orderCode) return;
+    let active = true;
+    let checking = false;
     const poll = async () => {
+      if (checking) return;
+      checking = true;
       try {
         const result = await api.get(`/orders/${encodeURIComponent(order.orderCode)}/status`);
+        if (!active) return;
         setStatus(result.status);
-        if (result.status === 'PARTIALLY_PAID') setOrder(old => ({ ...old, amount: result.remainingAmount, qrUrl: result.qrUrl }));
-        if (result.status === 'PAID') setBooking(await api.get(`/bookings/${bookingId}`));
-      } catch (err) { setError(err.message); }
+        setOrder(old => ({ ...old, amount: result.remainingAmount, qrUrl: result.qrUrl }));
+        const current = await api.get(`/bookings/${bookingId}`);
+        if (active) {
+          setBooking(current); setError('');
+          if (['PAID', 'CANCELLED', 'EXPIRED', 'REFUNDED'].includes(result.status)) clearInterval(timer);
+        }
+      } catch (err) { if (active) setError(err.message); }
+      finally { checking = false; }
     };
     const timer = setInterval(poll, 5000);
-    return () => clearInterval(timer);
-  }, [order?.orderCode, status, bookingId]);
+    return () => { active = false; clearInterval(timer); };
+  }, [order?.orderCode, bookingId]);
   const create = async () => {
     setBusy(true); setError('');
     try {
@@ -48,8 +59,13 @@ export default function Payment() {
     {booking && <View style={[S.card, { gap: 12 }]}>
       <Text style={S.heading}>{booking.petName} · {money(booking.totalAmount)}</Text>
       <Text style={S.body}>Trạng thái lịch: {bookingStatusLabel(booking.status)} · Thanh toán: {paymentStatusLabel(booking.paymentStatus)}</Text>
-      {booking.status === 'CANCELLED' ? <Text style={S.body}>Lịch hẹn đã hủy, bạn không cần tạo mã thanh toán.</Text> : booking.paymentStatus === 'PAID' || status === 'PAID' ? <>
-        <Text style={S.label}>Đã nhận thanh toán. Lịch hẹn sẽ được cập nhật theo quy trình của phòng khám.</Text>
+      <PaymentSummary source={booking} />
+      {booking.payment?.reviewRequired || status === 'REFUND_REVIEW' ? <Text style={S.body}>Giao dịch cần được cơ sở đối soát. Bạn có thể theo dõi kết quả tại chi tiết lịch hẹn.</Text>
+        : booking.paymentStatus === 'REFUNDED' || status === 'REFUNDED' ? <Text style={S.label}>Cơ sở đã ghi nhận hoàn tiền cho lịch này.</Text>
+        : ['CANCELLED', 'NO_SHOW', 'EXPIRED'].includes(status) || ['CANCELLED', 'NO_SHOW'].includes(booking.status) ? <Text style={S.body}>Lịch hẹn đã đóng. Vui lòng liên hệ cơ sở nếu cần hỗ trợ thanh toán.</Text>
+        : status === 'CONFIRMING' ? <Text accessibilityLiveRegion="polite" style={S.body}>Đã nhận giao dịch, đang cập nhật lịch hẹn. Vui lòng không chuyển thêm tiền.</Text>
+        : booking.paymentStatus === 'PAID' || status === 'PAID' ? <>
+        <Text style={S.label}>Đã nhận thanh toán cho lịch hẹn của bé.</Text>
         <Button title="Về lịch hẹn" onPress={() => router.replace('/(customer)/appointments')} />
       </> : !order ? <Button title={busy ? 'Đang tạo mã...' : 'Tạo mã VietQR'} disabled={busy} onPress={create} /> : <>
         {order.qrUrl ? <Image source={{ uri: order.qrUrl }} resizeMode="contain" style={{ height: 260, width: '100%' }} /> : null}
@@ -58,7 +74,7 @@ export default function Payment() {
         <Text style={S.body}>Người nhận: {order.bankInfo?.accountName || '—'}</Text>
         <Text style={S.label}>Nội dung: {order.orderCode}</Text>
         <Text style={S.label}>Số tiền còn cần chuyển: {money(order.amount)}</Text>
-        <Text style={S.body}>Trạng thái: {status || 'Đang chờ thanh toán'}</Text>
+        <Text style={S.body}>Trạng thái: {paymentStatusLabel(status)}</Text>
         <Text style={S.body}>Ứng dụng tự kiểm tra giao dịch mỗi 5 giây khi màn hình này đang mở.</Text>
       </>}
       {error ? <Text style={S.error}>{error}</Text> : null}

@@ -32,6 +32,6 @@ export function vaccinationSummary(records, today) {
   return { title: `${recorded.length} lần tiêm đã ghi nhận`, icon: 'checkmark-circle-outline', tone: 'blue' };
 }
 
-export const bookingStatusLabel = value => ({ PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', CHECKED_IN: 'Đã đến', IN_PROGRESS: 'Đang chăm sóc', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy', NO_SHOW: 'Không đến' }[value] || 'Đang cập nhật');
-export const paymentStatusLabel = value => ({ PAID: 'Đã thanh toán', UNPAID: 'Chưa thanh toán', PENDING: 'Chờ thanh toán', PARTIALLY_PAID: 'Thanh toán một phần', PARTIAL: 'Thanh toán một phần', REFUNDED: 'Đã hoàn tiền', FAILED: 'Chưa thành công', EXPIRED: 'Đã hết hạn', CANCELLED: 'Đã hủy' }[value] || 'Chưa thanh toán');
-export const invoiceStatusLabel = value => ({ DRAFT: 'Bản nháp', ISSUED: 'Đã phát hành', PAID: 'Đã thanh toán', UNPAID: 'Chưa thanh toán', PARTIALLY_PAID: 'Thanh toán một phần', CANCELLED: 'Đã hủy', VOID: 'Đã hủy', OVERDUE: 'Quá hạn thanh toán' }[value] || 'Đang cập nhật');
+export const bookingStatusLabel = value => ({ PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', CHECKED_IN: 'Đã đến', IN_PROGRESS: 'Đang thực hiện', COMPLETED: 'Đã hoàn thành', CANCELLED: 'Đã hủy', NO_SHOW: 'Khách không đến' }[value] || 'Đang cập nhật');
+export const paymentStatusLabel = value => ({ PAID: 'Đã thanh toán', UNPAID: 'Chưa thanh toán', PENDING: 'Chờ thanh toán', PARTIALLY_PAID: 'Thanh toán một phần', PARTIAL: 'Thanh toán một phần', CONFIRMING: 'Đang cập nhật thanh toán', REFUND_REVIEW: 'Chờ đối soát / hoàn tiền', REFUNDED: 'Đã hoàn tiền', FAILED: 'Chưa thành công', EXPIRED: 'Đã hết hạn', CANCELLED: 'Đã hủy' }[value] || 'Chưa thanh toán');
+export const invoiceStatusLabel = value => ({ REFUNDED: 'Đã hoàn tiền', DRAFT: 'Bản nháp', ISSUED: 'Đã phát hành', PAID: 'Đã thanh toán', UNPAID: 'Chưa thanh toán', PARTIALLY_PAID: 'Thanh toán một phần', CANCELLED: 'Đã hủy', VOID: 'Đã hủy', OVERDUE: 'Quá hạn thanh toán' }[value] || 'Đang cập nhật');

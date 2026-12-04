@@ -5,7 +5,7 @@ import NotificationBell from './NotificationBell';
 import { Avatar, Modal } from '../design-system/components';
 import '../workspace.css';
 
-const icons = { overview: LayoutDashboard, pets: PawPrint, bookings: CalendarDays, loyalty: Gift, 'ai-chat': MessageCircle, profile: UserRound, users: Users, roles: ShieldCheck, rbac: ShieldCheck, audit: FileClock, system: Activity, promotions: Gift, analytics: BarChart2, 'staff-mgmt': Users, services: Scissors, reception: ClipboardList, invoices: FileText, customers: Users, medical: Stethoscope, schedule: CalendarDays, prescriptions: Pill, 'ai-diagnostics': MessageCircle };
+const icons = { overview: LayoutDashboard, pets: PawPrint, bookings: CalendarDays, loyalty: Gift, 'ai-chat': MessageCircle, profile: UserRound, users: Users, roles: ShieldCheck, rbac: ShieldCheck, audit: FileClock, system: Activity, promotions: Gift, analytics: BarChart2, 'staff-mgmt': Users, services: Scissors, reception: ClipboardList, assigned: CalendarDays, invoices: FileText, 'payment-reviews': FileText, customers: Users, medical: Stethoscope, schedule: CalendarDays, prescriptions: Pill, 'ai-diagnostics': MessageCircle };
 
 export default function WorkPortal({ user, token, role, config, roleOptions, activeTab, onTabChange, onRoleChange, onLogout, children }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -13,7 +13,7 @@ export default function WorkPortal({ user, token, role, config, roleOptions, act
   return <div className="pc-light pc-app pc-work pc-workspace-app pc-work-reference">
     <header className="pc-topbar">
       <div className="pc-work-brand"><button className="pc-work-menu pc-icon-button" type="button" aria-label="Mở menu làm việc" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Menu /></button><span className="pc-work-header-label">{config.name}</span></div>
-      <div className="pc-topbar-right"><span className="pc-work-role">{config.name}</span><NotificationBell token={token} /><Avatar className="pc-avatar" src={user?.avatarUrl} name={user?.fullName} aria-label="Mở hồ sơ cá nhân" onClick={() => onTabChange('profile')} /></div>
+      <div className="pc-topbar-right"><span className="pc-work-role">{config.name}</span><NotificationBell key={user.id} token={token} /><Avatar className="pc-avatar" src={user?.avatarUrl} name={user?.fullName} aria-label="Mở hồ sơ cá nhân" onClick={() => onTabChange('profile')} /></div>
     </header>
     <div className="pc-frame">
       <aside id="work-navigation" className="pc-sidebar pc-work-sidebar" aria-label="Điều hướng làm việc">

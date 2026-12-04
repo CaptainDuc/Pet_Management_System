@@ -36,8 +36,9 @@ public class SepayWebhookProcessor {
                 : orderRepository.findByOrderCodeForUpdate(orderCode).orElse(null);
 
         boolean becamePaid = false;
+        BigDecimal received = order == null ? BigDecimal.ZERO
+                : transactionRepository.received(order.getId()).add(payload.transferAmount());
         if (order != null && (order.getStatus() == OrderStatus.PENDING || order.getStatus() == OrderStatus.PARTIALLY_PAID)) {
-            BigDecimal received = transactionRepository.received(order.getId()).add(payload.transferAmount());
             if (received.compareTo(order.getTotalAmount()) >= 0) {
                 order.setStatus(OrderStatus.PAID);
                 order.setPaidAt(Instant.now());
@@ -48,15 +49,17 @@ public class SepayWebhookProcessor {
             orderRepository.save(order);
         }
 
-        if (becamePaid) {
+        if (order != null) {
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("bookingId", order.getBookingId());
             data.put("invoiceId", order.getInvoiceId());
             data.put("orderCode", order.getOrderCode());
             data.put("reference", order.getInvoiceCode());
             data.put("amount", order.getTotalAmount());
+            data.put("receivedAmount", received);
             data.put("paidAt", order.getPaidAt());
-            eventOutbox.append(order.getId(), "payment.completed",
+            eventOutbox.append(order.getId(), "payment.received", "petcare.payment", "payment.received", data);
+            if (becamePaid) eventOutbox.append(order.getId(), "payment.completed",
                     "petcare.payment", "payment.completed", data);
         }
 
