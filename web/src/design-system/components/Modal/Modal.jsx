@@ -59,7 +59,7 @@ const Modal = forwardRef(function Modal(
       const updateFocusableElements = () => {
         focusableElementsRef.current = Array.from(
           modalRef.current?.querySelectorAll(focusableSelectors) || []
-        ).filter(el => el.offsetParent !== null);
+        ).filter(el => el.offsetParent !== null && !el.matches(':disabled'));
       };
 
       updateFocusableElements();
@@ -74,11 +74,21 @@ const Modal = forwardRef(function Modal(
           return;
         }
 
-        if (e.key === 'Tab' && focusableElementsRef.current.length > 0) {
+        if (e.key === 'Tab') {
+          // Booking steps replace controls and change disabled actions while open.
+          updateFocusableElements();
+          if (focusableElementsRef.current.length === 0) {
+            e.preventDefault();
+            modalRef.current?.focus();
+            return;
+          }
           const firstElement = focusableElementsRef.current[0];
           const lastElement = focusableElementsRef.current[focusableElementsRef.current.length - 1];
 
-          if (e.shiftKey && document.activeElement === firstElement) {
+          if (!focusableElementsRef.current.includes(document.activeElement)) {
+            e.preventDefault();
+            (e.shiftKey ? lastElement : firstElement).focus();
+          } else if (e.shiftKey && document.activeElement === firstElement) {
             e.preventDefault();
             lastElement.focus();
           } else if (!e.shiftKey && document.activeElement === lastElement) {

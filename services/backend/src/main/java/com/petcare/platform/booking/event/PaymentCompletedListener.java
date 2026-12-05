@@ -15,9 +15,9 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Consumes {@code payment.completed} events produced by the payment service and
- * flips the corresponding booking to PAID. The operation is idempotent, so
- * at-least-once delivery is safe.
+ * Consumes cumulative {@code payment.received} receipts and legacy
+ * {@code payment.completed} events. BookingService records partial/extra funds
+ * and applies the canonical payment under a booking row lock.
  */
 @Slf4j
 @Component
@@ -48,7 +48,8 @@ public class PaymentCompletedListener {
             BigDecimal amount = parseAmount(data.get("amount"));
             Instant paidAt = parseInstant(data.get("paidAt"));
 
-            boolean applied = bookingService.applyOnlinePayment(bookingId, orderCode, amount, paidAt);
+            BigDecimal received = data.containsKey("receivedAmount") ? parseAmount(data.get("receivedAmount")) : amount;
+            boolean applied = bookingService.receiveOnlinePayment(bookingId, orderCode, amount, received, paidAt);
             log.info("payment.completed booking={} order={} applied={}", bookingId, orderCode, applied);
         } catch (IllegalArgumentException ex) {
             throw new AmqpRejectAndDontRequeueException("Malformed payment.completed event", ex);
@@ -59,11 +60,7 @@ public class PaymentCompletedListener {
         if (raw == null) {
             return null;
         }
-        try {
-            return new BigDecimal(raw.toString());
-        } catch (NumberFormatException ex) {
-            return null;
-        }
+        return new BigDecimal(raw.toString());
     }
 
     private Instant parseInstant(Object raw) {

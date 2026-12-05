@@ -95,6 +95,7 @@ public class BookingService {
     private final PromotionService promotionService;
     private final PromotionRepository promotionRepository;
     private final LoyaltyService loyaltyService;
+    private final BookingPaymentLedger paymentLedger;
 
     private record PlannedItem(CareService service, UUID slotId, List<UUID> reservedSlots, UUID staffId, UUID preference, String notes) {}
 
@@ -139,9 +140,6 @@ public class BookingService {
             }
             Staff staff = staffRepository.findBookable(staffId, service.getId())
                     .orElseThrow(() -> new BusinessException("Nhân viên không thể nhận dịch vụ này."));
-            if (request.branchId() != null && !request.branchId().equals(staff.getBranchId())) {
-                throw new BusinessException("Staff does not belong to this branch");
-            }
             List<TimeSlot> window = SlotWindow.covering(
                     timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(List.of(schedule.getId())),
                     slot, service.getDurationMinutes());
@@ -155,7 +153,7 @@ public class BookingService {
             List<UUID> ids = window.stream().map(TimeSlot::getId).toList();
             if (!walkIn && preference == null && request.items().size() == 1) {
                 // Lock whole windows before choosing: simultaneous requests can use different clinicians at the same hour.
-                var chosen = windowsAt(slot, staff.getBranchId(), service.getId(), service.getDurationMinutes(), Set.of())
+                var chosen = windowsAt(slot, service.getId(), service.getDurationMinutes(), Set.of())
                         .stream().filter(w -> scheduleRepository.lockForBooking(w.scheduleId()).orElseThrow().isAvailable())
                         .filter(w -> timeSlotRepository.lockFreeSlots(w.ids()).size() == w.ids().size())
                         .findFirst().orElseThrow(() -> new ConflictException("SLOT_ALREADY_BOOKED"));
@@ -185,7 +183,6 @@ public class BookingService {
         Booking booking = new Booking();
         booking.setCustomerId(customerId);
         booking.setPetId(request.petId());
-        booking.setBranchId(request.branchId());
         booking.setNotes(request.notes());
         booking.setTotalAmount(subtotal);
         booking = bookingRepository.save(booking);
@@ -310,6 +307,9 @@ public class BookingService {
         }
         booking.setStatus(BookingStatus.NO_SHOW);
         items.forEach(item -> item.setStatus(BookingStatus.NO_SHOW));
+        List<UUID> reserved = items.stream().flatMap(item -> reservedSlots(item).stream()).distinct().toList();
+        if (!reserved.isEmpty()) timeSlotRepository.release(reserved);
+        promotionService.release(id);
         historyRepository.save(new BookingStatusHistory(
                 id, BookingStatus.CONFIRMED, BookingStatus.NO_SHOW, userId, "Khách không đến"));
         BookingResponse response = toResponses(List.of(booking)).getFirst();
@@ -321,7 +321,7 @@ public class BookingService {
 
     @Transactional
     public BookingResponse markPaidAtCounter(UUID userId, UUID id) {
-        if (!isClinicSide()) {
+        if (!SecurityUtils.hasAnyRole("STAFF", "OWNER", "ADMIN")) {
             throw new AccessDeniedException("Access denied");
         }
         Booking booking = bookingRepository.findByIdForUpdate(id)
@@ -329,10 +329,16 @@ public class BookingService {
         if (booking.getPaymentStatus() == PaymentStatus.PAID) {
             return toResponses(List.of(booking)).get(0);
         }
-        if (booking.getStatus() == BookingStatus.CANCELLED) {
-            throw new BusinessException("Cannot collect payment for a cancelled booking");
+        if (Set.of(BookingStatus.CANCELLED, BookingStatus.NO_SHOW).contains(booking.getStatus())) {
+            throw new BusinessException("Không thể thu tiền cho lịch đã hủy hoặc khách không đến.");
         }
 
+        if (booking.getPaymentStatus() == PaymentStatus.REFUNDED
+                || paymentLedger.summary(booking).paidAmount().signum() > 0
+                || paymentLedger.summary(booking).reviewRequired()) {
+            throw new ConflictException("Đã có giao dịch chuyển khoản hoặc khoản cần đối soát. Không thu lại toàn bộ bằng tiền mặt.");
+        }
+        paymentLedger.receive(booking, "CASH:" + id, booking.getTotalAmount());
         boolean autoConfirm = applyPayment(booking, userId, "CASH", null, Instant.now());
         BookingResponse response = toResponses(List.of(booking)).get(0);
         if (autoConfirm) {
@@ -344,28 +350,44 @@ public class BookingService {
 
     /**
      * Applies a {@code payment.completed} event from the payment service.
-     * Idempotent: a booking that is already PAID is left untouched.
+     * Compatibility entry point for an event without a separate cumulative receipt.
      */
     @Transactional
     public boolean applyOnlinePayment(UUID id, String orderCode, BigDecimal amount, Instant paidAt) {
+        return receiveOnlinePayment(id, orderCode, amount, amount, paidAt);
+    }
+
+    @Transactional
+    public boolean receiveOnlinePayment(UUID id, String orderCode, BigDecimal expectedAmount,
+                                        BigDecimal receivedAmount, Instant paidAt) {
+        if (orderCode == null || orderCode.isBlank() || orderCode.length() > 50
+                || receivedAmount == null || receivedAmount.signum() <= 0 || expectedAmount == null
+                || expectedAmount.signum() <= 0) throw new IllegalArgumentException("Invalid payment receipt");
         Booking booking = bookingRepository.findByIdForUpdate(id).orElse(null);
         if (booking == null) {
             log.warn("payment.completed for unknown booking {}", id);
             return false;
         }
-        if (booking.getPaymentStatus() == PaymentStatus.PAID) {
-            return false;
-        }
-        if (booking.getStatus() == BookingStatus.CANCELLED) {
-            log.warn("payment.completed for cancelled booking {}", id);
-            return false;
-        }
-        // Allow discounted payments (loyalty tier discount). The payment service already validates
-        // the order amount against the discounted payable amount.
-        if (amount != null && booking.getTotalAmount() != null
-                && amount.compareTo(booking.getTotalAmount()) > 0) {
-            log.warn("payment.completed amount {} exceeds booking {} total {}",
-                    amount, id, booking.getTotalAmount());
+        paymentLedger.receive(booking, orderCode, receivedAmount);
+        var receipt = paymentLedger.receipts(id).stream().filter(r -> r.reference().equals(orderCode)).findFirst().orElseThrow();
+        BigDecimal net = receipt.receivedAmount().subtract(receipt.refundedAmount());
+        boolean closed = Set.of(BookingStatus.CANCELLED, BookingStatus.NO_SHOW).contains(booking.getStatus());
+        boolean sameOrder = orderCode.equals(booking.getPaymentOrderCode());
+        boolean eligible = expectedAmount.compareTo(booking.getTotalAmount()) == 0
+                && !closed && booking.getPaymentStatus() != PaymentStatus.REFUNDED
+                && !"CASH".equals(booking.getPaymentMethod())
+                && (booking.getPaymentOrderCode() == null || sameOrder);
+        boolean alreadyPaid = booking.getPaymentStatus() == PaymentStatus.PAID;
+        BigDecimal allocation = (eligible || (sameOrder && alreadyPaid && booking.getStatus() != BookingStatus.CANCELLED))
+                ? booking.getTotalAmount() : BigDecimal.ZERO;
+        paymentLedger.review(booking, orderCode, allocation,
+                closed ? "CANCELLED_PAYMENT" : eligible ? "EXTRA_PAYMENT" : "DUPLICATE_OR_MISMATCH");
+        if (!eligible || alreadyPaid || net.signum() == 0) return false;
+        if (net.compareTo(booking.getTotalAmount()) < 0) {
+            booking.setPaymentStatus(PaymentStatus.PARTIALLY_PAID);
+            booking.setPaymentMethod("ONLINE");
+            booking.setPaymentOrderCode(orderCode);
+            invoiceRepository.findByBookingId(id).ifPresent(i -> i.setStatus(InvoiceStatus.PARTIALLY_PAID));
             return false;
         }
 
@@ -378,6 +400,32 @@ public class BookingService {
         }
         recordEvent(response, RabbitMQQueues.BOOKING_PAID, null);
         return true;
+    }
+
+    @Transactional(readOnly = true)
+    public List<BookingPaymentLedger.Review> paymentReviews() {
+        requireFinance();
+        return paymentLedger.pending();
+    }
+
+    @Transactional
+    public BookingResponse recordRefund(UUID actor, UUID id, String reference, BigDecimal expectedAmount,
+                                        String refundReference, String note) {
+        requireFinance();
+        Booking booking = bookingRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking", id));
+        paymentLedger.recordRefund(booking, actor, reference, expectedAmount, refundReference, note);
+        if (paymentLedger.summary(booking).paidAmount().signum() == 0
+                && booking.getPaymentStatus() != PaymentStatus.UNPAID) {
+            booking.setPaymentStatus(PaymentStatus.REFUNDED);
+            invoiceRepository.findByBookingId(id).ifPresent(i -> i.setStatus(InvoiceStatus.REFUNDED));
+        }
+        return toResponses(List.of(booking)).getFirst();
+    }
+
+    private void requireFinance() {
+        if (!SecurityUtils.hasAnyRole("STAFF", "OWNER", "ADMIN") || !SecurityUtils.hasPermission("booking:update"))
+            throw new AccessDeniedException("Access denied");
     }
 
     @Transactional
@@ -520,9 +568,9 @@ public class BookingService {
             if (items.stream().anyMatch(i -> i.getStaffId() == null)) {
                 throw new ConflictException("Cần phân công trước khi bắt đầu dịch vụ.");
             }
-            boolean vet = SecurityUtils.hasRole("VETERINARIAN") && !SecurityUtils.hasAnyRole("OWNER", "ADMIN");
-            if (vet || items.stream().anyMatch(i -> i.getCheckedInAt() != null)) {
-                if (items.size() != 1) throw new ConflictException("Vui lòng cập nhật từng dịch vụ trong lịch khám.");
+            boolean assignedWorker = SecurityUtils.hasAnyRole("VETERINARIAN", "STAFF") && !SecurityUtils.hasAnyRole("OWNER", "ADMIN");
+            if (assignedWorker || items.stream().anyMatch(i -> i.getCheckedInAt() != null)) {
+                if (items.size() != 1) throw new ConflictException("Vui lòng cập nhật từng dịch vụ trong lịch hẹn.");
                 attend(userId, id, items.getFirst().getId(), to == BookingStatus.COMPLETED);
                 return toResponses(List.of(booking)).getFirst();
             }
@@ -547,6 +595,9 @@ public class BookingService {
             if (!clinic && !BookingCancellationPolicy.canCustomerCancel(earliest, Instant.now())) {
                 throw new BusinessException("Cancellation is only allowed at least 30 minutes before the appointment");
             }
+            if (!clinic && items.stream().anyMatch(item -> item.getCheckedInAt() != null)) {
+                throw new BusinessException("Bé đã được tiếp đón. Vui lòng liên hệ lễ tân để hủy lịch.");
+            }
         }
 
         booking.setStatus(to);
@@ -556,6 +607,7 @@ public class BookingService {
                 id, from, to, userId, to == BookingStatus.CANCELLED ? reason : null));
 
         if (to == BookingStatus.CANCELLED) {
+            paymentLedger.cancelled(booking);
             if (!slotIds.isEmpty()) {
                 timeSlotRepository.release(slotIds);
             }
@@ -583,7 +635,7 @@ public class BookingService {
     }
 
     private record MoveContext(BookingItem item, Set<UUID> held, int minutes,
-                               UUID branchId, List<TimeSlot> otherSlots) {}
+                               List<TimeSlot> otherSlots) {}
 
     private MoveContext prepareMove(Booking booking, UUID userId, UUID itemId) {
         boolean operator = isClinicSide() && SecurityUtils.hasPermission("booking:update");
@@ -610,13 +662,11 @@ public class BookingService {
                 .mapToLong(s -> Duration.between(s.getStartTime(), s.getEndTime()).toMinutes()).sum());
         List<UUID> otherIds = items.stream().filter(i -> !i.getId().equals(itemId))
                 .flatMap(i -> reservedSlots(i).stream()).toList();
-        UUID branchId = booking.getBranchId();
-        if (branchId == null) branchId = reservedBranch(original.getFirst());
-        return new MoveContext(item, held, minutes, branchId, timeSlotRepository.findAllById(otherIds));
+        return new MoveContext(item, held, minutes, timeSlotRepository.findAllById(otherIds));
     }
 
     private AvailableSlotsResponse choices(MoveContext move, LocalDate date, UUID staffId) {
-        var result = scheduleService.availableSlots(date, staffId, move.branchId(), move.item().getServiceId(),
+        var result = scheduleService.availableSlots(date, staffId, move.item().getServiceId(),
                 false, move.minutes(), move.held());
         List<StaffSlots> staff = new ArrayList<>();
         for (StaffSlots group : result.staff()) {
@@ -625,7 +675,7 @@ public class BookingService {
                             slot.startTime().toInstant().isBefore(other.getEndTime())
                             && slot.endTime().toInstant().isAfter(other.getStartTime()))).toList();
             if (!slots.isEmpty()) staff.add(new StaffSlots(group.staffId(), group.scheduleId(), group.staffName(),
-                    group.branchId(), group.branchName(), group.workStart(), group.workEnd(), slots));
+                    group.workStart(), group.workEnd(), slots));
         }
         return new AvailableSlotsResponse(date, result.timezone(), staff);
     }
@@ -667,6 +717,7 @@ public class BookingService {
             item.setStaffId(needsConsent ? null : shift.getStaffId());
         }
         BookingStatus previousStatus = booking.getStatus();
+        booking.setReminderRevision(UUID.randomUUID());
         if (!isClinicSide() && previousStatus == BookingStatus.CONFIRMED) {
             booking.setStatus(BookingStatus.PENDING);
             itemRepository.findByBookingId(id).forEach(bookingItem -> bookingItem.setStatus(BookingStatus.PENDING));
@@ -693,20 +744,15 @@ public class BookingService {
         ItemResponse changed = response.items().stream().filter(i -> i.id().equals(itemId)).findFirst().orElseThrow();
         outboxService.append("Booking", booking.getId(), RabbitMQQueues.BOOKING_EXCHANGE, type,
                 new BookingEventData(booking.getId(), booking.getCustomerId(), booking.getPetId(), response.status(),
-                        response.totalAmount(), changed.startTime(), List.of(changed.serviceName()), reason));
-    }
-
-    private UUID reservedBranch(TimeSlot slot) {
-        return scheduleRepository.findById(slot.getScheduleId()).flatMap(s -> staffRepository.findById(s.getStaffId()))
-                .map(Staff::getBranchId).orElse(null);
+                        response.totalAmount(), changed.startTime(), List.of(changed.serviceName()),
+                        "booking.rescheduled".equals(type) ? changed.staffName() : reason));
     }
 
     private record Window(UUID slotId, UUID scheduleId, UUID staffId, String name, List<UUID> ids) {}
     public record WorkerOption(UUID slotId, UUID staffId, String name) {}
 
-    private List<Window> windowsAt(TimeSlot first, UUID branch, UUID serviceId, int minutes, Set<UUID> held) {
-        var candidates = timeSlotRepository.candidates(first.getStartTime(), serviceId).stream()
-                .filter(c -> Objects.equals(branch, c.getBranchId())).toList();
+    private List<Window> windowsAt(TimeSlot first, UUID serviceId, int minutes, Set<UUID> held) {
+        var candidates = timeSlotRepository.candidates(first.getStartTime(), serviceId).stream().toList();
         if (candidates.isEmpty()) return List.of();
         var ordered = timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(
                 candidates.stream().map(c -> c.getScheduleId()).distinct().toList()).stream()
@@ -736,8 +782,7 @@ public class BookingService {
         var held = reservedSlots(item);
         int minutes = Math.toIntExact(timeSlotRepository.findAllById(held).stream()
                 .mapToLong(t -> Duration.between(t.getStartTime(), t.getEndTime()).toMinutes()).sum());
-        UUID branch = booking.getBranchId() == null ? reservedBranch(start) : booking.getBranchId();
-        return windowsAt(start, branch, item.getServiceId(), minutes, held);
+        return windowsAt(start, item.getServiceId(), minutes, held);
     }
 
     @Transactional(readOnly = true)
@@ -855,12 +900,12 @@ public class BookingService {
                     }).toList();
             Promotion promotion = b.getPromotionId() == null ? null : promotions.get(b.getPromotionId());
             return new BookingResponse(b.getId(), b.getCustomerId(), customers.get(b.getCustomerId()),
-                    b.getPetId(), pets.get(b.getPetId()), b.getBranchId(),
-                    b.getPromotionId(), promotion == null ? null : promotion.getCode(),
+                    b.getPetId(), pets.get(b.getPetId()), b.getPromotionId(),
+                    promotion == null ? null : promotion.getCode(),
                     b.getStatus().name(), b.getTotalAmount(), b.getDiscountAmount(),
                     b.getPaymentStatus().name(), b.getPaymentMethod(), b.getPaidAt(),
                     b.getStaffNote(), b.getNotes(), itemResponses,
-                    b.getCreatedAt(), b.getUpdatedAt());
+                    b.getCreatedAt(), b.getUpdatedAt(), paymentLedger.summary(b));
         }).toList();
     }
 

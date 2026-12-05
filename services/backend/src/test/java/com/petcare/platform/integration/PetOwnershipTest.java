@@ -17,6 +17,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PetOwnershipTest extends IntegrationTestBase {
 
     @Test
+    void onlyDogsAndCatsCanBeCreatedOrUpdated() {
+        TestUser owner = newUser("CUSTOMER");
+        UUID petId = createPet(owner.token());
+        for (String invalid : new String[] {"Rabbit", "Thỏ", "Hamster", "BIRD", "Ch?", "", "   "}) {
+            Map<String, Object> body = Map.of("name", "Mimi", "species", invalid);
+            assertThat(send(HttpMethod.POST, "/api/v1/pets", owner.token(), body).getStatusCode())
+                    .as("Create rejects %s", invalid).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(send(HttpMethod.PUT, "/api/v1/pets/" + petId, owner.token(), body).getStatusCode())
+                    .as("Update rejects %s", invalid).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        assertThat(json(send(HttpMethod.GET, "/api/v1/pets/" + petId, owner.token(), null))
+                .path("data").path("species").asText()).isEqualTo("CAT");
+        for (String valid : new String[] {"DOG", "CAT", "Dog", "Cat", " Chó ", "Mèo"}) {
+            ResponseEntity<String> saved = send(HttpMethod.PUT, "/api/v1/pets/" + petId,
+                    owner.token(), Map.of("name", "Mimi", "species", valid));
+            assertThat(saved.getStatusCode()).as(saved.getBody()).isEqualTo(HttpStatus.OK);
+            assertThat(json(saved).path("data").path("species").asText())
+                    .isEqualTo(valid.strip().equalsIgnoreCase("DOG") || valid.strip().equals("Chó") ? "DOG" : "CAT");
+        }
+    }
+
+    @Test
     void photoThumbnailPersistsWithOwnerAccessAndSizeValidation() throws Exception {
         TestUser owner = newUser("CUSTOMER");
         TestUser stranger = newUser("CUSTOMER");

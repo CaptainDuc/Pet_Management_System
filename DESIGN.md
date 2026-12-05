@@ -197,6 +197,19 @@ Pet add/edit and booking reuse the shared Modal with the light dialog scope appl
 
 Authentication reuses the pre-existing landing asset `web/public/images/hero.webp` unmodified. No new raster was generated for this extension. Customer pet imagery comes from owner-selected profile thumbnails or existing HTTP/HTTPS URLs; missing photos use a Lucide paw placeholder, not fabricated portraits. Thumbnail conversion prepares owner-provided imagery and does not introduce a new visual identity.
 
+### Stitch dashboard reference (provided screen specification)
+
+The supplied Stitch specification reinforces the intended customer-facing character: a calm, light dashboard; clear navy actions; sky and peach accents; pet-first cards; a dashed add-pet tile; and a warm support panel. Use these patterns as visual guidance when extending customer screens, while keeping the implementation's data, routes, and interaction states authoritative.
+
+**Reconcile the reference with the shipped web source.** The reference is not a replacement token set or proof that every described screen is implemented. The customer portal's scoped CSS and components remain normative:
+
+- Keep the portal canvas `#F3F8FE`, heading/action navy `#273172`, hover navy `#354490`, sky `#49B3F4`, peach `#FFBC7D`, and its slate-blue supporting text. Do not replace these with the reference's generic slate palette or `#F8FAFC` canvas.
+- Keep Fira Sans for headings and Nunito Sans for body and controls. Keep the 22px portal card radius and pill-shaped primary actions; the reference's 12–16px generic radii are not the shipped portal values.
+- Keep the observed shell: sticky 84px top bar, 246px desktop sidebar, 1180px content cap, and a two-column pet grid beside the upcoming-appointment/support area. The sidebar becomes 210px at 1150px and hides at 760px, where customer navigation moves to the bottom bar. Do not infer a fixed 256px sidebar, a three-column dashboard, or a search field from the text description.
+- Use real account, pet, appointment, and membership data. The sample name, initials, membership tier, prices, counts, and other example content in the reference are placeholders, not approved fixture data. Prefer the existing Lucide/web and Ionicons/mobile icon treatments over emoji in the supplied markup.
+
+When the Stitch screen image itself is available, compare it with the rendered portal before changing these established values; the supplied text alone cannot verify screenshot-specific details.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -211,4 +224,65 @@ Authentication reuses the pre-existing landing asset `web/public/images/hero.web
 - **Don't** apply the older staff navy/blue token values to new customer surfaces.
 - **Don't** promote landing-only script accents or promotional eyebrows into dashboard typography.
 - **Don't** generate replacement pet photography when the existing asset or a profile fallback already serves the component.
+
+## Mobile customer adaptation
+
+The Expo customer app inherits this light system through `mobile/src/theme.js` and
+`mobile/src/ui.js`: the same navy/sky/peach colors, Fira Sans headings, Nunito Sans
+body text, white brand header, pill actions, and rounded pet cards. Local TTF files
+in `mobile/assets/fonts/` come from Google Fonts; each family's OFL license is
+included there. Fonts are bundled for native use without a network dependency.
+
+Login, registration and password recovery share `AuthPage`. Phone layouts use the
+web form's single-column composition; widths of 800 and above add the existing
+story panel. `mobile/assets/images/hero.webp` is an unchanged copy of the existing
+`web/public/images/hero.webp`, not a new generated image. Pet photos remain API data;
+missing photos use the installed Ionicons paw icon.
+
+Customer screens share a safe-area-aware brand header and five bottom destinations.
+The phone overview starts with a compact navy greeting panel and white booking
+action, then the next future appointment, up to two pet portraits, three real
+catalog services with prices/durations, and a peach membership/offer panel.
+No health score, forced VIP label or spending-stat grid is introduced. Section
+links use navy text and 48 dp targets. The five-item native navigation keeps safe
+area padding and 12sp labels; its central booking action uses a navy plus icon.
+Pet profiles use one column on phones. Booking follows three stages: pet/service, date/time with
+an optional available person, and confirmation; service choices use full-width
+rows so prices and durations remain readable. Android Back returns to the previous
+booking stage and retains the chosen slot. Opening booking from a pet profile
+preselects that pet. Opening from an overview service selects that real catalog
+service and returns to step one. Missing/inactive selections are cleared on reload.
+Profile editing and password fields open on demand.
+The appointment list mirrors the web's Upcoming / Ongoing / History grouping.
+It uses the earliest service start and latest service end for multi-service
+appointments; an elapsed end belongs to History even when its operational status
+has not been updated. Each group orders by creation time descending. After booking,
+the list opens Upcoming at the top. Time buckets refresh while the screen is focused
+and on app resume; past appointments do not expose reschedule/cancel controls.
+Existing API payloads, pricing, promotion checks and submission guards remain in
+place. Fields retain native semantics and add password visibility, focus borders
+and explicit invalid-credentials feedback. Touch targets are at least 48 dp.
+
+Review evidence lives in `.impeccable/review/`: `android-check-*.png` are native
+emulator captures, while `mobile-*.png` are Expo web captures. Neither substitutes
+for physical-device or iOS verification. See `docs/mobile-qa.md` for tested scope.
+
+Pet profiles support only dogs and cats. Web uses a required select and mobile uses
+two radio choices labeled Chó/Mèo; both submit DOG/CAT. Known legacy names retain
+their Vietnamese labels. Unknown historical values remain unselected when editing
+and require an explicit owner choice; they are never silently assigned a species.
+
+Payment details use a plain definition list: service price, discount, total,
+net receipts, refunded amount when present, and remaining balance. Customer
+booking details and invoices share the same figures on web and mobile. Pending
+reconciliation appears as an explicit message; obsolete QR codes are hidden.
+Staff record an external refund through a focused confirmation dialog with its
+amount, transaction reference and note. This action never initiates a transfer.
+
+Mobile AI chat opens from the header conversation icon, Overview or Profile.
+The full-height screen keeps messages in a scrolling list and the multiline
+composer above the keyboard/navigation. User messages use navy with white text;
+assistant messages use white on the canvas. Suggested questions, retry and a
+booking handoff are explicit controls; the handoff opens the existing booking
+wizard and never submits it. The five navigation destinations remain unchanged.
 

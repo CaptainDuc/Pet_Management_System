@@ -16,6 +16,21 @@ import static org.mockito.Mockito.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class TransferBalanceTest {
+    @Test void partialAndLateTransfersPublishCumulativeReceiptsEvenAfterOrderIsPaid() {
+        var orders = mock(OrderRepository.class); var ledger = mock(PaymentTransactionRepository.class);
+        var events = mock(PaymentEventOutbox.class);
+        var order = Order.builder().id(UUID.randomUUID()).orderCode("DH123")
+                .totalAmount(new BigDecimal("500000")).status(OrderStatus.PAID).build();
+        when(orders.findByOrderCodeForUpdate("DH123")).thenReturn(Optional.of(order));
+        when(ledger.received(order.getId())).thenReturn(new BigDecimal("500000"));
+        var transfer = new SepayWebhookPayload(43L,null,null,null,null,null,"DH123","in",
+                new BigDecimal("50000"),null,null,null);
+        new SepayWebhookProcessor(orders,ledger,events).process(transfer,"DH123","{}");
+        verify(events).append(eq(order.getId()),eq("payment.received"),eq("petcare.payment"),
+                eq("payment.received"),argThat(data -> new BigDecimal("550000").equals(((Map<?,?>)data).get("receivedAmount"))));
+        verify(events,never()).append(any(),eq("payment.completed"),any(),any(),any());
+        verify(ledger).save(any());
+    }
     @Test void secondInstallmentCompletesOrderWithFullPayableAmount() {
         var orders = mock(OrderRepository.class);
         var ledger = mock(PaymentTransactionRepository.class);

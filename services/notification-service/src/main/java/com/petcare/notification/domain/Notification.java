@@ -12,6 +12,9 @@ import lombok.Setter;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.Map;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "notifications")
@@ -39,6 +42,10 @@ public class Notification {
 
     @Column(nullable = false)
     private String body;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private Map<String, Object> data;
 
     // Thông báo trong ứng dụng có hiệu lực ngay khi tạo
     @Column(nullable = false)

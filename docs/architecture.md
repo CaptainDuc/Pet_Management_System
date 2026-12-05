@@ -23,11 +23,13 @@
 ### External Actors & RBAC Roles
 | Role Code | Description | Key Permissions Scope |
 |---|---|---|
-| **OWNER** | Clinic owner / Manager | Full management, revenue reports, staff, promotions, audit logs |
-| **VETERINARIAN** | Veterinary doctor | Medical records, prescriptions, diagnosis, appointment status |
-| **STAFF** | Receptionist / Customer service | Appointments, invoices, payments, client onboarding |
-| **ADMIN** | System administrator | System config, RAG knowledge documents, RBAC management |
-| **CUSTOMER** | Pet owner | Own profile, pets, appointment booking, payments, reviews, AI chat |
+| **OWNER** | Cơ sở cung cấp dịch vụ | Quản lý cơ sở, dịch vụ, lịch tiếp nhận và nhân viên |
+| **VETERINARIAN** | Bác sĩ thú y | Xem lịch được phân công, ghi kết luận khám ngắn và thông tin tiêm chủng |
+| **STAFF** | Nhân viên tiếp nhận | Tiếp nhận, xác nhận, đổi/hủy lịch và hỗ trợ khách |
+| **ADMIN** | Quản trị nền tảng | Quản lý tài khoản, vai trò và vận hành hệ thống |
+| **CUSTOMER** | Chủ nuôi | Hồ sơ thú cưng cơ bản, đặt lịch, thanh toán (nếu bật) và xem lịch sử khám/tiêm |
+
+Phạm vi bác sĩ được giữ gọn: kết luận khám gắn với lịch hẹn và thông tin tiêm chủng. Đơn thuốc, liều dùng, phác đồ điều trị và theo dõi lâm sàng không thuộc mục tiêu sản phẩm hiện tại. Hệ thống là nền tảng đặt lịch, không thay thế phần mềm bệnh án của cơ sở.
 
 ---
 
@@ -71,18 +73,18 @@ Core backend vẫn tổ chức theo modular-monolith, nhưng Payment và Notific
 | `auth` | JWT issuance, validation, refresh rotation/revocation | RefreshToken, JwtService |
 | `rbac` | RBAC Management (Roles & Permissions) | Role, Permission, UserRole, RolePermission |
 | `user` | Quản lý tài khoản người dùng | User |
-| `pet` | Thú cưng, loài, giống, dị ứng, thuốc đang dùng | Pet, PetSpecies, PetBreed, PetAllergy, PetMedication |
-| `veterinary` | Bác sĩ, ca trực, hồ sơ bệnh án, đơn thuốc, danh mục thuốc | Veterinarian, VeterinarianSchedule, MedicalRecord, Medicine, Prescription, PrescriptionItem |
+| `pet` | Hồ sơ thú cưng cơ bản phục vụ đặt lịch | Pet, PetSpecies, PetBreed |
+| `veterinary` | Bác sĩ, lịch làm việc, kết luận khám ngắn và tiêm chủng | Veterinarian, VeterinarianSchedule, MedicalRecord, Vaccination |
 | `servicecatalog` | Dịch vụ & bảng giá | PetService |
 | `appointment` | Vòng đời lịch hẹn, dịch vụ đính kèm, lịch sử trạng thái | Appointment, AppointmentService, AppointmentStatusHistory |
-| `invoice` | Hóa đơn, chi tiết hóa đơn (dịch vụ & thuốc) | Invoice, InvoiceItem |
+| `invoice` | Hóa đơn và chi tiết các khoản dịch vụ | Invoice, InvoiceItem |
 | `promotion` | Mã giảm giá, coupon, lượt sử dụng | Promotion, Coupon, CouponUsage |
 | `loyalty` | Hạng thành viên, tích/đổi/điều chỉnh điểm | MembershipTier, UserMembership, MembershipTransaction |
 | `review` | Đánh giá lịch hẹn hoàn thành | Review |
 | `search` | Full-text search (PostgreSQL pg_trgm) | — |
 | `analytics` | Báo cáo doanh thu & dashboard metrics | — |
 | `audit` | Lịch sử tác động dữ liệu | AuditLog |
-| `ai` | Tích hợp AI microservices, RAG và lịch sử phân tích ảnh | Document, DocumentChunk, Conversation, Message, AIRequest, AIToolCall, VisionAnalysis |
+| `ai` | Hỗ trợ tìm dịch vụ và đặt lịch bằng dữ liệu đã công bố | Document, DocumentChunk, Conversation, Message, AIRequest, AIToolCall |
 
 Inventory không thuộc phạm vi MVP. Các bảng `inventory_items`, `stock_movements` và các UI/event còn sót lại trong baseline cũ sẽ được loại bỏ bằng migration riêng sau khi xác nhận không có dữ liệu cần giữ.
 

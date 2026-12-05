@@ -50,7 +50,7 @@ export default function StaffAppointmentDetail({ bookingId, token, onClose, onCa
         {(booking.items || []).map(item => <React.Fragment key={item.id}>
           <div><dt>Dịch vụ</dt><dd>{item.serviceName}</dd></div>
           <div><dt>Giờ hẹn</dt><dd>{dateTime(item.startTime)}{item.endTime && ` – ${hour(item.endTime)}`}</dd></div>
-          <div><dt>Bác sĩ</dt><dd>{item.staffName || 'Chờ phân công'}{item.preferredStaffName && ` · Khách mong muốn: ${item.preferredStaffName}`}</dd></div>
+          <div><dt>Người phụ trách</dt><dd>{item.staffName || 'Chờ phân công'}{item.preferredStaffName && ` · Khách mong muốn: ${item.preferredStaffName}`}</dd></div>
         </React.Fragment>)}
         {booking.notes && <div><dt>Ghi chú của khách</dt><dd>{booking.notes}</dd></div>}
         {booking.staffNote && <div><dt>Ghi chú phòng khám</dt><dd>{booking.staffNote}</dd></div>}
@@ -58,7 +58,7 @@ export default function StaffAppointmentDetail({ bookingId, token, onClose, onCa
         <div><dt>Thanh toán</dt><dd>{paymentText[booking.paymentStatus] || booking.paymentStatus}{booking.paymentMethod && ` · ${booking.paymentMethod === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'}`}</dd></div>
         <div><dt>Hóa đơn</dt><dd>{invoice ? `${invoice.invoiceNumber} · ${invoiceText[invoice.status] || invoice.status}` : 'Chưa phát hành'}</dd></div>
       </dl>
-      <div className="pc-form-actions"><button className="pc-button pc-button--line" onClick={onClose}>Đóng</button><button className="pc-button" onClick={() => onCashier(booking.id)}>Đến thu ngân</button></div>
+      <div className="pc-form-actions"><button className="pc-button pc-button--line" onClick={onClose}>Đóng</button>{onCashier && <button className="pc-button" onClick={() => onCashier(booking.id)}>Đến thu ngân</button>}</div>
     </div>}
   </Modal>;
 }

@@ -14,6 +14,30 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class StaffAssignmentTest extends IntegrationTestBase {
     @Test
+    void careStaffRequiresAssignedSkillAndActiveProfileToAcceptBookings() {
+        Scenario s = newScenario("STAFF");
+        var skillId = jdbc.queryForObject("select id from staff_skills where staff_id=? and service_id=?",
+                java.util.UUID.class, s.staffId(), s.serviceId());
+        String skills = "/api/v1/staff/" + s.staffId() + "/skills";
+        assertThat(send(HttpMethod.DELETE, skills + "/" + skillId, s.customer().token(), null)
+                .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(send(HttpMethod.DELETE, skills + "/" + skillId, s.admin().token(), null)
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(availableSlotIds(s)).isEmpty();
+        assertThat(send(HttpMethod.POST, "/api/v1/bookings", s.customer().token(),
+                bookingBody(s.petId(), s.serviceId(), s.slotIds().getFirst())).getStatusCode())
+                .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(send(HttpMethod.POST, skills, s.admin().token(), Map.of("serviceIds", List.of(s.serviceId())))
+                .getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(availableSlotIds(s)).containsExactlyElementsOf(s.slotIds());
+        jdbc.update("update staff set is_active=false where id=?", s.staffId());
+        assertThat(availableSlotIds(s)).isEmpty();
+        assertThat(send(HttpMethod.POST, "/api/v1/bookings", s.customer().token(),
+                bookingBody(s.petId(), s.serviceId(), s.slotIds().getFirst())).getStatusCode())
+                .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+    }
+
+    @Test
     void automaticRequestsReserveExactlyTheAvailableCapacityAtTheSameHour() throws Exception {
         Scenario a = newScenario("VETERINARIAN"), b = newScenario("VETERINARIAN");
         jdbc.update("update services set duration_minutes=60 where id=?", a.serviceId());

@@ -45,7 +45,6 @@ public class StaffService {
         }
         Staff staff = new Staff();
         staff.setUserId(request.userId());
-        staff.setBranchId(request.branchId());
         staff.setPosition(request.position());
         staff.setBio(request.bio());
         return toResponse(staffRepository.save(staff));
@@ -122,7 +121,7 @@ public class StaffService {
     }
 
     private StaffResponse toResponse(Staff s) {
-        return new StaffResponse(s.getId(), s.getUserId(), s.getBranchId(),
+        return new StaffResponse(s.getId(), s.getUserId(),
                 s.getPosition(), s.getBio(), s.isActive(), s.getCreatedAt(), s.getUpdatedAt());
     }
 

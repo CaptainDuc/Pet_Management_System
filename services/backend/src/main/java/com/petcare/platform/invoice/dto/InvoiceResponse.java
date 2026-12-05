@@ -13,7 +13,8 @@ public record InvoiceResponse(
         BigDecimal totalAmount,
         String currency,
         Instant issuedAt,
-        List<ItemResponse> items
+        List<ItemResponse> items,
+        com.petcare.platform.booking.service.BookingPaymentLedger.Summary payment
 ) {
     public record ItemResponse(String description, int quantity, BigDecimal unitPrice, BigDecimal subtotal) {}
 }

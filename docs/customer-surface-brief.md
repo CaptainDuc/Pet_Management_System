@@ -14,8 +14,18 @@ OWN-WORLD: Inherit the landing's Fira Sans/Nunito Sans, navy #273172, sky #49B3F
 peach #FFBC7D and white/pale-blue grounds. Rounded controls, generous whitespace,
 clear navy text and simple Lucide icons; customer surfaces remain light.
 
-STORY: Sign in, return home, enter the dashboard, see pets and upcoming bookings,
-then maintain a pet profile or book a service with its real available time.
+STORY: Sign in, see pets and upcoming bookings, maintain a basic pet profile,
+book a service using real availability, then review completed visit summaries and
+vaccination dates when a veterinarian records them.
+
+## Lịch sử khám & tiêm chủng
+
+Keep this customer section small and factual: show completed appointment date,
+service, clinic, the veterinarian's short conclusion, and vaccination name,
+administration date, and next due date when recorded. Link each entry to its
+appointment and pet. Do not present a full medical chart, prescription, dosage,
+treatment plan, test result, or AI diagnosis. If no visit data exists, show an
+empty state and a booking action; never infer medical facts.
 
 FIRST VIEWPORT: White brand header, compact left navigation on desktop, a friendly
 greeting and prominent booking action. Pet profiles occupy the main column; the

@@ -1,60 +1,57 @@
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, ScrollView } from 'react-native';
-import { router } from 'expo-router';
 import { useState } from 'react';
+import { Text, View } from 'react-native';
+import { router } from 'expo-router';
 import api from '../../src/api/client';
+import { useAuthStore } from '../../src/store/authStore';
+import { S } from '../../src/theme';
+import { AuthPage, Button, Field } from '../../src/ui';
 
-export default function RegisterScreen() {
+export default function Register() {
   const [form, setForm] = useState({ fullName: '', email: '', phone: '', password: '' });
-  const [loading, setLoading] = useState(false);
-
-  const handleRegister = async () => {
-    setLoading(true);
-    try {
-      await api.post('/auth/register', form);
-      Alert.alert('Success', 'Account created! Please login.');
-      router.replace('/(auth)/login');
-    } catch (err) {
-      Alert.alert('Registration Failed', err?.message || 'Please try again');
-    } finally {
-      setLoading(false);
-    }
+  const [challenge, setChallenge] = useState(null);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const change = key => value => setForm(previous => ({ ...previous, [key]: value }));
+  const request = async () => {
+    if (!form.fullName.trim() || !form.email.trim() || form.password.length < 6) return setError('Nhập họ tên, email và mật khẩu từ 6 ký tự.');
+    setBusy(true); setError('');
+    try { setChallenge(await api.post('/auth/register', { ...form, fullName: form.fullName.trim(), email: form.email.trim(), phone: form.phone.trim() || null })); }
+    catch (err) { setError(err.message); }
+    finally { setBusy(false); }
   };
-
-  return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>Create Account</Text>
-      <Text style={styles.subtitle}>Join PetCare today 🐾</Text>
-
-      {['fullName', 'email', 'phone', 'password'].map((field) => (
-        <TextInput
-          key={field}
-          style={styles.input}
-          placeholder={field === 'fullName' ? 'Full Name' : field.charAt(0).toUpperCase() + field.slice(1)}
-          secureTextEntry={field === 'password'}
-          keyboardType={field === 'email' ? 'email-address' : field === 'phone' ? 'phone-pad' : 'default'}
-          autoCapitalize={field === 'email' ? 'none' : 'words'}
-          value={form[field]}
-          onChangeText={(v) => setForm((f) => ({ ...f, [field]: v }))}
-        />
-      ))}
-
-      <TouchableOpacity style={styles.btn} onPress={handleRegister} disabled={loading}>
-        <Text style={styles.btnText}>{loading ? 'Creating...' : 'Create Account'}</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity onPress={() => router.back()}>
-        <Text style={styles.link}>Already have an account? Sign In</Text>
-      </TouchableOpacity>
-    </ScrollView>
-  );
+  const verify = async () => {
+    if (!/^\d{6}$/.test(code)) return setError('Mã xác nhận gồm 6 chữ số.');
+    setBusy(true); setError('');
+    try {
+      const session = await api.post('/auth/register/verify', { challengeId: challenge.challengeId, email: challenge.email, code });
+      await useAuthStore.getState().acceptSession(session);
+      router.replace('/(customer)/dashboard');
+    } catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  };
+  const resend = async () => {
+    setBusy(true); setError('');
+    try { setChallenge(await api.post('/auth/register/resend', { email: challenge.email })); setCode(''); }
+    catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  };
+  return <AuthPage title={challenge ? 'Xác nhận email' : 'Tạo tài khoản'} subtitle={challenge ? `Mã đã gửi tới ${challenge.email}. Tài khoản sẽ được tạo sau khi xác nhận.` : 'Tạo hồ sơ để đặt lịch chăm sóc cho bé.'}>
+    <View style={{ gap: 18, marginBottom: 20 }}>
+      {challenge ? <>
+        <Field label="Mã xác nhận" value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} />
+        {error ? <Text style={S.error}>{error}</Text> : null}
+        <Button title={busy ? 'Đang xác nhận...' : 'Xác nhận và đăng nhập'} onPress={verify} disabled={busy} />
+        <Button title="Gửi lại mã" secondary onPress={resend} disabled={busy} />
+      </> : <>
+        <Field label="Họ và tên" value={form.fullName} onChangeText={change('fullName')} />
+        <Field label="Email" value={form.email} onChangeText={change('email')} keyboardType="email-address" autoCapitalize="none" />
+        <Field label="Số điện thoại (không bắt buộc)" value={form.phone} onChangeText={change('phone')} keyboardType="phone-pad" />
+        <Field label="Mật khẩu" value={form.password} onChangeText={change('password')} secureTextEntry />
+        {error ? <Text style={S.error}>{error}</Text> : null}
+        <Button title={busy ? 'Đang gửi mã...' : 'Gửi mã xác nhận'} onPress={request} disabled={busy} />
+      </>}
+    </View>
+    <Button title="Quay lại đăng nhập" secondary onPress={() => router.replace('/(auth)/login')} />
+  </AuthPage>;
 }
-
-const styles = StyleSheet.create({
-  container: { flexGrow: 1, justifyContent: 'center', padding: 24, backgroundColor: '#F8F9FE' },
-  title: { fontSize: 30, fontWeight: '800', color: '#6C63FF', textAlign: 'center', marginBottom: 8 },
-  subtitle: { fontSize: 16, color: '#888', textAlign: 'center', marginBottom: 32 },
-  input: { backgroundColor: '#fff', borderRadius: 12, padding: 16, marginBottom: 16, fontSize: 16, borderWidth: 1, borderColor: '#E8E8E8' },
-  btn: { backgroundColor: '#6C63FF', borderRadius: 12, padding: 16, alignItems: 'center', marginTop: 8 },
-  btnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  link: { color: '#6C63FF', textAlign: 'center', marginTop: 20, fontSize: 14 },
-});

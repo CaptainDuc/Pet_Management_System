@@ -25,17 +25,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class BookingDurationTest extends IntegrationTestBase {
     @Test
-    void aiMatchesApprovedComboWithoutCreatingAnAppointment() {
+    void healthChatRoutesBookingIntentWithoutCreatingAnAppointment() {
         Scenario s = newScenario("STAFF");
         Integer before = jdbc.queryForObject("select count(*) from bookings", Integer.class);
         ResponseEntity<String> response = send(HttpMethod.POST, "/api/v1/ai/tips", s.customer().token(),
                 Map.of("question", "Đặt lịch Combo cao cấp"));
         assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.OK);
-        JsonNode form = json(response).path("data").path("bookingForm");
-        assertThat(form.path("serviceId").asText()).isEqualTo("ca4e1000-0000-4000-8000-000000000008");
-        assertThat(form.path("estimatedPrice").decimalValue()).isEqualByComparingTo("450000");
-        assertThat(form.path("durationMinutes").asInt()).isEqualTo(150);
-        assertThat(form.path("requiresConfirmation").asBoolean()).isTrue();
+        JsonNode result = json(response).path("data");
+        assertThat(result.path("mode").asText()).isEqualTo("booking");
+        assertThat(result.path("answer").asText()).contains("Đặt lịch qua chat");
+        assertThat(result.path("bookingForm").isMissingNode()).isTrue();
         assertThat(jdbc.queryForObject("select count(*) from bookings", Integer.class)).isEqualTo(before);
     }
 
@@ -158,6 +157,9 @@ class BookingDurationTest extends IntegrationTestBase {
         var moved = send(HttpMethod.POST, path, s.staffUser().token(), move);
         assertThat(moved.getStatusCode()).as(moved.getBody()).isEqualTo(HttpStatus.OK);
         assertThat(json(moved).at("/data/items/0/staffId").asText()).isEqualTo(alternate.staffId().toString());
+        assertThat(jdbc.queryForObject("select payload::jsonb->'data'->>'reason' from outbox_events where aggregate_id=? "
+                + "and event_type='booking.rescheduled' order by occurred_at desc limit 1", String.class, idOf(created)))
+                .isEqualTo(alternate.staffUser().fullName());
         assertThat(heldSlots(s)).isZero();
     }
 

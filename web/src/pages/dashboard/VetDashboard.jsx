@@ -23,6 +23,7 @@ import { Card, Button, Badge, Input, Select, Modal, Table, Avatar } from '../../
 import ClinicVisitQueue from '../../components/ClinicVisitQueue';
 import ShiftAttendance from '../../components/ShiftAttendance';
 import { clinicApi, medicalApi } from '../../api/clinic';
+import { speciesLabel } from '../../utils/petSpecies';
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 
@@ -33,7 +34,7 @@ export default function VetDashboard({
   setActiveTab,
   onApiLog,
 }) {
-  // ─── Danh sách thú cưng & Bệnh án thực tế ──────────────────────────────────
+  // ─── Danh sách thú cưng & Kết luận thực tế ──────────────────────────────────
   const [pets, setPets] = useState([]);
   const [petsLoading, setPetsLoading] = useState(false);
   const [petsError, setPetsError] = useState("");
@@ -90,7 +91,7 @@ export default function VetDashboard({
     }
   };
 
-  // 2. Tải danh sách bệnh án thực tế của thú cưng đang chọn
+  // 2. Tải danh sách kết luận thực tế của thú cưng đang chọn
   const fetchPetRecords = async (petId) => {
     if (!token || !petId) return;
     setRecordsLoading(true);
@@ -99,7 +100,7 @@ export default function VetDashboard({
       const data = await medicalApi.listRecordsByPet(petId, token);
       setRecords(Array.isArray(data) ? data : []);
     } catch (err) {
-      setRecordsError(err.message || "Không thể tải hồ sơ bệnh án của thú cưng này.");
+      setRecordsError(err.message || "Không thể tải kết luận buổi hẹn của thú cưng này.");
       setRecords([]);
     } finally {
       setRecordsLoading(false);
@@ -137,7 +138,7 @@ export default function VetDashboard({
     }
   }, [selectedPetId, activeTab]);
 
-  // Xử lý mở Modal sửa bệnh án
+  // Xử lý mở Modal sửa kết luận
   const handleOpenEdit = (rec) => {
     setEditingRecord(rec);
     setEditDiagnosis(rec.diagnosis || "");
@@ -147,7 +148,7 @@ export default function VetDashboard({
     setEditError("");
   };
 
-  // Lưu cập nhật bệnh án
+  // Lưu cập nhật kết luận
   const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (!editingRecord) return;
@@ -163,7 +164,7 @@ export default function VetDashboard({
       setEditingRecord(null);
       if (selectedPetId) fetchPetRecords(selectedPetId);
     } catch (err) {
-      setEditError(err.message || "Cập nhật bệnh án thất bại.");
+      setEditError(err.message || "Cập nhật kết luận thất bại.");
     } finally {
       setEditSaving(false);
     }
@@ -213,7 +214,7 @@ export default function VetDashboard({
   const filteredPets = pets.filter(p =>
     !petSearch.trim() ||
     p.name?.toLowerCase().includes(petSearch.toLowerCase()) ||
-    p.species?.toLowerCase().includes(petSearch.toLowerCase())
+    `${speciesLabel(p.species)} ${p.species || ''}`.toLowerCase().includes(petSearch.toLowerCase())
   );
 
   const selectedPet = pets.find(p => p.id === selectedPetId);
@@ -232,10 +233,10 @@ export default function VetDashboard({
               </div>
               <div>
                 <h3 className="font-bold text-sm text-slate-900">
-                  Phòng khám lâm sàng đang hoạt động
+                  Ghi nhận kết quả từ lịch được phân công
                 </h3>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  Để lập bệnh án cho ca hẹn hôm nay, hãy mở hàng đợi khám và chọn <strong>"Vào khám & ghi bệnh án"</strong>.
+                  Mở lịch hôm nay để ghi kết luận ngắn và thông tin tiêm chủng cho buổi hẹn đã tiếp nhận.
                 </p>
               </div>
             </div>
@@ -254,10 +255,10 @@ export default function VetDashboard({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <Card.Title className="text-base font-bold text-slate-900">
-                  Hồ sơ Bệnh án điện tử (EMR)
+                  Kết luận các buổi hẹn
                 </Card.Title>
                 <Card.Description className="text-xs text-slate-500 mt-0.5">
-                  Tra cứu tiền sử bệnh, diễn tiến điều trị và các đợt khám của từng thú cưng
+                  Xem kết luận ngắn và ghi chú đã được ghi nhận cho từng bé.
                 </Card.Description>
               </div>
 
@@ -301,7 +302,7 @@ export default function VetDashboard({
                         : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                     }`}
                   >
-                    🐾 {pet.name} {pet.species ? `(${pet.species})` : ""}
+                    {pet.name} {pet.species ? `(${speciesLabel(pet.species)})` : ""}
                   </button>
                 ))
               )}
@@ -314,7 +315,7 @@ export default function VetDashboard({
               <div>
                 <strong className="text-slate-900 text-sm">{selectedPet.name}</strong>
                 <span className="text-slate-500 ml-2">
-                  Loài: <strong>{selectedPet.species || "Chưa rõ"}</strong>
+                  Loài: <strong>{speciesLabel(selectedPet.species)}</strong>
                   {selectedPet.breed && ` · Giống: ${selectedPet.breed}`}
                   {selectedPet.weightKg && ` · Cân nặng: ${selectedPet.weightKg} kg`}
                 </span>
@@ -330,20 +331,20 @@ export default function VetDashboard({
           {/* Danh sách các lần khám bệnh của bé */}
           {recordsLoading ? (
             <p className="text-slate-500 text-center py-8 text-sm" role="status">
-              Đang tải danh sách bệnh án điện tử…
+              Đang tải danh sách kết luận buổi hẹn…
             </p>
           ) : recordsError ? (
             <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800">
               {recordsError}
             </div>
           ) : !selectedPetId ? (
-            <p className="text-slate-500 text-center py-8 text-sm">Chọn thú cưng để xem bệnh án.</p>
+            <p className="text-slate-500 text-center py-8 text-sm">Chọn thú cưng để xem kết luận.</p>
           ) : records.length === 0 ? (
             <div className="p-12 text-center bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
               <FileText className="w-10 h-10 text-slate-300 mx-auto" />
-              <h4 className="font-bold text-slate-700 text-sm">Chưa có hồ sơ bệnh án nào cho bé</h4>
+              <h4 className="font-bold text-slate-700 text-sm">Chưa có kết luận buổi hẹn nào cho bé</h4>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Bé chưa có lịch sử điều trị trước đây. Khi ca khám trong ngày bắt đầu, bác sĩ hãy bấm "Vào khám & ghi bệnh án" trong hàng đợi để tạo bệnh án đầu tiên.
+                Bé chưa có kết luận buổi hẹn trước đây. Khi ca khám trong ngày bắt đầu, bác sĩ hãy bấm "Tiếp nhận & ghi kết luận" trong hàng đợi để tạo kết luận đầu tiên.
               </p>
             </div>
           ) : (
@@ -382,21 +383,13 @@ export default function VetDashboard({
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                     <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl space-y-1">
                       <span className="font-semibold text-slate-500 block uppercase text-[10px] tracking-wider">
-                        Chẩn đoán lâm sàng & Triệu chứng
+                        Kết luận buổi hẹn
                       </span>
                       <p className="font-medium text-slate-900 whitespace-pre-line">
-                        {rec.diagnosis || "Chưa ghi nhận chẩn đoán."}
+                        {rec.diagnosis || "Chưa có kết luận."}
                       </p>
                     </div>
 
-                    <div className="p-3 bg-sky-50/60 border border-sky-100 rounded-xl space-y-1">
-                      <span className="font-semibold text-sky-800 block uppercase text-[10px] tracking-wider">
-                        Phác đồ điều trị & Đơn thuốc dặn dò
-                      </span>
-                      <p className="font-medium text-sky-950 whitespace-pre-line font-mono text-[11px]">
-                        {rec.treatment || "Chưa có chỉ định dùng thuốc."}
-                      </p>
-                    </div>
                   </div>
 
                   {rec.notes && (
@@ -409,18 +402,18 @@ export default function VetDashboard({
             </div>
           )}
 
-          {/* Modal chỉnh sửa bệnh án */}
+          {/* Modal chỉnh sửa kết luận */}
           {editingRecord && (
             <Modal
               isOpen
               onClose={() => setEditingRecord(null)}
-              title="Chỉnh sửa Hồ sơ bệnh án"
+              title="Sửa kết luận buổi hẹn"
               size="lg"
               className="pc-light pc-dialog"
             >
               <form onSubmit={handleSaveEdit} className="space-y-3.5 text-xs">
                 <div className="flex justify-between items-center text-slate-500">
-                  <span>Mã bệnh án: <strong className="font-mono text-slate-700">{editingRecord.id}</strong></span>
+                  <span>Mã kết luận: <strong className="font-mono text-slate-700">{editingRecord.id}</strong></span>
                   <label className="flex items-center gap-1.5">
                     <span>Ngày khám:</span>
                     <input
@@ -435,7 +428,7 @@ export default function VetDashboard({
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Chẩn đoán lâm sàng
+                    Kết luận ngắn
                   </label>
                   <textarea
                     rows={2}
@@ -445,21 +438,11 @@ export default function VetDashboard({
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Phác đồ điều trị & Đơn thuốc dặn dò
-                  </label>
-                  <textarea
-                    rows={3}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:outline-none font-mono"
-                    value={editTreatment}
-                    onChange={(e) => setEditTreatment(e.target.value)}
-                  />
-                </div>
+
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Dặn dò & Theo dõi
+                    Ghi chú cho chủ nuôi
                   </label>
                   <textarea
                     rows={2}
@@ -480,7 +463,7 @@ export default function VetDashboard({
                     Hủy
                   </Button>
                   <Button variant="primary" size="sm" type="submit" disabled={editSaving}>
-                    {editSaving ? "Đang lưu…" : "Cập nhật bệnh án"}
+                    {editSaving ? "Đang lưu…" : "Cập nhật kết luận"}
                   </Button>
                 </div>
               </form>

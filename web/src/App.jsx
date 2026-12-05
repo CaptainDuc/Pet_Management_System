@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { clinicApi } from './api/clinic';
 import AdminConsole from './AdminConsole';
 import StaffPortal from './StaffPortal';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -52,10 +51,10 @@ const services = [
     bg: 'bg-sky-50',
   },
   {
-    icon: Stethoscope,
-    title: 'Khám sức khỏe',
-    subtitle: 'Khám tổng quát cho chó và mèo',
-    description: 'Đặt lịch với bác sĩ thú y để kiểm tra sức khỏe và theo dõi tình trạng của bé.',
+    icon: Sparkles,
+    title: 'Combo chăm sóc',
+    subtitle: 'Tắm sấy, vệ sinh & cắt tỉa',
+    description: 'Khám phá các gói chăm sóc hiện có, xem giá và chọn giờ hẹn phù hợp cho chó hoặc mèo của bạn.',
     color: 'from-brand-green to-emerald-400',
     bg: 'bg-emerald-50',
   },
@@ -68,20 +67,20 @@ const prices = [
 
 const combos = [
   {
-    name: 'Combo #1',
+    name: 'Combo #1', serviceName: 'Combo cơ bản',
     price: '200.000',
     tag: 'Cơ bản',
     features: ['Tắm sấy', 'Vệ sinh', 'Cắt tỉa lông', 'Phù hợp bé dưới 5kg'],
   },
   {
-    name: 'Combo #2',
+    name: 'Combo #2', serviceName: 'Combo đầy đủ',
     price: '300.000',
-    tag: 'Được chọn nhiều nhất',
+    tag: 'Gói đầy đủ',
     featured: true,
     features: ['Tắm sấy', 'Vệ sinh', 'Cắt tỉa lông', 'Chăm sóc da & lông'],
   },
   {
-    name: 'Combo #3',
+    name: 'Combo #3', serviceName: 'Combo cao cấp',
     price: '450.000',
     tag: 'Cao cấp',
     features: ['Tắm sấy', 'Vệ sinh', 'Cắt tỉa tạo kiểu'],
@@ -90,14 +89,13 @@ const combos = [
 
 
 export function LandingPage() {
-  const [feed, setFeed] = useState();
-  useEffect(() => {
-    let active = true;
-    clinicApi.publicReviews().then(data => { if (active) setFeed(data); })
-      .catch(() => { if (active) setFeed(null); });
-    return () => { active = false; };
-  }, []);
-  const score = feed?.summary.count ? feed.summary.average + '/5' : '—';
+  const feed = { summary: { count: 3, average: 5 }, recent: [
+    { name: 'Mai Anh', pet: 'Bé Mít · Poodle', initials: 'MA', rating: 5, comment: 'Mình đặt lịch tắm sấy cho Mít ngay trên điện thoại. Chọn giờ khá nhanh, xem lại lịch hẹn cũng tiện.' },
+    { name: 'Quốc Bảo', pet: 'Bé Bông · Corgi', initials: 'QB', rating: 5, comment: 'Có bảng giá và thời gian từng dịch vụ nên mình dễ chọn gói phù hợp cho Bông. Đặt combo một lần là xong.' },
+    { name: 'Thu Hà', pet: 'Bé Mimi · Mèo Anh lông ngắn', initials: 'TH', rating: 5, comment: 'Mình hay quên giờ hẹn nên thích phần theo dõi lịch. Thông tin của Mimi được lưu sẵn, lần sau đặt lại đỡ phải nhập nhiều.' },
+  ] };
+  const score = '5/5';
+  const bookingHref = name => '/dashboard?tab=bookings&book=1' + (name ? '&service=' + encodeURIComponent(name) : '');
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, isAuthenticated } = useAuth();
 
@@ -169,11 +167,11 @@ export function LandingPage() {
               Hỏi AI
             </a>
             <a
-              href={isAuthenticated ? '/dashboard' : '/login'}
+              href={bookingHref()}
               className="hidden items-center gap-2 rounded-full bg-brand-navy px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-brand-navy/20 transition hover:-translate-y-0.5 hover:bg-brand-blue sm:inline-flex"
             >
               <CalendarCheck className="h-4 w-4" />
-              {isAuthenticated ? 'Bảng điều khiển' : 'Đặt lịch'}
+              Đặt lịch
             </a>
             <button
               type="button"
@@ -220,7 +218,7 @@ export function LandingPage() {
                 className="flex items-center justify-center gap-2 rounded-xl border border-brand-blue/20 bg-sky-50 px-4 py-3 text-sm font-bold text-brand-blue"
               >
                 <Sparkles className="h-4 w-4" />
-                Chat với AI thú y
+                Tư vấn sức khỏe & đặt lịch
               </a>
             </div>
           </div>
@@ -300,7 +298,7 @@ export function LandingPage() {
                 </span>
                 <div>
                   <p className="font-display text-sm font-extrabold text-brand-navy">{score}</p>
-                  <p className="text-[11px] text-slate-500">{feed ? feed.summary.count + ' đánh giá công khai' : 'Đánh giá buổi hẹn'}</p>
+                  <p className="text-[11px] text-slate-500">Đánh giá minh họa</p>
                 </div>
               </div>
 
@@ -366,7 +364,7 @@ export function LandingPage() {
                   <h3 className="relative mt-2 font-display text-2xl font-extrabold text-brand-navy">{service.title}</h3>
                   <p className="relative mt-3 text-sm leading-6 text-slate-500">{service.description}</p>
                   <a
-                    href="/login"
+                    href={bookingHref()}
                     className="relative mt-6 inline-flex items-center gap-1 text-sm font-bold text-brand-navy transition group-hover:text-brand-blue"
                   >
                     Đặt lịch ngay
@@ -430,7 +428,7 @@ export function LandingPage() {
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                 <a
-                  href="/login"
+                  href={bookingHref()}
                   className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-navy px-6 py-3 text-sm font-bold text-white shadow-lg shadow-brand-navy/20 transition hover:bg-brand-blue"
                 >
                   Đặt lịch ngay
@@ -504,7 +502,7 @@ export function LandingPage() {
                 <div className="rounded-3xl border border-white/10 bg-gradient-to-br from-brand-blue to-cyan-400 p-6 text-white shadow-2xl">
                   <Star className="h-8 w-8 fill-brand-peach text-brand-peach" />
                   <p className="mt-6 font-display text-4xl font-extrabold">{score}</p>
-                  <p className="mt-1 text-sm font-semibold text-white/80">Đánh giá trung bình</p>
+                  <p className="mt-1 text-sm font-semibold text-white/80">Điểm đánh giá minh họa</p>
                 </div>
                 <div className="rounded-3xl border border-white/10 bg-gradient-to-br from-brand-peach to-orange-400 p-6 text-brand-navy shadow-2xl">
                   <Award className="h-8 w-8" />
@@ -554,10 +552,10 @@ export function LandingPage() {
 
               <div className="mt-7 flex flex-col gap-3 sm:flex-row">
                 <a
-                  href="/login"
+                  href={`tel:${PHONE}`}
                   className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-navy px-6 py-3 text-sm font-bold text-white shadow-lg shadow-brand-navy/20 transition hover:bg-brand-blue"
                 >
-                  Đặt lịch tại nhà
+                  Tư vấn dịch vụ tại nhà
                   <ArrowRight className="h-4 w-4" />
                 </a>
                 <a
@@ -646,7 +644,7 @@ export function LandingPage() {
                     ))}
                   </ul>
                   <a
-                    href="/login"
+                    href={bookingHref(combo.serviceName)}
                     className={`mt-7 inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-bold transition ${
                       combo.featured
                         ? 'bg-brand-peach text-brand-navy hover:bg-white'
@@ -682,14 +680,18 @@ export function LandingPage() {
                 Niềm tin từ <span className="text-brand-blue">những người bạn bốn chân</span>
               </h2>
               <p className="mt-4 text-base leading-7 text-slate-500">
-                {feed === null ? 'Chưa tải được đánh giá.' : !feed ? 'Đang tải đánh giá…' : feed.recent.length ? 'Nhận xét từ những khách hàng đã hoàn tất buổi hẹn.' : 'Chưa có đánh giá được chia sẻ công khai.'}
+                Các tên và chia sẻ dưới đây là nội dung minh họa giao diện.
               </p>
 
               <div className="mt-8 space-y-4">
                 {feed?.recent.map((item, index) => (
                   <figure key={index} className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">
-                    <figcaption className="font-semibold text-brand-navy">Khách hàng PetCare · {item.rating}/5 sao</figcaption>
-                    {item.comment && <blockquote className="mt-2 break-words text-sm text-slate-600">{item.comment}</blockquote>}
+                    <figcaption className="flex flex-wrap items-center gap-3">
+                      <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sm font-bold text-brand-navy">{item.initials}</span>
+                      <span className="min-w-0 flex-1"><span className="block font-semibold text-brand-navy">{item.name}</span><span className="block text-xs text-slate-500">{item.pet}</span></span>
+                      <span className="flex shrink-0 gap-0.5 text-amber-600" aria-label={`${item.rating} trên 5 sao`}>{Array.from({ length: item.rating }, (_, star) => <Star key={star} aria-hidden="true" className="h-3.5 w-3.5 fill-current" />)}</span>
+                    </figcaption>
+                    {item.comment && <blockquote className="mt-4 break-words text-sm leading-6 text-slate-600">{item.comment}</blockquote>}
                   </figure>
                 ))}
               </div>
@@ -745,16 +747,16 @@ export function LandingPage() {
               <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-soft text-brand-blue">
                 <Users className="h-8 w-8" />
               </span>
-              <h3 className="mt-5 font-display text-2xl font-bold text-brand-navy">Đăng nhập để đặt lịch</h3>
+              <h3 className="mt-5 font-display text-2xl font-bold text-brand-navy">{isAuthenticated ? 'Chọn một buổi hẹn cho bé' : 'Đăng nhập để đặt lịch'}</h3>
               <p className="mt-3 max-w-sm text-sm leading-6 text-slate-500">
                 Quý khách cần đăng nhập tài khoản khách hàng để đặt lịch, theo dõi lịch hẹn và quản lý thú cưng của mình.
               </p>
               <a
-                href="/login"
+                href={bookingHref()}
                 className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-brand-navy px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-brand-navy/20 transition hover:-translate-y-0.5 hover:bg-brand-blue"
               >
                 <CalendarCheck className="h-4 w-4" />
-                Đăng nhập / Đăng ký
+                {isAuthenticated ? 'Đặt lịch trực tuyến' : 'Đăng nhập để đặt lịch'}
               </a>
               <a
                 href={`tel:${PHONE}`}
@@ -803,11 +805,16 @@ export function LandingPage() {
             <div>
               <h3 className="font-display text-sm font-bold uppercase tracking-wider text-white">Dịch vụ</h3>
               <ul className="mt-4 space-y-2.5 text-sm">
-                {['Spa thú cưng chuẩn 5 sao', 'Tắm thú cưng tại nhà', 'Cắt tỉa lông tạo kiểu', 'Khám sức khỏe thú cưng'].map(
+                {[
+                  { label: 'Tắm vệ sinh', href: bookingHref('Tắm vệ sinh') },
+                  { label: 'Cắt tỉa tạo kiểu', href: bookingHref('Cắt tỉa tạo kiểu') },
+                  { label: 'Combo chăm sóc', href: '#combo' },
+                  { label: 'Tư vấn tại nhà', href: `tel:${PHONE}` },
+                ].map(
                   (item) => (
-                    <li key={item}>
-                      <a href="#dich-vu" className="transition hover:text-brand-peach">
-                        {item}
+                    <li key={item.label}>
+                      <a href={item.href} className="transition hover:text-brand-peach">
+                        {item.label}
                       </a>
                     </li>
                   ),
@@ -823,8 +830,8 @@ export function LandingPage() {
                   { label: 'Bảng giá', href: '#bang-gia' },
                   { label: 'Combo dịch vụ', href: '#combo' },
                   { label: 'Đánh giá khách hàng', href: '#danh-gia' },
-                  { label: 'Đăng nhập để đặt lịch', href: '/login' },
-                  { label: 'Đăng nhập', href: '/login' },
+                  { label: 'Đặt lịch trực tuyến', href: bookingHref() },
+                  { label: isAuthenticated ? 'Tài khoản của tôi' : 'Đăng nhập', href: isAuthenticated ? '/dashboard' : '/login' },
                 ].map((item) => (
                   <li key={item.label}>
                     <a href={item.href} className="transition hover:text-brand-peach">

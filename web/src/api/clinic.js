@@ -18,7 +18,7 @@ async function request(endpoint, { method = "GET", token, body } = {}) {
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     if (response.status === 401 && token) {
-      const freshToken = await refreshAccessToken();
+      const freshToken = await refreshAccessToken(token);
       response = await fetch(`${API_BASE}${endpoint}`, {
         method,
         headers: { ...headers, Authorization: `Bearer ${freshToken}` },
@@ -76,6 +76,10 @@ async function listAll(endpoint, token) {
 }
 
 export const clinicApi = {
+  bookingChat: (token, body) => request('/ai/booking-chat', { token, method: 'POST', body }),
+  getBookingChat: (id, token) => request(`/ai/booking-chat/${id}`, { token }),
+  paymentReviews: token => request('/bookings/payment-reviews', { token }),
+  recordRefund: (id, token, body) => request(`/bookings/${id}/record-refund`, { token, method: 'POST', body }),
   publicReviews: () => request('/reviews/public'),
   myReview: (id, token) => request('/reviews/' + id, { token }),
   submitReview: (id, token, body) => request('/reviews/' + id, { token, method: 'POST', body }),
@@ -89,16 +93,12 @@ export const clinicApi = {
     return request('/staff/doctors', { token });
   },
 
-  staffBranches(token) {
-    return listAll('/branches', token);
-  },
-
   createStaffProfile(body, token) {
     return request('/staff', { method: 'POST', body, token });
   },
 
   getBooking(id, token) {
-    return request(`/bookings/${id}`, { token });
+    return request(`/bookings/${encodeURIComponent(id)}`, { token });
   },
 
   pendingAssignments(token) {
@@ -221,6 +221,10 @@ export const clinicApi = {
     return request('/schedules', { method: 'POST', body, token });
   },
 
+  updateShift(id, body, token) {
+    return request(`/schedules/${id}`, { method: 'PUT', body, token });
+  },
+
   setShiftAvailability(id, available, token) {
     return request(`/schedules/${id}/availability`, { method: 'PATCH', body: { available }, token });
   },
@@ -263,6 +267,7 @@ export const clinicApi = {
 };
 
 export const invoiceApi = {
+  getByBooking: (id, token) => request(`/invoices/by-booking/${id}`, { token }),
   listInvoices(token, params = {}) {
     return request(`/invoices${query({ page: 0, size: 50, ...params })}`, {
       token,

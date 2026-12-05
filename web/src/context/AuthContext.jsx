@@ -1,14 +1,16 @@
+import authStorage, { setRememberLogin } from '../api/authStorage';
+import { refreshAccessToken } from '../api/session';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authApi } from '../api/auth';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem('accessToken') || '');
-  const [refreshToken, setRefreshToken] = useState(() => localStorage.getItem('refreshToken') || '');
+  const [token, setToken] = useState(() => authStorage.getItem('accessToken') || '');
+  const [refreshToken, setRefreshToken] = useState(() => authStorage.getItem('refreshToken') || '');
   const [user, setUser] = useState(() => {
     try {
-      const stored = localStorage.getItem('user');
+      const stored = authStorage.getItem('user');
       return stored ? JSON.parse(stored) : null;
     } catch {
       return null;
@@ -22,16 +24,16 @@ export function AuthProvider({ children }) {
     const { accessToken, refreshToken: newRefresh, user: userProfile } = authData;
 
     setToken(accessToken);
-    localStorage.setItem('accessToken', accessToken);
+    authStorage.setItem('accessToken', accessToken);
 
     if (newRefresh) {
       setRefreshToken(newRefresh);
-      localStorage.setItem('refreshToken', newRefresh);
+      authStorage.setItem('refreshToken', newRefresh);
     }
 
     if (userProfile) {
       setUser(userProfile);
-      localStorage.setItem('user', JSON.stringify(userProfile));
+      authStorage.setItem('user', JSON.stringify(userProfile));
     }
   }, []);
 
@@ -39,17 +41,17 @@ export function AuthProvider({ children }) {
     setToken('');
     setRefreshToken('');
     setUser(null);
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
+    authStorage.removeItem('accessToken');
+    authStorage.removeItem('refreshToken');
+    authStorage.removeItem('user');
   }, []);
 
   useEffect(() => {
     const syncSession = event => {
-      if (event.type === 'storage' && !['accessToken', 'refreshToken', 'user'].includes(event.key)) return;
-      setToken(localStorage.getItem('accessToken') || '');
-      setRefreshToken(localStorage.getItem('refreshToken') || '');
-      try { setUser(JSON.parse(localStorage.getItem('user') || 'null')); }
+      if (event.type === 'storage' && event.key && !['accessToken', 'refreshToken', 'user', 'rememberSession'].includes(event.key)) return;
+      setToken(authStorage.getItem('accessToken') || '');
+      setRefreshToken(authStorage.getItem('refreshToken') || '');
+      try { setUser(JSON.parse(authStorage.getItem('user') || 'null')); }
       catch { setUser(null); }
     };
     window.addEventListener('storage', syncSession);
@@ -68,24 +70,21 @@ export function AuthProvider({ children }) {
       if (token) {
         try {
           const profile = await authApi.getProfile(token);
-          if (isMounted && profile) {
+          if (isMounted && profile && authStorage.getItem('accessToken') === token) {
             setUser(profile);
-            localStorage.setItem('user', JSON.stringify(profile));
+            authStorage.setItem('user', JSON.stringify(profile));
           }
         } catch (err) {
           // An offline/backend failure must not silently sign the user out.
           if (err.status === 401 || err.status === 403) {
           if (refreshToken) {
             try {
-              const rotated = await authApi.refreshToken(refreshToken);
-              if (isMounted && rotated) {
-                saveAuthSession(rotated);
-              }
+              await refreshAccessToken(token);
             } catch (refreshError) {
-              if (isMounted && [400, 401, 403, 422, 423].includes(refreshError.status)) clearAuthSession();
+              if (isMounted && [400, 401, 403, 422, 423].includes(refreshError.status) && authStorage.getItem('refreshToken') === refreshToken) clearAuthSession();
             }
           } else {
-            if (isMounted) clearAuthSession();
+            if (isMounted && authStorage.getItem('accessToken') === token) clearAuthSession();
           }
           }
         }
@@ -100,8 +99,9 @@ export function AuthProvider({ children }) {
     };
   }, [token, refreshToken, saveAuthSession, clearAuthSession]);
 
-  const login = async (credentials) => {
+  const login = async (credentials, remember = true) => {
     const authData = await authApi.login(credentials);
+    setRememberLogin(remember);
     saveAuthSession(authData);
     return authData;
   };
@@ -119,7 +119,7 @@ export function AuthProvider({ children }) {
   const updateProfile = async (payload) => {
     const profile = await authApi.updateProfile(payload, token);
     setUser(profile);
-    localStorage.setItem('user', JSON.stringify(profile));
+    authStorage.setItem('user', JSON.stringify(profile));
     return profile;
   };
 
@@ -130,12 +130,11 @@ export function AuthProvider({ children }) {
   };
 
   const logout = async (logoutAll = false) => {
+    clearAuthSession();
     try {
       await authApi.logout({ refreshToken, logoutAll }, token);
     } catch (e) {
       console.warn('Logout request warning:', e);
-    } finally {
-      clearAuthSession();
     }
   };
 

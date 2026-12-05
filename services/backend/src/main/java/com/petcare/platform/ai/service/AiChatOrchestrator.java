@@ -131,7 +131,7 @@ public class AiChatOrchestrator {
         if (bookingIntent) {
             return base("booking", ownedPets.isEmpty()
                     ? "Bạn cần thêm hồ sơ thú cưng trước khi đặt lịch khám."
-                    : "Bạn có thể chọn thú cưng và giờ còn trống để đặt lịch khám.", id);
+                    : "Chọn mục Đặt lịch qua chat để chọn thú cưng, dịch vụ và giờ còn trống.", id);
         }
         if (clinicalReviewReady && CareIntentClassifier.isCareQuestion(q)) {
             var result = base("care", "", id);

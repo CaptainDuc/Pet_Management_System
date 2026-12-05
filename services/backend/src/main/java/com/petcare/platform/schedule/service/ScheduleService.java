@@ -11,12 +11,15 @@ import com.petcare.platform.schedule.dto.AvailableSlotsResponse.SlotView;
 import com.petcare.platform.schedule.dto.AvailableSlotsResponse.StaffSlots;
 import com.petcare.platform.schedule.dto.CreateScheduleRequest;
 import com.petcare.platform.schedule.dto.ScheduleResponse;
+import com.petcare.platform.schedule.dto.UpdateScheduleRequest;
 import com.petcare.platform.schedule.repository.ScheduleRepository;
 import com.petcare.platform.schedule.repository.TimeSlotRepository;
 import com.petcare.platform.servicecatalog.repository.CareServiceRepository;
 import com.petcare.platform.staff.domain.Staff;
 import com.petcare.platform.staff.repository.StaffRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -133,13 +136,15 @@ public class ScheduleService {
     }
 
     /**
-     * Tự động tạo ca làm việc chuẩn cho 7 ngày tới (chạy hàng ngày lúc 00:05)
+     * Chuẩn bị đủ 14 ngày gồm hôm nay, kể cả khi ứng dụng bỏ lỡ lịch chạy 00:05.
      */
     @org.springframework.scheduling.annotation.Scheduled(cron = "0 5 0 * * *", zone = "Asia/Ho_Chi_Minh")
+    @EventListener(ApplicationReadyEvent.class)
     @Transactional
     public void ensureStandardShiftsForUpcomingDays() {
-        for (int i = 0; i < 7; i++) {
-            ensureStandardShiftsForDate(LocalDate.now(ZONE).plusDays(i));
+        LocalDate today = LocalDate.now(ZONE);
+        for (int i = 0; i < 14; i++) {
+            ensureStandardShiftsForDate(today.plusDays(i));
         }
     }
 
@@ -149,9 +154,6 @@ public class ScheduleService {
         staffRepository.findByIdAndActiveTrue(r.staffId())
                 .orElseThrow(() -> new ResourceNotFoundException("Staff", r.staffId()));
 
-        if (!r.startTime().isBefore(r.endTime())) {
-            throw new BusinessException("startTime must be before endTime");
-        }
         if (r.workDate().isBefore(LocalDate.now(ZONE))) {
             throw new BusinessException("workDate must not be in the past");
         }
@@ -160,13 +162,7 @@ public class ScheduleService {
         }
 
         int duration = r.slotDurationMinutes();
-        long workMinutes = Duration.between(r.startTime(), r.endTime()).toMinutes();
-        if (workMinutes < duration) {
-            throw new BusinessException("Work period is shorter than one slot");
-        }
-        if (workMinutes / duration > MAX_SLOTS_PER_SCHEDULE) {
-            throw new BusinessException("Too many slots for one schedule");
-        }
+        validateHours(r.startTime(), r.endTime(), duration);
 
         Schedule schedule = new Schedule();
         schedule.setStaffId(r.staffId());
@@ -195,15 +191,16 @@ public class ScheduleService {
 
     @Transactional(readOnly = true)
     public List<ScheduleResponse> list(UUID staffId, LocalDate from, LocalDate to) {
+        if (from.isAfter(to)) throw new BusinessException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
         return scheduleRepository.findByWorkDateBetweenOrderByWorkDateAscStartTimeAsc(from, to).stream()
                 .filter(s -> staffId == null || s.getStaffId().equals(staffId))
                 .map(this::toResponse)
                 .toList();
     }
 
-    // Khung giờ còn trống của một ngày, có thể lọc theo nhân viên, chi nhánh, dịch vụ
+    // Khung giờ còn trống của một ngày, có thể lọc theo nhân viên, dịch vụ
     @Transactional(readOnly = true)
-    public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId, UUID branchId,
+    public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId,
                                                  UUID serviceId, boolean includeBooked) {
 
 
@@ -213,10 +210,10 @@ public class ScheduleService {
                     .orElseThrow(() -> new ResourceNotFoundException("Service", serviceId))
                     .getDurationMinutes();
         }
-        return availableSlots(date, staffId, branchId, serviceId, includeBooked, requiredMinutes, Set.of());
+        return availableSlots(date, staffId, serviceId, includeBooked, requiredMinutes, Set.of());
     }
 
-    public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId, UUID branchId,
+    public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId,
             UUID serviceId, boolean includeBooked, Integer neededMinutes, Set<UUID> alreadyHeld) {
         AvailableSlotsResponse empty = new AvailableSlotsResponse(date, ZONE.getId(), List.of());
 
@@ -230,7 +227,6 @@ public class ScheduleService {
         Map<UUID, Staff> staffById = staffRepository
                 .findByIdInAndActiveTrue(schedules.stream().map(Schedule::getStaffId).distinct().toList())
                 .stream()
-                .filter(st -> branchId == null || branchId.equals(st.getBranchId()))
                 .collect(Collectors.toMap(Staff::getId, st -> st));
         if (staffById.isEmpty()) {
             return empty;
@@ -282,7 +278,6 @@ public class ScheduleService {
 
             if (!views.isEmpty()) {
                 result.add(new StaffSlots(schedule.getStaffId(), schedule.getId(), worker.getFullName(),
-                        staffById.get(schedule.getStaffId()).getBranchId(), worker.getBranchName(),
                         schedule.getStartTime(), schedule.getEndTime(), views));
             }
         }
@@ -295,7 +290,7 @@ public class ScheduleService {
      */
     @Transactional(readOnly = true)
     public List<AvailableDoctor> availableDoctorsForSlot(LocalDate date, Instant slotStart, Instant slotEnd,
-                                                          UUID serviceId, UUID branchId) {
+                                                          UUID serviceId) {
         // Lấy tất cả bác sĩ đang trực ca chứa khung giờ này
         var schedules = scheduleRepository.findByWorkDateAndAvailableTrue(date).stream()
                 .filter(s -> {
@@ -309,7 +304,6 @@ public class ScheduleService {
 
         var staffIds = schedules.stream().map(Schedule::getStaffId).distinct().toList();
         var staffById = staffRepository.findByIdInAndActiveTrue(staffIds).stream()
-                .filter(st -> branchId == null || branchId.equals(st.getBranchId()))
                 .collect(Collectors.toMap(Staff::getId, st -> st));
 
         // Lọc bác sĩ có kỹ năng dịch vụ
@@ -353,8 +347,6 @@ public class ScheduleService {
                             s.getStaffId(),
                             s.getId(),
                             worker != null ? worker.getFullName() : "Bác sĩ",
-                            staffById.get(s.getStaffId()).getBranchId(),
-                            worker != null ? worker.getBranchName() : "",
                             s.getStartTime(),
                             s.getEndTime()
                     );
@@ -364,7 +356,6 @@ public class ScheduleService {
     }
 
     public record AvailableDoctor(UUID staffId, UUID scheduleId, String staffName,
-                                  UUID branchId, String branchName,
                                   LocalTime shiftStart, LocalTime shiftEnd) {}
 
     @Transactional
@@ -379,9 +370,46 @@ public class ScheduleService {
     }
 
     @Transactional
+    public ScheduleResponse update(UUID id, UpdateScheduleRequest request) {
+        Schedule shift = scheduleRepository.lockForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Schedule", id));
+        ensureEditable(shift);
+        validateHours(request.startTime(), request.endTime(), request.slotDurationMinutes());
+        ScheduleResponse before = toResponse(shift);
+        timeSlotRepository.deleteByScheduleId(id);
+        shift.setStartTime(request.startTime());
+        shift.setEndTime(request.endTime());
+        createTimeSlotsForSchedule(shift, request.slotDurationMinutes());
+        ScheduleResponse updated = toResponse(shift);
+        auditLogService.logChange("SCHEDULE_UPDATED", "Schedule", id, SecurityUtils.getCurrentUserId().orElse(null), before, updated);
+        return updated;
+    }
+
+    private void validateHours(LocalTime start, LocalTime end, int duration) {
+        if (!start.isBefore(end)) throw new BusinessException("Giờ kết thúc phải sau giờ bắt đầu.");
+        long minutes = Duration.between(start, end).toMinutes();
+        if (minutes < duration) throw new BusinessException("Ca làm phải đủ ít nhất một khung giờ.");
+        if (minutes / duration > MAX_SLOTS_PER_SCHEDULE) throw new BusinessException("Ca làm có quá nhiều khung giờ.");
+        if (minutes % duration != 0 || start.getSecond() != 0 || end.getSecond() != 0
+                || start.getNano() != 0 || end.getNano() != 0) {
+            throw new BusinessException("Thời lượng ca phải chia hết cho độ dài mỗi khung giờ, không nhập giây.");
+        }
+    }
+
+    private void ensureEditable(Schedule shift) {
+        if (shift.getWorkDate().isBefore(LocalDate.now(ZONE)) || shift.getClockedInAt() != null || shift.getClockedOutAt() != null) {
+            throw new BusinessException("Không thể sửa hoặc xóa ca đã chấm công hay thuộc ngày đã qua.");
+        }
+        if (timeSlotRepository.hasBookingHistory(shift.getId())) {
+            throw new BusinessException("Ca có lịch hẹn đã lưu nên không thể đổi giờ hoặc xóa. Có thể ngừng nhận lịch mới và chuyển các lịch còn chờ sang ca khác.");
+        }
+    }
+
+    @Transactional
     public void delete(UUID id) {
         Schedule shift = scheduleRepository.lockForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Schedule", id));
+        ensureEditable(shift);
         ScheduleResponse before = toResponse(shift);
         // Delete associated time slots first
         timeSlotRepository.deleteByScheduleId(id);

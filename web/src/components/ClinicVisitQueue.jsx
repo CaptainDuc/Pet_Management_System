@@ -42,12 +42,13 @@ function WalkIn({ token, onClose, onSaved }) {
   </Modal>;
 }
 
-export default function ClinicVisitQueue({ token, reception = false, onCashier }) {
+export default function ClinicVisitQueue({ token, reception = false, onCashier, care = false }) {
   const [date, setDate] = useState(clinicDate);
   const mine = !reception;
   const pendingAssignments = false;
   const [assignment, setAssignment] = useState(null);
   const [examVisit, setExamVisit] = useState(null);
+  const [noShowVisit, setNoShowVisit] = useState(null);
   const [visits, setVisits] = useState([]);
   const [futurePending, setFuturePending] = useState([]);
   const [search, setSearch] = useState('');
@@ -121,17 +122,18 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier }
     const groups = [
       { title: 'Sắp đến', rows: matching.filter(row => !row.checkedInAt && !['IN_PROGRESS', 'COMPLETED'].includes(row.status)) },
       { title: 'Đã đến · Chờ tiếp nhận', rows: matching.filter(row => row.checkedInAt && !['IN_PROGRESS', 'COMPLETED'].includes(row.status)) },
-      { title: 'Đang khám', rows: matching.filter(row => row.status === 'IN_PROGRESS') },
+      { title: 'Đang thực hiện', rows: matching.filter(row => row.status === 'IN_PROGRESS') },
       { title: 'Hoàn tất', rows: matching.filter(row => row.status === 'COMPLETED') },
     ];
     const visitRow = row => <article key={row.itemId} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
       <div><strong>{time.format(new Date(row.startTime))} · {row.customerName} · {row.petName}</strong>
-        <p>{row.serviceName} · Bác sĩ: {row.staffName || 'Chờ phân công'}</p>
+        <p>{row.serviceName} · Phụ trách: {row.staffName || 'Chờ phân công'}</p>
         {row.preferredStaffName && !row.staffName && <p className="pc-muted">Khách mong muốn: {row.preferredStaffName}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {!row.staffName && !['IN_PROGRESS', 'COMPLETED'].includes(row.status) && <button className="pc-button pc-button--small" disabled={busy} onClick={() => setAssignment(row)}>Phân công</button>}
         {row.staffName && !row.checkedInAt && ['PENDING', 'CONFIRMED'].includes(row.status) && <button className="pc-button pc-button--small" disabled={busy || clinicDateOf(row.startTime) !== clinicDate()} onClick={() => act(row, 'check-in')}>Xác nhận đã đến</button>}
+        {row.status === 'CONFIRMED' && !row.checkedInAt && Date.parse(row.startTime) <= Date.now() && <button className="pc-button pc-button--line pc-button--small" disabled={busy} onClick={() => { setNoShowVisit(row); setActionError(''); }}>Khách không đến</button>}
         <button className="pc-text-button" onClick={() => setDetailBookingId(row.bookingId)}>Chi tiết</button>
         <button className="pc-text-button" onClick={() => onCashier(row.bookingId)}>Thu ngân</button>
       </div>
@@ -147,13 +149,19 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier }
       {assignment && <AssignVisitDialog visit={assignment} token={token} onClose={() => setAssignment(null)} onSaved={message => { setAssignment(null); setFeedback(message); refresh(); }} />}
       {walkIn && <WalkIn token={token} onClose={() => setWalkIn(false)} onSaved={() => { setWalkIn(false); setDate(clinicDate()); setFeedback('Đã tiếp đón khách tại quầy.'); refresh(); }} />}
       {detailBookingId && <StaffAppointmentDetail bookingId={detailBookingId} token={token} onClose={() => setDetailBookingId(null)} onCashier={id => { setDetailBookingId(null); onCashier(id); }} />}
+      {noShowVisit && <Modal isOpen onClose={busy ? undefined : () => setNoShowVisit(null)} title="Xác nhận khách không đến" className="pc-light pc-dialog">
+        <div className="pc-form"><p>BK-{noShowVisit.bookingId.slice(0, 8).toUpperCase()} · {noShowVisit.petName}</p><p>Chỉ xác nhận sau khi kiểm tra khách chưa đến. Toàn bộ dịch vụ trong lịch hẹn này sẽ được ghi nhận khách không đến. Giờ đã giữ được trả lại, thanh toán không tự động hoàn tiền.</p>
+          {actionError && <p className="pc-notice" role="alert">{actionError}</p>}
+          <div className="pc-form-actions"><button className="pc-button pc-button--line" disabled={busy} onClick={() => setNoShowVisit(null)}>Giữ lịch hẹn</button><button className="pc-button" disabled={busy} onClick={async () => { if (await act(noShowVisit, 'no-show')) setNoShowVisit(null); }}>{busy ? 'Đang cập nhật…' : 'Xác nhận khách không đến'}</button></div>
+        </div>
+      </Modal>}
       <Modal isOpen={lookupOpen} onClose={() => setLookupOpen(false)} title="Tra cứu khách hàng" size="lg" className="pc-light pc-dialog"><div className="pc-form"><form className="pc-form" onSubmit={findCustomer}><label className="pc-field">Tên chủ nuôi, số điện thoại hoặc tên thú cưng<input value={lookupText} onChange={event => setLookupText(event.target.value)} placeholder="Nhập thông tin cần tìm" required /></label><button className="pc-button" disabled={lookupBusy}>{lookupBusy ? 'Đang tìm…' : 'Tìm khách hàng'}</button></form>{lookupError && <p className="pc-notice" role="alert">{lookupError}</p>}{!lookupBusy && lookupText && !lookupError && !lookupRows.length && <p className="pc-muted">Chưa có kết quả. Nhập thông tin và nhấn tìm.</p>}{lookupRows.map(client => <article key={client.id} className="rounded-xl border border-slate-200 p-4"><strong>{client.fullName}</strong><p>{[client.phone, client.email].filter(Boolean).join(' · ')}</p><p className="pc-muted">Thú cưng: {client.pets || 'Chưa có hồ sơ'}</p></article>)}</div></Modal>
     </section>;
   }
 
   return <section className="pc-light pc-panel space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2>{reception ? 'Hàng đợi tiếp đón' : 'Lịch khám của tôi'}</h2>
+      <h2>{care ? 'Lịch dịch vụ được giao' : 'Lịch khám của tôi'}</h2>
       {reception && <button className="pc-button" onClick={() => setWalkIn(true)}>Tiếp đón khách vãng lai</button>}
     </div>
     <div className="flex flex-wrap items-end gap-3">
@@ -174,6 +182,7 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier }
         <div><strong>{pendingAssignments && new Date(v.startTime).toLocaleDateString('vi-VN', { timeZone: zone }) + ' · '}{time.format(new Date(v.startTime))} · {v.petName}</strong><p>{v.serviceName} · {v.customerName}</p>
           <p className="pc-muted">{v.staffName || ('Mong muốn: ' + (v.preferredStaffName || 'Để phòng khám sắp xếp'))} · BK-{v.bookingId.slice(0, 8).toUpperCase()}</p></div>
         <div className="flex flex-wrap items-center gap-2"><span className="pc-status">{status}</span>
+          {care && <button className="pc-text-button" disabled={busy} onClick={() => setDetailBookingId(v.bookingId)}>Chi tiết</button>}
           {/* Tác vụ của Lễ tân tiếp đón */}
           {reception && !v.staffName && !working && !done && (
             <button className="pc-button pc-button--small" disabled={busy} onClick={() => setAssignment(v)}>
@@ -187,28 +196,28 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier }
               className="pc-button pc-button--small"
               disabled={busy || !due}
               onClick={async () => {
-                if (await act(v, 'start')) setExamVisit({ ...v, status: 'IN_PROGRESS' });
+                if (await act(v, 'start') && !care) setExamVisit({ ...v, status: 'IN_PROGRESS' });
               }}
             >
-              {due ? 'Bắt đầu khám' : 'Chưa đến giờ hẹn'}
+              {due ? (care ? 'Bắt đầu dịch vụ' : 'Bắt đầu khám') : 'Chưa đến giờ hẹn'}
             </button>
           )}
-          {!reception && working && (
+          {!reception && !care && working && (
             <button
               className="pc-button pc-button--small !bg-sky-600 hover:!bg-sky-700 !text-white flex items-center gap-1"
               disabled={busy}
               onClick={() => setExamVisit(v)}
             >
-              Vào khám & ghi bệnh án
+              Tiếp nhận & ghi kết luận
             </button>
           )}
-          {!reception && done && (
+          {!reception && !care && done && (
             <button
               className="pc-button pc-button--small !bg-slate-100 hover:!bg-slate-200 !text-slate-700 flex items-center gap-1"
               disabled={busy}
               onClick={() => setExamVisit(v)}
             >
-              🩺 Xem bệnh án
+              Xem kết luận
             </button>
           )}
           {!reception && working && (
@@ -224,7 +233,8 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier }
     {walkIn && <WalkIn token={token} onClose={() => setWalkIn(false)} onSaved={() => {
       setWalkIn(false); setDate(clinicDate()); setFeedback('Đã tiếp đón khách tại quầy.'); setActionError(''); refresh();
     }} />}
-    {!reception && examVisit && <MedicalExamDialog visit={examVisit} token={token} onClose={() => setExamVisit(null)}
+    {care && detailBookingId && <StaffAppointmentDetail bookingId={detailBookingId} token={token} onClose={() => setDetailBookingId(null)} />}
+    {!reception && !care && examVisit && <MedicalExamDialog visit={examVisit} token={token} onClose={() => setExamVisit(null)}
       onSaved={message => { setExamVisit(null); setActionError(''); setFeedback(message); refresh(); }} />}
   </section>;
 }

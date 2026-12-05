@@ -37,6 +37,7 @@ public class NotificationService {
     private final NotificationRepository repository;
     private final JdbcTemplate jdbcTemplate;
     private final ObjectMapper objectMapper;
+    private final BookingReminderClient reminders;
 
     // ─── Xử lý sự kiện từ RabbitMQ ─────────────────────────────────────────
 
@@ -69,27 +70,42 @@ public class NotificationService {
             throw new AmqpRejectAndDontRequeueException("Event without customerId");
         }
 
+        UUID customerId = UUID.fromString(customerRaw.toString());
+        Object bookingId = data.get("bookingId");
+        if (eventType.startsWith("booking.reminder-") && (bookingId == null
+                || !reminders.isCurrent(UUID.fromString(bookingId.toString()), customerId, data))) return;
+
         String[] text = compose(eventType, data);
         if (text == null) {
             return; // loại sự kiện chưa cần thông báo
         }
 
         Notification n = new Notification();
-        n.setUserId(UUID.fromString(customerRaw.toString()));
-        Object bookingId = data.get("bookingId");
+        n.setUserId(customerId);
         if (bookingId != null) {
             n.setAppointmentId(UUID.fromString(bookingId.toString()));
-            if ("booking.rescheduled".equals(eventType) || "booking.cancelled".equals(eventType)) {
+            if (List.of("booking.rescheduled", "booking.cancelled", "booking.no-show", "booking.started", "booking.completed").contains(eventType)) {
+                var current = "booking.rescheduled".equals(eventType) ? reminders.state(n.getAppointmentId()) : null;
+                String revision = current != null && "CONFIRMED".equals(current.status()) && !current.checkedIn() && current.reminderRevision() != null
+                        ? current.reminderRevision().toString() : null;
+                String stale = "appointment_id=? and type like 'booking.reminder-%' and status='SENT' "
+                        + "and (cast(? as text) is null or data->>'reminderRevision' is distinct from ?)";
+                // Keep the same lock order as the email dispatcher: delivery, then notification.
                 jdbcTemplate.update("""
                         update notification_deliveries set status='DEAD_LETTERED',updated_at=now(),
                         last_error='Appointment changed' where channel='EMAIL' and status in ('PENDING','FAILED')
-                        and notification_id in (select id from notifications where appointment_id=?)
-                        """, n.getAppointmentId());
+                        and notification_id in (select id from notifications where
+                        """ + stale + ")", n.getAppointmentId(), revision, revision);
+                jdbcTemplate.update("update notifications set status='CANCELLED',updated_at=now() where " + stale,
+                        n.getAppointmentId(), revision, revision);
             }
         }
         n.setType(eventType);
         n.setTitle(text[0]);
         n.setBody(text[1]);
+        if (eventType.startsWith("booking.reminder-")) n.setData(Map.of(
+                "startTime", data.get("startTime").toString(), "reminderRevision", data.get("reminderRevision").toString(),
+                "reminderMinutes", data.get("reminderMinutes")));
         repository.saveAndFlush(n);
         if ("booking.reminder-24h".equals(eventType) && data.get("customerEmail") instanceof String email
                 && !email.isBlank()) {
@@ -115,8 +131,9 @@ public class NotificationService {
                     "Đã phân công người phụ trách",
                     reason + " sẽ phụ trách " + services + " lúc " + time + "."};
             case "booking.rescheduled" -> new String[]{
-                    "Lịch hẹn đã được đổi",
-                    "Giờ hẹn mới cho " + services + " là " + time + "."};
+                    "Lịch hẹn đã được cập nhật",
+                    "Thời gian hẹn cho " + services + " là " + time + "."
+                            + (reason.isBlank() ? "" : " Người phụ trách: " + reason + ".")};
             case "booking.confirmed" -> new String[]{
                     "Lịch hẹn đã được xác nhận",
                     "Phòng khám đã xác nhận lịch hẹn " + services + " lúc " + time + "."};
@@ -132,6 +149,9 @@ public class NotificationService {
             case "booking.reminder-30m" -> new String[]{
                     "Lịch hẹn sắp bắt đầu",
                     "Còn khoảng 30 phút nữa đến lịch hẹn " + services + " lúc " + time + ". Hãy chuẩn bị cho bé nhé."};
+            case "booking.reminder-1h" -> new String[]{
+                    "Lịch hẹn sắp bắt đầu",
+                    "Buổi chăm sóc " + services + " sẽ bắt đầu lúc " + time + ". Hãy chuẩn bị đưa bé đến đúng giờ nhé."};
             case "booking.no-show" -> new String[]{
                     "Lịch hẹn được ghi nhận là vắng mặt",
                     "Phòng khám đã ghi nhận bé không đến lịch hẹn " + services + " lúc " + time + "."};

@@ -34,12 +34,12 @@ const ROLE_CONFIGS = {
   VETERINARIAN: {
     name: 'Bác sĩ thú y',
     title: 'PetCare Clinical EMR',
-    subtitle: 'Hồ sơ bệnh án & Khám bệnh',
+    subtitle: 'Lịch được phân công, kết luận ngắn & Tiêm chủng',
     badgeVariant: 'success',
     accentToken: 'var(--color-brand-secondary)',
     defaultTab: 'schedule',
     tabs: [
-      { id: 'medical', label: 'Bệnh án' },
+      { id: 'medical', label: 'Kết luận buổi hẹn' },
       { id: 'schedule', label: 'Lịch khám' },
       { id: 'prescriptions', label: 'Vaccine đến hạn' },
       { id: 'profile', label: 'Hồ sơ Bác sĩ' }
@@ -54,6 +54,7 @@ const ROLE_CONFIGS = {
     defaultTab: 'reception',
     tabs: [
       { id: 'reception', label: 'Tiếp đón' },
+      { id: 'assigned', label: 'Lịch được giao' },
       { id: 'bookings', label: 'Lịch hẹn' },
       { id: 'invoices', label: 'Hóa đơn' },
       { id: 'customers', label: 'Khách hàng' },
@@ -70,6 +71,7 @@ const ROLE_CONFIGS = {
     defaultTab: 'analytics',
     tabs: [
       { id: 'analytics', label: 'Tổng quan kinh doanh' },
+      { id: 'payment-reviews', label: 'Đối soát & hoàn tiền' },
       { id: 'promotions', label: 'Khuyến mãi' },
       { id: 'staff-mgmt', label: 'Nhân sự' },
       { id: 'services', label: 'Dịch vụ & bảng giá' },
@@ -103,20 +105,29 @@ function AppContent({ initialScreen = 'login' }) {
   const roleKey = userRoles.join(',');
   const [screen, setScreen] = useState(initialScreen);
   const [activeRole, setActiveRole] = useState(userRoles[0]);
+  const [customerData, setCustomerData] = useState(null);
+  const [customerTarget, setCustomerTarget] = useState(null);
+  useEffect(() => { setCustomerData(null); setCustomerTarget(null); }, [user?.id]);
   const [activeTab, setActiveTab] = useState(ROLE_CONFIGS[userRoles[0]].defaultTab);
   const role = userRoles.includes(activeRole) ? activeRole : userRoles[0];
   const config = ROLE_CONFIGS[role];
 
   function navigate(target) {
+    const next = new URLSearchParams(window.location.search).get('next');
+    const suffix = next && (next === '/dashboard' || next.startsWith('/dashboard?')) && target !== 'dashboard' ? '?next=' + encodeURIComponent(next) : '';
     setScreen(target);
-    window.history.replaceState(null, '', target === 'dashboard' ? '/dashboard' : `/${target}`);
+    window.history.replaceState(null, '', target === 'dashboard' ? '/dashboard' : `/${target}${suffix}`);
   }
 
   useEffect(() => {
     if (isInitializing) return;
     if (isAuthenticated && user) {
-      const requestedTab = new URLSearchParams(window.location.search).get('tab')
-        || new URLSearchParams(window.location.search).get('next');
+      const params = new URLSearchParams(window.location.search);
+      const next = params.get('next');
+      if (role === 'CUSTOMER' && (next === '/dashboard' || next?.startsWith('/dashboard?'))) {
+        window.location.replace(next);
+        return;
+      }
       if (getLoginPath(user) === '/' && ['/login', '/register'].includes(window.location.pathname)) {
         window.location.replace('/');
         return;
@@ -124,9 +135,18 @@ function AppContent({ initialScreen = 'login' }) {
       setScreen('dashboard');
       if (window.location.pathname !== '/dashboard') window.history.replaceState(null, '', '/dashboard');
       setActiveRole(userRoles[0]);
-      setActiveTab(requestedTab === 'ai-chat' && userRoles.includes('CUSTOMER')
-        ? 'ai-chat' : ROLE_CONFIGS[userRoles[0]].defaultTab);
+      const tab = params.get('tab') || (next === 'ai-chat' ? 'ai-chat' : null);
+      setActiveTab(role === 'CUSTOMER' && ['bookings', 'services', 'pets', 'ai-chat'].includes(tab)
+        ? tab : ROLE_CONFIGS[userRoles[0]].defaultTab);
+      const appointmentId = params.get('appointmentId');
+      if (role === 'CUSTOMER' && appointmentId) {
+        setCustomerTarget({ tab: 'bookings', bookingId: appointmentId }); setActiveTab('bookings');
+      }
     } else if (window.location.pathname === '/dashboard') {
+      if (window.location.search) {
+        window.location.replace('/login?next=' + encodeURIComponent('/dashboard' + window.location.search));
+        return;
+      }
       navigate('login');
     }
   }, [isAuthenticated, user?.id, isInitializing, roleKey]);
@@ -141,9 +161,9 @@ function AppContent({ initialScreen = 'login' }) {
   if (screen !== 'dashboard') return loading;
 
   const Dashboard = dashboards[role];
-  const content = activeTab === 'profile' ? <ProfileTab user={user} token={token} /> : <Dashboard user={user} token={token} activeTab={activeTab} setActiveTab={setActiveTab} />;
-  if (role === 'CUSTOMER' && userRoles.length === 1) return <CustomerPortal user={user} token={token} activeTab={activeTab} setActiveTab={setActiveTab} onLogout={async () => { await logout(); window.location.assign('/'); }}>
-    {activeTab === 'profile' ? <><div className="pc-heading"><div><h1>Hồ sơ cá nhân</h1><p>Thông tin của bạn, luôn được cập nhật.</p></div></div>{content}<button className="pc-text-button" onClick={async () => { await logout(); window.location.assign('/'); }}><LogOut size={16} />Đăng xuất</button><div className="pc-form-actions"><button className="pc-button pc-button--soft" onClick={() => setActiveTab('loyalty')}>Điểm thưởng</button><button className="pc-button pc-button--soft" onClick={() => setActiveTab('ai-chat')}>Trợ lý AI</button></div></> : content}
+  const content = activeTab === 'profile' ? <ProfileTab user={user} token={token} /> : <Dashboard user={user} token={token} activeTab={activeTab} setActiveTab={setActiveTab} onDataChange={role === 'CUSTOMER' ? setCustomerData : undefined} target={customerTarget} />;
+  if (role === 'CUSTOMER' && userRoles.length === 1) return <CustomerPortal user={user} token={token} activeTab={activeTab} setActiveTab={setActiveTab} data={customerData} onSearchSelect={target => { setCustomerTarget(target); setActiveTab(target.tab); }} onLogout={async () => { await logout(); window.location.assign('/'); }}>
+    {activeTab === 'profile' ? <><div className="pc-heading"><div><h1>Hồ sơ cá nhân</h1><p>Thông tin của bạn, luôn được cập nhật.</p></div></div>{content}</> : content}
   </CustomerPortal>;
 
   return <WorkPortal user={user} token={token} role={role} config={config} activeTab={activeTab}

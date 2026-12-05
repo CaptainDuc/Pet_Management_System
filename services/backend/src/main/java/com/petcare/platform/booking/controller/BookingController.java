@@ -35,6 +35,26 @@ public class BookingController {
 
     private final BookingService bookingService;
 
+    public record RefundRequest(
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=80) String reference,
+            @NotNull @jakarta.validation.constraints.DecimalMin(value="0", inclusive=false) java.math.BigDecimal expectedAmount,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=120) String refundReference,
+            @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=1000) String note) {}
+
+    @GetMapping("/payment-reviews")
+    @PreAuthorize("hasAuthority('booking:update') and hasAnyRole('STAFF','OWNER','ADMIN')")
+    public ApiResponse<List<com.petcare.platform.booking.service.BookingPaymentLedger.Review>> paymentReviews() {
+        return ApiResponse.ok(bookingService.paymentReviews());
+    }
+
+    @PostMapping("/{id}/record-refund")
+    @PreAuthorize("hasAuthority('booking:update') and hasAnyRole('STAFF','OWNER','ADMIN')")
+    public ApiResponse<BookingResponse> recordRefund(@AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable UUID id, @Valid @RequestBody RefundRequest request) {
+        return ApiResponse.ok(bookingService.recordRefund(principal.getId(), id, request.reference(),
+                request.expectedAmount(), request.refundReference(), request.note()));
+    }
+
     @PostMapping
     @PreAuthorize("hasAuthority('booking:create')")
     public ResponseEntity<ApiResponse<BookingResponse>> create(

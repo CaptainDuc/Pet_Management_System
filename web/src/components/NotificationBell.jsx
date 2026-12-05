@@ -1,164 +1,112 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, CheckCheck, Inbox } from 'lucide-react';
+import { ArrowRight, Bell, CheckCheck, Inbox } from 'lucide-react';
 import { notificationApi } from '../api/notifications';
 
-function formatRelative(value) {
-  if (!value) return '';
-  const date = new Date(value);
-  const diffMs = Date.now() - date.getTime();
-  const minutes = Math.floor(diffMs / 60000);
-  if (minutes < 1) return 'Vừa xong';
-  if (minutes < 60) return `${minutes} phút trước`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} giờ trước`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} ngày trước`;
-  return date.toLocaleDateString('vi-VN');
-}
+const when = value => new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' });
 
-export default function NotificationBell({ token }) {
+export default function NotificationBell({ token, onOpenAppointment }) {
   const [open, setOpen] = useState(false);
   const [unread, setUnread] = useState(0);
   const [items, setItems] = useState([]);
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const containerRef = useRef(null);
+  const buttonRef = useRef(null);
+  const currentToken = useRef(token);
+  const view = useRef({ open, page, busy });
+  currentToken.current = token;
+  view.current = { open, page, busy };
 
-  const loadUnread = async () => {
+  async function loadUnread() {
     if (!token) return;
     try {
       const data = await notificationApi.unreadCount(token);
-      setUnread(Number(data?.count || 0));
-    } catch {
-      // service tạm thời không khả dụng, giữ badge cũ
-    }
-  };
+      if (currentToken.current === token) setUnread(Number(data?.count || 0));
+    } catch { /* Keep the last known badge while the service reconnects. */ }
+  }
 
-  const loadItems = async () => {
+  async function loadItems(nextPage = 0, quiet = false) {
     if (!token) return;
-    setLoading(true);
-    setError('');
+    if (!quiet) { setLoading(true); setError(''); }
     try {
-      const page = await notificationApi.list(token, { page: 0, size: 10 });
-      setItems(page?.content || []);
-    } catch (err) {
-      setError(err.message || 'Không tải được thông báo.');
-    } finally {
-      setLoading(false);
-    }
-  };
+      const requested = quiet ? Array.from({ length: view.current.page + 1 }, (_, index) => index) : [nextPage];
+      const pages = await Promise.all(requested.map(page => notificationApi.list(token, { page, size: 20 })));
+      if (currentToken.current !== token || (quiet && view.current.busy)) return;
+      const incoming = pages.flatMap(result => result.content || []);
+      const result = pages[pages.length - 1];
+      setItems(previous => !quiet && nextPage ? [...new Map([...previous, ...incoming].map(item => [item.id, item])).values()] : incoming);
+      const loadedPage = Math.min(quiet ? view.current.page : nextPage, Math.max(0, result.totalPages - 1));
+      setPage(loadedPage); setHasMore(loadedPage + 1 < result.totalPages);
+    } catch (err) { if (currentToken.current === token) setError(err.message || 'Không tải được thông báo.'); }
+    finally { if (currentToken.current === token && !quiet) setLoading(false); }
+  }
 
   useEffect(() => {
     loadUnread();
-    const timer = setInterval(loadUnread, 30000);
-    return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const timer = setInterval(() => { loadUnread(); if (view.current.open && !view.current.busy) loadItems(0, true); }, 30000);
+    window.addEventListener('focus', loadUnread);
+    return () => { clearInterval(timer); window.removeEventListener('focus', loadUnread); };
   }, [token]);
 
-  useEffect(() => {
-    if (!open) return;
-    loadItems();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, token]);
+  useEffect(() => { if (open) { loadItems(); loadUnread(); } }, [open, token]);
 
   useEffect(() => {
-    const onClickOutside = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onClickOutside);
-    return () => document.removeEventListener('mousedown', onClickOutside);
-  }, []);
+    const outside = event => { if (containerRef.current && !containerRef.current.contains(event.target)) setOpen(false); };
+    const escape = event => { if (open && event.key === 'Escape') { setOpen(false); buttonRef.current?.focus(); } };
+    document.addEventListener('mousedown', outside); document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('mousedown', outside); document.removeEventListener('keydown', escape); };
+  }, [open]);
 
-  const handleItemClick = async (item) => {
-    if (!item.isRead) {
-      try {
+  async function mark(item) {
+    if (busy) return;
+    setBusy(true); setError('');
+    try {
+      if (!item.isRead) {
         await notificationApi.markRead(item.id, token);
-        setItems(prev => prev.map(n => n.id === item.id ? { ...n, isRead: true } : n));
-        setUnread(prev => Math.max(0, prev - 1));
-      } catch {
-        // bỏ qua lỗi đánh dấu đã đọc
+        setItems(previous => previous.map(row => row.id === item.id ? { ...row, isRead: true } : row));
+        await loadUnread();
       }
+    } catch (err) { setError(err.message || 'Chưa đánh dấu được đã đọc.'); }
+    finally { setBusy(false); }
+    if (item.appointmentId) {
+      setOpen(false);
+      if (onOpenAppointment) onOpenAppointment(item.appointmentId);
+      else window.location.assign(`/dashboard?tab=bookings&appointmentId=${encodeURIComponent(item.appointmentId)}`);
     }
-  };
+  }
 
-  const handleMarkAll = async () => {
+  async function markAll() {
+    setBusy(true); setError('');
     try {
       await notificationApi.markAllRead(token);
-      setItems(prev => prev.map(n => ({ ...n, isRead: true })));
-      setUnread(0);
-    } catch {
-      // bỏ qua lỗi
-    }
-  };
+      setItems(previous => previous.map(item => ({ ...item, isRead: true }))); await loadUnread();
+    } catch (err) { setError(err.message || 'Chưa đánh dấu được đã đọc. Vui lòng thử lại.'); }
+    finally { setBusy(false); }
+  }
 
-  return (
-    <div className="relative" ref={containerRef}>
-      <button
-        type="button"
-        onClick={() => setOpen(prev => !prev)}
-        className="relative p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition"
-        aria-label="Thông báo"
-      >
-        <Bell className="w-5 h-5" />
-        {unread > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
-            {unread > 99 ? '99+' : unread}
-          </span>
-        )}
-      </button>
-
-      {open && (
-        <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden z-[60]">
-          <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-            <h3 className="font-bold text-sm text-slate-900">Thông báo</h3>
-            <button
-              type="button"
-              onClick={handleMarkAll}
-              disabled={unread === 0}
-              className="inline-flex items-center space-x-1 text-[11px] font-semibold text-blue-600 hover:text-blue-700 disabled:text-slate-300"
-            >
-              <CheckCheck className="w-3.5 h-3.5" />
-              <span>Đọc tất cả</span>
-            </button>
-          </div>
-
-          <div className="max-h-96 overflow-y-auto">
-            {loading && (
-              <div className="py-8 text-center text-xs text-slate-500">Đang tải thông báo...</div>
-            )}
-            {!loading && error && (
-              <div className="py-8 px-4 text-center text-xs text-rose-600">{error}</div>
-            )}
-            {!loading && !error && items.length === 0 && (
-              <div className="py-10 text-center text-xs text-slate-400">
-                <Inbox className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                Chưa có thông báo nào
-              </div>
-            )}
-            {!loading && !error && items.map(item => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleItemClick(item)}
-                className={`w-full text-left px-4 py-3 border-b border-slate-50 hover:bg-slate-50 transition ${
-                  item.isRead ? 'opacity-70' : ''
-                }`}
-              >
-                <div className="flex items-start space-x-2">
-                  {!item.isRead && <span className="mt-1.5 w-2 h-2 rounded-full bg-blue-500 flex-shrink-0" />}
-                  <div className={item.isRead ? 'pl-4' : ''}>
-                    <p className="text-xs font-semibold text-slate-900">{item.title}</p>
-                    <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">{item.body}</p>
-                    <p className="text-[10px] text-slate-400 mt-1">{formatRelative(item.createdAt)}</p>
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  return <div className="relative" ref={containerRef}>
+    <button ref={buttonRef} type="button" className="pc-icon-button relative" aria-label="Thông báo" aria-expanded={open} aria-controls="notification-panel" onClick={() => setOpen(value => !value)}>
+      <Bell size={21} />{unread > 0 && <span className="absolute -top-1 -right-1 rounded-full bg-[var(--pc-navy,#273172)] text-white px-1 text-xs font-bold" aria-label={`${unread} thông báo chưa đọc`}>{unread > 99 ? '99+' : unread}</span>}
+    </button>
+    {open && <section id="notification-panel" aria-label="Danh sách thông báo" className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden z-[60]">
+      <div className="px-4 pt-4 pb-3 border-b border-slate-100 space-y-2">
+        <h2 className="font-bold">Thông báo <span className="pc-muted">({unread} chưa đọc)</span></h2>
+        <div className="flex flex-wrap items-center gap-3"><button type="button" className="pc-text-button" disabled={busy || unread === 0} onClick={markAll}><CheckCheck size={16} />Đọc tất cả</button><button type="button" className="pc-text-button" disabled={loading || busy} onClick={() => { loadItems(); loadUnread(); }}>Làm mới</button></div>
+      </div>
+      <div className="overflow-y-auto" style={{ maxHeight: 'min(24rem, calc(100dvh - 12rem))' }}>
+        {error && <p className="pc-notice m-3" role="alert">{error}</p>}
+        {!loading && !error && !items.length && <div className="p-6 text-center pc-muted"><Inbox size={28} className="mx-auto mb-3" /><p>Chưa có thông báo nào</p></div>}
+        {items.map(item => <button key={item.id} type="button" disabled={busy} onClick={() => mark(item)} className={`w-full text-left p-4 border-b border-slate-100 hover:bg-slate-50 ${item.isRead ? 'bg-white' : 'bg-sky-50'}`}>
+          <span className="block text-sm font-bold">{item.title}</span><span className="block text-sm font-normal mt-1">{item.body}</span>
+          <span className="block text-xs font-normal pc-muted mt-2">{item.isRead ? 'Đã đọc' : 'Chưa đọc'} · {when(item.createdAt)}</span>
+          {item.appointmentId && <span className="pc-text-button mt-2">Xem lịch hẹn<ArrowRight size={14} /></span>}
+        </button>)}
+        {loading && <p className="p-4 pc-muted" role="status">Đang tải thông báo…</p>}
+        {hasMore && <button type="button" className="pc-text-button w-full p-4" disabled={loading || busy} onClick={() => loadItems(page + 1)}>Xem thông báo cũ hơn</button>}
+      </div>
+    </section>}
+  </div>;
 }

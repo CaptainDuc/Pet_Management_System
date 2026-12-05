@@ -1,3 +1,4 @@
+import authStorage from './api/authStorage';
 import React, { useState, useEffect } from "react";
 import {
   Shield,
@@ -37,12 +38,12 @@ export default function AdminConsole() {
   const [activeTab, setActiveTab] = useState("auth");
 
   // Auth state
-  const [token, setToken] = useState(localStorage.getItem("accessToken") || "");
+  const [token, setToken] = useState(authStorage.getItem("accessToken") || "");
   const [refreshToken, setRefreshToken] = useState(
-    localStorage.getItem("refreshToken") || ""
+    authStorage.getItem("refreshToken") || ""
   );
   const [currentUser, setCurrentUser] = useState(
-    JSON.parse(localStorage.getItem("user") || "null")
+    JSON.parse(authStorage.getItem("user") || "null")
   );
   const [responseLog, setResponseLog] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -88,18 +89,18 @@ export default function AdminConsole() {
     setToken(authRes.accessToken);
     setRefreshToken(authRes.refreshToken);
     setCurrentUser(authRes.user);
-    localStorage.setItem("accessToken", authRes.accessToken);
-    localStorage.setItem("refreshToken", authRes.refreshToken);
-    localStorage.setItem("user", JSON.stringify(authRes.user));
+    authStorage.setItem("accessToken", authRes.accessToken);
+    authStorage.setItem("refreshToken", authRes.refreshToken);
+    authStorage.setItem("user", JSON.stringify(authRes.user));
   };
 
   const clearAuth = () => {
     setToken("");
     setRefreshToken("");
     setCurrentUser(null);
-    localStorage.removeItem("accessToken");
-    localStorage.removeItem("refreshToken");
-    localStorage.removeItem("user");
+    authStorage.removeItem("accessToken");
+    authStorage.removeItem("refreshToken");
+    authStorage.removeItem("user");
   };
 
   // Generic fetch wrapper with Bearer token

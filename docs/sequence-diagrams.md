@@ -140,56 +140,30 @@ sequenceDiagram
 
 `POST /coupons/validate` is advisory and does not consume a use. `UNIQUE(invoice_id)` prevents duplicate invoice redemption, while `per_user_limit` is enforced transactionally rather than by `UNIQUE(coupon_id, user_id)`.
 
-## 6. Vision Analysis History
+## 6. AI hỗ trợ đặt lịch
 
-> ⚠ **Chưa được triển khai.** `AiController` hiện chỉ có `POST /api/v1/ai/tips` (stub, không gọi `ai-vision`), và Core DB **chưa có** bảng `vision_analyses` (xem migration đề xuất `P-36` trong `docs/api-contracts.md`).
-> Endpoint chuẩn được chọn trong API contract là **`POST /api/v1/ai/vision/analyze`** (không phải `/api/v1/ai/vision-analyses` như trước đây). Khi triển khai phải cập nhật lại sơ đồ này cho khớp.
+AI chỉ thuộc phạm vi tìm dịch vụ, trả lời thông tin cơ sở đã công bố và gợi ý khung giờ. Không phân tích ảnh để chẩn đoán, kết luận bệnh hay đề xuất điều trị. Trạng thái triển khai thực tế của AI được ghi trong README và hợp đồng API.
 
-```mermaid
-sequenceDiagram
-    actor C as Customer
-    participant AC as AIController (Spring Boot)
-    participant OS as Object Storage
-    participant DB as PostgreSQL
-    participant V as ai-vision (FastAPI)
+## 7. Visit Summary And Vaccination
 
-    C->>AC: POST /api/v1/ai/vision-analyses image and petId
-    AC->>AC: validate ownership, MIME type and size
-    AC->>OS: store image
-    OS-->>AC: storage key and checksum
-    AC->>DB: INSERT vision_analysis PENDING
-    AC->>V: POST /analyze image
-    alt analysis succeeds
-        V-->>AC: model/version and result
-        AC->>DB: UPDATE SUCCESS and result JSON
-        AC-->>C: 201 analysis result
-    else analysis fails
-        AC->>DB: UPDATE FAILED and error
-        AC-->>C: 502 analysis failed
-    end
-```
-
-PostgreSQL stores only image metadata, ownership, model information and results. Image bytes remain in protected object storage and follow an explicit retention policy.
-
-## 7. Appointment Completion And Review
+> Luồng đích tối giản: bác sĩ hoàn tất lịch hẹn, ghi kết luận ngắn và chỉ thêm bản ghi tiêm chủng khi có thực hiện. Đây là mô tả sản phẩm, không khẳng định các API ghi y tế đã được triển khai; xem trạng thái thực tế trong `api-contracts.md`.
 
 ```mermaid
 sequenceDiagram
     actor V as Veterinarian
-    participant AC as AppointmentController
-    participant AS as AppointmentService
-    participant DB as PostgreSQL
-    participant O as NotificationOutbox
+    participant A as Appointment / Medical API
+    participant DB as Core DB
     actor C as Customer
 
-    V->>AC: PATCH /appointments/{id}/status COMPLETED
-    AC->>AS: completeAppointment(id, veterinarianId)
-    AS->>DB: persist status and status history
-    AS->>O: enqueue appointment.completed atomically
-    AS-->>V: 200 Completed
-    O-->>C: Push notification requesting review
-    C->>AC: POST /reviews with appointmentId
-    AC->>DB: verify ownership and completed status
-    AC->>DB: INSERT one review per appointment
-    AC-->>C: 201 Created
+    V->>A: Mở lịch được phân công
+    V->>A: Lưu kết luận khám ngắn
+    opt Có tiêm chủng trong buổi khám
+        V->>A: Ghi tên vắc-xin, ngày tiêm, ngày nhắc lại (nếu có)
+    end
+    V->>A: Đánh dấu lịch đã khám / hoàn tất
+    A->>DB: Lưu kết luận và bản ghi tiêm gắn với thú cưng, lịch hẹn, bác sĩ
+    A-->>V: Xác nhận hoàn tất
+    C->>A: Mở Lịch sử khám & tiêm chủng
+    A->>DB: Đọc các bản ghi thuộc thú cưng của khách
+    A-->>C: Hiển thị kết luận ngắn và thông tin tiêm đã ghi nhận
 ```

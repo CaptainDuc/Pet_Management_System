@@ -4,6 +4,7 @@ import com.petcare.platform.common.dto.ApiResponse;
 import com.petcare.platform.schedule.dto.AvailableSlotsResponse;
 import com.petcare.platform.schedule.dto.CreateScheduleRequest;
 import com.petcare.platform.schedule.dto.ScheduleResponse;
+import com.petcare.platform.schedule.dto.UpdateScheduleRequest;
 import com.petcare.platform.schedule.service.ScheduleService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -40,8 +41,7 @@ public class ScheduleController {
             @NotNull @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @NotNull Instant slotStart,
             @NotNull Instant slotEnd,
-            UUID serviceId,
-            UUID branchId
+            UUID serviceId
     ) {}
 
     @GetMapping("/attendance/me")
@@ -76,6 +76,12 @@ public class ScheduleController {
         return ApiResponse.ok(null);
     }
 
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('schedule:write')")
+    public ApiResponse<ScheduleResponse> update(@PathVariable UUID id, @Valid @RequestBody UpdateScheduleRequest body) {
+        return ApiResponse.ok(scheduleService.update(id, body));
+    }
+
     @PostMapping
     @PreAuthorize("hasAuthority('schedule:write')")
     public ResponseEntity<ApiResponse<ScheduleResponse>> create(
@@ -99,11 +105,10 @@ public class ScheduleController {
     public ResponseEntity<ApiResponse<AvailableSlotsResponse>> availableSlots(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) UUID staffId,
-            @RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) UUID serviceId,
             @RequestParam(defaultValue = "false") boolean includeBooked) {
         return ResponseEntity.ok(ApiResponse.ok(
-                scheduleService.availableSlots(date, staffId, branchId, serviceId, includeBooked)));
+                scheduleService.availableSlots(date, staffId, serviceId, includeBooked)));
     }
 
     // Lấy bác sĩ khả dụng cho một khung giờ cụ thể (sau khi khách chọn giờ)
@@ -116,8 +121,7 @@ public class ScheduleController {
                         request.date(),
                         request.slotStart(),
                         request.slotEnd(),
-                        request.serviceId(),
-                        request.branchId()
+                        request.serviceId()
                 )));
     }
 }

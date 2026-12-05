@@ -49,7 +49,7 @@ class BookingTest extends IntegrationTestBase {
         }
         assertThat(availableSlotIds(s)).containsExactlyInAnyOrderElementsOf(s.slotIds());
         assertThat(jdbc.queryForObject("select count(*) from services where name = ?", Integer.class,
-                "[DEMO] Kham thu cung - 30 phut")).isEqualTo(1);
+                "[DEMO] Kham thu cung - 30 phut")).isZero();
     }
 
     @Test
@@ -128,15 +128,16 @@ class BookingTest extends IntegrationTestBase {
     }
 
     @Test
-    void aiSuggestsOwnedPetWithoutCreatingBooking() {
+    void healthChatRoutesBookingIntentWithoutCreatingBooking() {
         Scenario s = newScenario("STAFF");
         Integer before = jdbc.queryForObject("select count(*) from bookings", Integer.class);
         ResponseEntity<String> response = send(HttpMethod.POST, "/api/v1/ai/tips", s.customer().token(),
                 Map.of("question", "Tôi muốn đặt lịch khám"));
         assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.OK);
-        JsonNode form = json(response).path("data").path("bookingForm");
-        assertThat(form.path("petId").asText()).isEqualTo(s.petId().toString());
-        assertThat(form.path("requiresConfirmation").asBoolean()).isTrue();
+        JsonNode result = json(response).path("data");
+        assertThat(result.path("mode").asText()).isEqualTo("booking");
+        assertThat(result.path("answer").asText()).contains("Đặt lịch qua chat");
+        assertThat(result.path("bookingForm").isMissingNode()).isTrue();
         assertThat(jdbc.queryForObject("select count(*) from bookings", Integer.class)).isEqualTo(before);
     }
 

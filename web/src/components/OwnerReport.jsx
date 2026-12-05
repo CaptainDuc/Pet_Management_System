@@ -49,13 +49,6 @@ export default function OwnerReport({ token }) {
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card variant="outlined" padding="md">
-          <Card.Title>Doanh thu theo chi nhánh</Card.Title>
-          {report.branches.length ? <dl className="mt-3 divide-y">{report.branches.map(branch =>
-            <div key={branch.branchId || 'unassigned'} className="flex items-baseline justify-between gap-3 py-2">
-              <dt>{branch.name}</dt><dd className="font-semibold whitespace-nowrap">{money.format(branch.revenue)}</dd>
-            </div>)}</dl> : <p className="pc-muted mt-3">Tháng này chưa có lịch ghi nhận thanh toán.</p>}
-        </Card>
-        <Card variant="outlined" padding="md">
           <Card.Title>Dịch vụ trong lịch tạo mới</Card.Title>
           {report.services.length ? <dl className="mt-3 divide-y">{report.services.map(service =>
             <div key={service.serviceId} className="flex items-baseline justify-between gap-3 py-2">

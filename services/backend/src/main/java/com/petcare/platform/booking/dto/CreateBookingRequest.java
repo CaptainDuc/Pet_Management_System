@@ -11,7 +11,6 @@ import java.util.UUID;
 @Schema(description = "Create a booking; each item selects its first slot and reserves consecutive slots for the full service duration")
 public record CreateBookingRequest(
         @NotNull UUID petId,
-        UUID branchId,
         String notes,
         String promotionCode,
         @NotEmpty @Valid List<BookingItemRequest> items

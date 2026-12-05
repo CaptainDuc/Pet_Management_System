@@ -1365,7 +1365,7 @@ breeds(id UUID PK, name VARCHAR(255) NOT NULL, species VARCHAR(100) NOT NULL, de
 | Field | Cột | Bắt buộc | Validation |
 |---|---|---|---|
 | `name` | `pets.name` | Có | `@NotBlank`; ≤ 255 |
-| `species` | `pets.species` | Có | `@NotBlank`; ≤ 100. **Là string tự do**, không phải UUID |
+| `species` | `pets.species` | Có | Chỉ `DOG` (Chó) hoặc `CAT` (Mèo), không phải UUID. Tên cũ `Dog`/`Cat`/`Chó`/`Mèo` được chuẩn hóa trước validation; loài khác trả `400` |
 | `breedId` | `pets.breed_id` | Không | UUID; `breeds` tồn tại |
 | `gender` | `pets.gender` | Không | ≤ 20. ⚠ **Không có CHECK** |
 | `dateOfBirth` | `pets.date_of_birth` | Không | `yyyy-MM-dd`; không được ở tương lai |
@@ -1404,7 +1404,9 @@ Ghi chú tên field: `PetResponse` là Java `record` với component `boolean is
 
 - **`ownerId` luôn lấy từ `@AuthenticationPrincipal`, không nhận từ request.** `CreatePetRequest` không có field `ownerId` — đúng nguyên tắc "ownership do server quyết định".
 - Không có endpoint cho staff/owner tạo pet hộ người khác.
-- ⚠ **`species` bị lưu trùng 2 nơi:** `pets.species` (string tự do) và `breeds.species` (string, khi `breedId` có giá trị). Không có FK giữa hai cột ⇒ có thể lệch dữ liệu. Nếu chấp nhận `breedId`, service **phải** kiểm tra `breeds.species == pets.species` và từ chối nếu lệch (`422 Breed does not match species`).
+- `species` chỉ nhận `DOG`/`CAT` cho cả tạo và sửa hồ sơ. Web/mobile chỉ hiển thị hai lựa chọn Chó/Mèo. Khi đổi loài, giao diện bỏ `breedId` cũ để tránh giữ giống của loài trước.
+- Migration `V30` chuẩn hóa các tên loài cũ nhận diện được và thêm CHECK cho các bản ghi mới/cập nhật. CHECK dùng `NOT VALID` để giữ nguyên dữ liệu lịch sử không xác định; chủ nuôi phải chọn lại Chó/Mèo khi sửa hồ sơ đó. Hồ sơ vẫn có thể được lưu trữ bằng soft delete. Không tự suy đoán loài từ chuỗi bị lỗi ký tự.
+- `species` vẫn được lưu ở cả `pets` và `breeds`. Kiểm tra một `breedId` tùy ý có thực sự thuộc loài được chọn vẫn là quy tắc đề xuất; chưa có API CRUD giống trong source.
 
 ### E.2 `GET /api/v1/pets`
 
@@ -1483,7 +1485,7 @@ Ghi chú tên field: `PetResponse` là Java `record` với component `boolean is
 
 ⚠ CSDL hiện tại chỉ có `breeds.species VARCHAR(100)` — **một cột text**, không có bảng tra cứu loài riêng. Vì vậy:
 - Không thể có API `/species` như `docs/erd.md` mô tả.
-- Nếu muốn quản lý loài có kiểm soát (danh sách, mô tả, icon) thì cần migration `P-11` tạo `pet_species(id, name UNIQUE, description, icon, ...)` và backfill từ `DISTINCT breeds.species UNION DISTINCT pets.species`, đồng thời `ALTER TABLE breeds ADD COLUMN species_id`, `pets ADD COLUMN species_id`.
+- Phạm vi sản phẩm hiện tại cố định hai loài `DOG`/`CAT`; DTO và migration `V30` kiểm soát giá trị, không cần bảng hay API quản lý loài riêng. `P-11` trong phần thiết kế mục tiêu cũ chưa được triển khai và không cần cho phạm vi này.
 - `GET /breeds` (đề xuất): query `species`, `search`, phân trang. Response `{ "id", "name", "species", "description", "createdAt" }`.
 
 ---
@@ -1674,7 +1676,9 @@ Cùng shape và cùng ⚠ về quyền/đóng gói với F.1. Trả `List<Vaccin
 - **Nhắc tiêm tiếp theo:** cột `next_due_date` đã đủ để tính. Endpoint `GET /api/v1/medical/pets/{petId}/vaccinations/due?before=<date>` lọc `next_due_date <= <date>`; index đề xuất `P-12`: `CREATE INDEX idx_vaccinations_next_due ON vaccinations(next_due_date) WHERE next_due_date IS NOT NULL;`
 - Event `vaccination.due` đã có routing key trong `RabbitMQQueues` và queue `vaccination.due` (Core), nhưng **chưa có publisher/consumer nào** ⇒ không được coi là hoạt động.
 
-### F.6 Prescription, Medicines, Prescription Items — **`Proposed`, cần migration**
+### F.6 Prescription, Medicines, Prescription Items — **`Proposed`, ngoài phạm vi sản phẩm hiện tại**
+
+> Đơn thuốc và danh mục thuốc không thuộc phạm vi hiện tại (chỉ ghi kết luận khám ngắn và thông tin tiêm chủng). Giữ phần dưới đây như ghi chú thiết kế cũ; không triển khai nếu chưa đổi phạm vi sản phẩm.
 
 **Kiểm tra CSDL hiện tại:** ❌ **Không có** bảng `medicines`, `prescriptions`, `prescription_items` trong bất kỳ migration nào. Vì vậy các endpoint dưới đây là **đề xuất thiết kế**, tuyệt đối không phải API khả dụng.
 
@@ -2284,20 +2288,17 @@ Business rules: phải `CONFIRMED`; `start_time <= now()` (không start trước
 
 | Bước | Hệ thống làm gì |
 |---|---|
-| 1 | Kiểm tra payment qua Payment Service (`GET /payments/by-invoice/{invoiceId}`) hoặc event `payment.completed.v1` đã nhận |
+| 1 | Core dùng sổ nhận tiền đã lưu từ `payment.received` / `payment.completed`; không đọc trực tiếp Payment DB |
 | 2a | Nếu **chưa** thanh toán → cho hủy, giải phóng slot, hoàn lượt promotion |
-| 2b | Nếu **đã** thanh toán một phần/toàn bộ → **không** tự hoàn tiền bằng cách đổi `bookings.status`. Trả `409 BOOKING_PAID_REQUIRES_REFUND` kèm `paymentId` để client chuyển sang luồng refund |
-| 3 | Client/Staff gọi `POST /payments/{id}/refunds` (M.6). Refund thành công phát event `payment.refunded.v1` |
-| 4 | Core nhận `payment.refunded.v1` → mới cho phép chuyển booking sang `CANCELLED` (hoặc thêm trạng thái `REFUNDED` nếu nghiệp vụ cần) |
+| 2b | Nếu **đã** nhận tiền → cho hủy theo quyền/thời hạn, giải phóng slot, ghi khoản chờ đối soát. Giữ trạng thái thanh toán, không tự chuyển tiền |
+| 3 | STAFF/OWNER/ADMIN kiểm tra và hoàn tiền ngoài ứng dụng, rồi ghi biên nhận qua `POST /bookings/{id}/record-refund` |
+| 4 | Core lưu người xác nhận, số tiền, tham chiếu và thời gian; chỉ đổi thanh toán thành `REFUNDED` khi khoản đã thu của lịch hủy đã được hoàn hết. Hoàn khoản chuyển dư vẫn giữ khoản thanh toán hợp lệ |
 
-```json
-{
-  "status": 409,
-  "success": false,
-  "message": "BOOKING_PAID_REQUIRES_REFUND",
-  "timestamp": "2026-10-01T10:00:00Z"
-}
-```
+Luồng hiện hành được mô tả ở [payments.md](payments.md). Danh sách xử lý là
+`GET /bookings/payment-reviews`; request ghi hoàn cần `reference`,
+`expectedAmount`, `refundReference`, `note`. Số tiền đã thay đổi hoặc xác nhận
+lặp trả 409. API hoàn qua cổng thanh toán ở M.6 là thiết kế tham khảo, chưa
+được dùng để chuyển tiền thật trong luồng này.
 
 ⚠ Core DB **không** đọc trực tiếp Payment DB. Trạng thái thanh toán được biết qua **event** đã lưu, hoặc qua **gọi HTTP** Payment Service. Core **chưa có** bảng `inbox_events` ⇒ xem `P-20`.
 
@@ -3241,7 +3242,9 @@ CREATE INDEX idx_document_chunks_embedding
 CREATE INDEX idx_documents_index_status ON documents(index_status) WHERE index_status <> 'INDEXED';
 ```
 
-### L.5 Vision — **`Proposed`, chưa có endpoint lẫn bảng**
+### L.5 Vision — **`Proposed`, ngoài phạm vi sản phẩm hiện tại**
+
+> Phân tích ảnh, nhận diện bất thường hoặc chẩn đoán bằng AI không thuộc phạm vi. Giữ phần dưới đây như ghi chú thiết kế cũ; không triển khai nếu chưa đổi phạm vi sản phẩm.
 
 | Method | Path | Trạng thái |
 |---|---|---|
@@ -3253,7 +3256,7 @@ CREATE INDEX idx_documents_index_status ON documents(index_status) WHERE index_s
 
 Hệ thống có service `ai/vision` (FastAPI stub, port 8003) với `POST /analyze` nhận `multipart/form-data` field `file` và trả `{ "filename", "breed_detected", "confidence", "anomalies" }`. `AiService` **không** gọi tới nó.
 
-> **Lưu ý về đường dẫn:** `docs/sequence-diagrams.md` §6 dùng `POST /api/v1/ai/vision-analyses`. Contract này chọn `POST /api/v1/ai/vision/analyze` làm đường dẫn chuẩn (khớp cấu trúc `/ai/{module}/{action}` hiện có và tên route của AI service). Khi endpoint được triển khai phải cập nhật `sequence-diagrams.md` cho khớp.
+> Đường dẫn `/api/v1/ai/vision/analyze` chỉ là đề xuất lịch sử. Luồng này nằm ngoài phạm vi sản phẩm hiện tại và không được triển khai nếu chưa được duyệt lại.
 
 **`POST /api/v1/ai/vision/analyze` — Request (đề xuất)**
 

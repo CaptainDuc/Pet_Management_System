@@ -20,9 +20,6 @@ public class Staff extends BaseEntity {
     @Column(name = "user_id", nullable = false)
     private UUID userId;
 
-    @Column(name = "branch_id")
-    private UUID branchId;
-
     @Column(length = 100)
     private String position;
 

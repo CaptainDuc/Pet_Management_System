@@ -13,17 +13,19 @@ import java.util.UUID;
 
 public interface TimeSlotRepository extends JpaRepository<TimeSlot, UUID> {
 
+    @Query("select count(i) > 0 from BookingItem i join TimeSlot t on t.id = i.timeSlotId where t.scheduleId = :scheduleId")
+    boolean hasBookingHistory(UUID scheduleId);
+
     interface Candidate {
         UUID getSlotId();
         UUID getScheduleId();
         UUID getStaffId();
         String getStaffName();
-        UUID getBranchId();
     }
 
     @Query("""
-            select t.id as slotId, s.id as scheduleId, st.id as staffId, u.fullName as staffName,
-                   st.branchId as branchId from TimeSlot t join Schedule s on s.id = t.scheduleId
+            select t.id as slotId, s.id as scheduleId, st.id as staffId, u.fullName as staffName
+            from TimeSlot t join Schedule s on s.id = t.scheduleId
             join Staff st on st.id = s.staffId join User u on u.id = st.userId
             join CareService c on c.id = :serviceId and c.active = true
             """ + StaffRepository.SERVICE_SKILL_JOIN + """

@@ -26,7 +26,7 @@ FROM users u WHERE s.user_id = u.id AND u.email IN (
     'vet.c.test@petcare.invalid', 'vet.d.test@petcare.invalid');
 
 UPDATE pets p SET name = CASE WHEN u.email = 'customer.test@petcare.invalid' THEN 'Bông' ELSE 'Milo' END,
-                  species = 'Chó', updated_at = NOW()
+                  species = 'DOG', updated_at = NOW()
 FROM users u WHERE p.owner_id = u.id
     AND ((u.email = 'customer.test@petcare.invalid' AND p.name = 'ss')
       OR (u.email = 'customer.flow.test@petcare.invalid' AND p.name = 'Flow Test Pet'));
