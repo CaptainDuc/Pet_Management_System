@@ -140,9 +140,6 @@ public class BookingService {
             }
             Staff staff = staffRepository.findBookable(staffId, service.getId())
                     .orElseThrow(() -> new BusinessException("Nhân viên không thể nhận dịch vụ này."));
-            if (request.branchId() != null && !request.branchId().equals(staff.getBranchId())) {
-                throw new BusinessException("Staff does not belong to this branch");
-            }
             List<TimeSlot> window = SlotWindow.covering(
                     timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(List.of(schedule.getId())),
                     slot, service.getDurationMinutes());
@@ -156,7 +153,7 @@ public class BookingService {
             List<UUID> ids = window.stream().map(TimeSlot::getId).toList();
             if (!walkIn && preference == null && request.items().size() == 1) {
                 // Lock whole windows before choosing: simultaneous requests can use different clinicians at the same hour.
-                var chosen = windowsAt(slot, staff.getBranchId(), service.getId(), service.getDurationMinutes(), Set.of())
+                var chosen = windowsAt(slot, service.getId(), service.getDurationMinutes(), Set.of())
                         .stream().filter(w -> scheduleRepository.lockForBooking(w.scheduleId()).orElseThrow().isAvailable())
                         .filter(w -> timeSlotRepository.lockFreeSlots(w.ids()).size() == w.ids().size())
                         .findFirst().orElseThrow(() -> new ConflictException("SLOT_ALREADY_BOOKED"));
@@ -186,7 +183,6 @@ public class BookingService {
         Booking booking = new Booking();
         booking.setCustomerId(customerId);
         booking.setPetId(request.petId());
-        booking.setBranchId(request.branchId());
         booking.setNotes(request.notes());
         booking.setTotalAmount(subtotal);
         booking = bookingRepository.save(booking);
@@ -639,7 +635,7 @@ public class BookingService {
     }
 
     private record MoveContext(BookingItem item, Set<UUID> held, int minutes,
-                               UUID branchId, List<TimeSlot> otherSlots) {}
+                               List<TimeSlot> otherSlots) {}
 
     private MoveContext prepareMove(Booking booking, UUID userId, UUID itemId) {
         boolean operator = isClinicSide() && SecurityUtils.hasPermission("booking:update");
@@ -666,13 +662,11 @@ public class BookingService {
                 .mapToLong(s -> Duration.between(s.getStartTime(), s.getEndTime()).toMinutes()).sum());
         List<UUID> otherIds = items.stream().filter(i -> !i.getId().equals(itemId))
                 .flatMap(i -> reservedSlots(i).stream()).toList();
-        UUID branchId = booking.getBranchId();
-        if (branchId == null) branchId = reservedBranch(original.getFirst());
-        return new MoveContext(item, held, minutes, branchId, timeSlotRepository.findAllById(otherIds));
+        return new MoveContext(item, held, minutes, timeSlotRepository.findAllById(otherIds));
     }
 
     private AvailableSlotsResponse choices(MoveContext move, LocalDate date, UUID staffId) {
-        var result = scheduleService.availableSlots(date, staffId, move.branchId(), move.item().getServiceId(),
+        var result = scheduleService.availableSlots(date, staffId, move.item().getServiceId(),
                 false, move.minutes(), move.held());
         List<StaffSlots> staff = new ArrayList<>();
         for (StaffSlots group : result.staff()) {
@@ -681,7 +675,7 @@ public class BookingService {
                             slot.startTime().toInstant().isBefore(other.getEndTime())
                             && slot.endTime().toInstant().isAfter(other.getStartTime()))).toList();
             if (!slots.isEmpty()) staff.add(new StaffSlots(group.staffId(), group.scheduleId(), group.staffName(),
-                    group.branchId(), group.branchName(), group.workStart(), group.workEnd(), slots));
+                    group.workStart(), group.workEnd(), slots));
         }
         return new AvailableSlotsResponse(date, result.timezone(), staff);
     }
@@ -754,17 +748,11 @@ public class BookingService {
                         "booking.rescheduled".equals(type) ? changed.staffName() : reason));
     }
 
-    private UUID reservedBranch(TimeSlot slot) {
-        return scheduleRepository.findById(slot.getScheduleId()).flatMap(s -> staffRepository.findById(s.getStaffId()))
-                .map(Staff::getBranchId).orElse(null);
-    }
-
     private record Window(UUID slotId, UUID scheduleId, UUID staffId, String name, List<UUID> ids) {}
     public record WorkerOption(UUID slotId, UUID staffId, String name) {}
 
-    private List<Window> windowsAt(TimeSlot first, UUID branch, UUID serviceId, int minutes, Set<UUID> held) {
-        var candidates = timeSlotRepository.candidates(first.getStartTime(), serviceId).stream()
-                .filter(c -> Objects.equals(branch, c.getBranchId())).toList();
+    private List<Window> windowsAt(TimeSlot first, UUID serviceId, int minutes, Set<UUID> held) {
+        var candidates = timeSlotRepository.candidates(first.getStartTime(), serviceId).stream().toList();
         if (candidates.isEmpty()) return List.of();
         var ordered = timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(
                 candidates.stream().map(c -> c.getScheduleId()).distinct().toList()).stream()
@@ -794,8 +782,7 @@ public class BookingService {
         var held = reservedSlots(item);
         int minutes = Math.toIntExact(timeSlotRepository.findAllById(held).stream()
                 .mapToLong(t -> Duration.between(t.getStartTime(), t.getEndTime()).toMinutes()).sum());
-        UUID branch = booking.getBranchId() == null ? reservedBranch(start) : booking.getBranchId();
-        return windowsAt(start, branch, item.getServiceId(), minutes, held);
+        return windowsAt(start, item.getServiceId(), minutes, held);
     }
 
     @Transactional(readOnly = true)
@@ -913,8 +900,8 @@ public class BookingService {
                     }).toList();
             Promotion promotion = b.getPromotionId() == null ? null : promotions.get(b.getPromotionId());
             return new BookingResponse(b.getId(), b.getCustomerId(), customers.get(b.getCustomerId()),
-                    b.getPetId(), pets.get(b.getPetId()), b.getBranchId(),
-                    b.getPromotionId(), promotion == null ? null : promotion.getCode(),
+                    b.getPetId(), pets.get(b.getPetId()), b.getPromotionId(),
+                    promotion == null ? null : promotion.getCode(),
                     b.getStatus().name(), b.getTotalAmount(), b.getDiscountAmount(),
                     b.getPaymentStatus().name(), b.getPaymentMethod(), b.getPaidAt(),
                     b.getStaffNote(), b.getNotes(), itemResponses,

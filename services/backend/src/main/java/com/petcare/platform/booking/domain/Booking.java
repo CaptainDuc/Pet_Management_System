@@ -27,9 +27,6 @@ public class Booking extends BaseEntity {
     @Column(name = "pet_id", nullable = false)
     private UUID petId;
 
-    @Column(name = "branch_id")
-    private UUID branchId;
-
     @Column(name = "promotion_id")
     private UUID promotionId;
 

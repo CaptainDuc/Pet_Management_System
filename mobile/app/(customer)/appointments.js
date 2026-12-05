@@ -86,7 +86,7 @@ export default function Appointments() {
     try {
       const result = await api.get(`/bookings/${booking.id}/items/${item.id}/slots`, { params: { date: day } });
       setOptions((result?.staff || []).flatMap(group => (group.slots || []).filter(slot => slot.available)
-        .map(slot => ({ ...slot, staffName: group.staffName, branchId: group.branchId, branchName: group.branchName }))));
+        .map(slot => ({ ...slot, staffName: group.staffName }))));
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   };
@@ -112,7 +112,7 @@ export default function Appointments() {
   const groups = groupAppointments(bookings, now);
   const movingItem = selected?.items?.find(item => item.id === movingItemId);
   const editableItems = (selected?.items || []).filter(item => item.timeSlotId && canChangeAppointmentItem(selected, item, now));
-  const keyFor = slot => `${slot.startTime}/${slot.branchId || ''}`;
+  const keyFor = slot => slot.startTime;
   const times = [...new Map(options.map(slot => [keyFor(slot), slot])).values()];
   const list = items => items.map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`Xem lịch hẹn của ${item.petName || 'bé cưng'}`} onPress={() => { setSelected(item); setMovingItemId(''); setOptions([]); setError(''); }} style={({ pressed }) => [S.card, { gap: 12 }, pressed && { backgroundColor: C.selected }]}>
     <Badge title={bookingStatusLabel(item.status)} tone={item.status === 'PENDING' ? 'warm' : ['CANCELLED', 'NO_SHOW'].includes(item.status) ? 'muted' : 'blue'} />
@@ -153,7 +153,7 @@ export default function Appointments() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{Array.from({ length: 14 }, (_, index) => { const d = new Date(); d.setDate(d.getDate() + index); const day = localDate(d); return <Choice key={day} title={`${day.slice(8)}/${day.slice(5, 7)}`} disabled={busy} selected={date === day} onPress={() => { setDate(day); showOptions(selected, movingItem, day); }} />; })}</View>
         {busy ? <Message loading /> : options.length ? <>
           <Text style={S.label}>Chọn giờ phù hợp</Text>
-          {times.map(slot => <Choice key={keyFor(slot)} title={dateLabel(slot.startTime)} detail={slot.branchName} selected={timeKey === keyFor(slot)} onPress={() => { setTimeKey(keyFor(slot)); setNewSlot(null); }} />)}
+          {times.map(slot => <Choice key={keyFor(slot)} title={dateLabel(slot.startTime)} selected={timeKey === keyFor(slot)} onPress={() => { setTimeKey(keyFor(slot)); setNewSlot(null); }} />)}
           {timeKey ? <><Text style={S.label}>Chọn người phụ trách</Text>{options.filter(slot => keyFor(slot) === timeKey).map(slot =>
             <Choice key={slot.slotId} title={slot.staffName || 'Người phụ trách'} selected={newSlot?.slotId === slot.slotId} onPress={() => setNewSlot(slot)} />)}</> : null}
         </> : <Text style={S.body}>Chọn ngày để xem giờ còn trống.</Text>}

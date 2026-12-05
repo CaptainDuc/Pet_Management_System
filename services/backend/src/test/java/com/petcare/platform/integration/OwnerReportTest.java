@@ -61,7 +61,8 @@ class OwnerReportTest extends IntegrationTestBase {
         assertThat(paid.at("/ratings/count").asLong()).isEqualTo(before.at("/ratings/count").asLong() + 1);
         assertThat(paid.path("services")).isEqualTo(before.path("services"));
         assertThat(unpaid.path("services").findValuesAsText("serviceId")).contains(s.serviceId().toString());
-        assertThat(paid.path("branches").findValuesAsText("name")).contains("Chưa ghi nhận chi nhánh");
+        // Single-location clinic: no branches in report
+        assertThat(paid.path("branches").isMissingNode()).isTrue();
 
         jdbc.update("update bookings set payment_status='REFUNDED' where id=?", id);
         assertThat(report(owner).path("totalRevenue")).isEqualTo(before.path("totalRevenue"));

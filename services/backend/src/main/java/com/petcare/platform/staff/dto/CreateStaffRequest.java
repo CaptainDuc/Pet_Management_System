@@ -9,7 +9,6 @@ import java.util.UUID;
 @Schema(description = "Create a staff profile for an existing user")
 public record CreateStaffRequest(
         @NotNull UUID userId,
-        UUID branchId,
         @Size(max = 100) String position,
         String bio
 ) {}

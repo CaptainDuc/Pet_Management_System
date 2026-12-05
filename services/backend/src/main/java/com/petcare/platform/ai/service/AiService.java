@@ -197,7 +197,6 @@ public class AiService {
         form.put("serviceName", service.getName());
         form.put("date", parsePreferredDate(question).toString());
         form.put("note", question);
-        form.put("branchId", null);
         form.put("estimatedPrice", service.getBasePrice());
         form.put("durationMinutes", service.getDurationMinutes());
         form.put("requiresConfirmation", true);

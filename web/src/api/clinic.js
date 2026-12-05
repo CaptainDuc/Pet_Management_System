@@ -76,6 +76,8 @@ async function listAll(endpoint, token) {
 }
 
 export const clinicApi = {
+  bookingChat: (token, body) => request('/ai/booking-chat', { token, method: 'POST', body }),
+  getBookingChat: (id, token) => request(`/ai/booking-chat/${id}`, { token }),
   paymentReviews: token => request('/bookings/payment-reviews', { token }),
   recordRefund: (id, token, body) => request(`/bookings/${id}/record-refund`, { token, method: 'POST', body }),
   publicReviews: () => request('/reviews/public'),
@@ -89,10 +91,6 @@ export const clinicApi = {
   },
   doctorRoster(token) {
     return request('/staff/doctors', { token });
-  },
-
-  staffBranches(token) {
-    return listAll('/branches', token);
   },
 
   createStaffProfile(body, token) {

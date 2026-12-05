@@ -31,9 +31,9 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
   const [member, setMember] = useState(null);
   const [memberError, setMemberError] = useState('');
   const service = services.find(item => item.id === serviceId);
-  const sameTime = (a, b) => a && b && a.startTime === b.startTime && a.branchId === b.branchId;
+  const sameTime = (a, b) => a && b && a.startTime === b.startTime;
   const doctors = slot ? slots.filter(s => sameTime(s, slot)) : [];
-  const times = walkInCustomerId ? slots : [...new Map(slots.map(s => [`${s.branchId || ''}/${s.startTime}`, s])).values()]
+  const times = walkInCustomerId ? slots : [...new Map(slots.map(s => [s.startTime, s])).values()]
     .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
   const pet = pets.find(item => item.id === petId);
   const discount = promotion?.checkedCode === code.trim() && promotion.checkedServiceId === serviceId && promotion.valid ? promotion : null;
@@ -69,7 +69,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
     clinicApi.availableSlots({ date, serviceId }, token).then(data => {
       if (alive) setSlots((data?.staff || []).flatMap(group => (group.slots || [])
         .filter(item => item.available && new Date(item.startTime) > new Date())
-        .map(item => ({ ...item, staffId: group.staffId, staffName: group.staffName, branchId: group.branchId, branchName: group.branchName }))));
+        .map(item => ({ ...item, staffId: group.staffId, staffName: group.staffName }))));
     }).catch(err => { if (alive) setError(err.message); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
@@ -84,12 +84,12 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
     setDoctorsLoading(true);
     const slotStart = new Date(slot.startTime).toISOString();
     const slotEnd = new Date(slot.endTime).toISOString();
-    clinicApi.availableDoctors({ date, slotStart, slotEnd, serviceId, branchId: slot.branchId }, token).then(data => {
+    clinicApi.availableDoctors({ date, slotStart, slotEnd, serviceId }, token).then(data => {
       if (alive) setAvailableDoctors(data || []);
     }).catch(err => { if (alive) setError(err.message); })
       .finally(() => { if (alive) setDoctorsLoading(false); });
     return () => { alive = false; };
-  }, [slot?.startTime, slot?.endTime, slot?.branchId, serviceId, date, token]);
+  }, [slot?.startTime, slot?.endTime, serviceId, date, token]);
 
   async function applyPromotion(selectedCode = code) {
     if (!selectedCode.trim() || checking) return;
@@ -115,7 +115,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
     setError('');
     try {
       const payload = {
-        petId, branchId: slot.branchId || null, notes: notes.trim() || null, promotionCode: code.trim() || null,
+        petId, notes: notes.trim() || null, promotionCode: code.trim() || null,
         items: [{ serviceId, timeSlotId: slot.slotId, ...(walkInCustomerId
           ? { staffId: slot.staffId } : { preferredStaffId: preference || null }) }],
       };
@@ -142,7 +142,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
       {step === 1 && <>
         <p className="pc-muted">{pet?.name} · {service?.name} · {service?.durationMinutes} phút</p>
         <label className="pc-field">Ngày bạn muốn đến<input type="date" name="bookingDate" disabled={Boolean(walkInCustomerId)} min={localDate()} required value={date} onChange={event => { setError(''); setDate(event.target.value); }} /></label>
-        <div><p className="pc-field mb-3">Chọn giờ phù hợp</p>{loading ? <p className="pc-muted" role="status">Đang tìm khung giờ trống...</p> : times.length === 0 ? <div className="pc-empty"><CalendarDays /><h3>Ngày này chưa có giờ trống</h3><p>Bạn thử chọn một ngày khác hoặc gọi phòng khám nhé.</p><button type="button" className="pc-text-button" onClick={() => setRetry(value => value + 1)}><RefreshCw size={15} />Tải lại khung giờ</button></div> : <div className="pc-slot-grid">{times.map(item => <button type="button" key={item.slotId} className="pc-choice" aria-pressed={walkInCustomerId ? slot?.slotId === item.slotId : Boolean(sameTime(slot, item))} onClick={() => { setPreference(''); setSlot(item); }}>{formatTime(item.startTime)} – {formatTime(item.endTime)}{item.branchName && <small>{item.branchName}</small>}{walkInCustomerId && item.staffName && <small>{item.staffName}</small>}</button>)}</div>}</div>
+        <div><p className="pc-field mb-3">Chọn giờ phù hợp</p>{loading ? <p className="pc-muted" role="status">Đang tìm khung giờ trống...</p> : times.length === 0 ? <div className="pc-empty"><CalendarDays /><h3>Ngày này chưa có giờ trống</h3><p>Bạn thử chọn một ngày khác hoặc gọi phòng khám nhé.</p><button type="button" className="pc-text-button" onClick={() => setRetry(value => value + 1)}><RefreshCw size={15} />Tải lại khung giờ</button></div> : <div className="pc-slot-grid">{times.map(item => <button type="button" key={item.slotId} className="pc-choice" aria-pressed={walkInCustomerId ? slot?.slotId === item.slotId : Boolean(sameTime(slot, item))} onClick={() => { setPreference(''); setSlot(item); }}>{formatTime(item.startTime)} – {formatTime(item.endTime)}{walkInCustomerId && item.staffName && <small>{item.staffName}</small>}</button>)}</div>}</div>
 
         {!walkInCustomerId && slot && (
           <div className="mt-4">
@@ -191,7 +191,6 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
                       </span>
                       <div>
                         <strong>{doc.staffName}</strong>
-                        {doc.branchName && <div className="text-xs text-slate-500">{doc.branchName}</div>}
                         <div className="text-xs text-slate-400">Ca: {formatTime(`${date}T${doc.shiftStart}:00`)} – {formatTime(`${date}T${doc.shiftEnd}:00`)}</div>
                       </div>
                     </div>
@@ -206,7 +205,6 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
         <dl className="pc-summary">
           <div><dt>Thú cưng</dt><dd>{pet?.name}</dd></div><div><dt>Dịch vụ</dt><dd>{service?.name}</dd></div>
           <div><dt>Buổi hẹn</dt><dd>{slot && new Date(slot.startTime).toLocaleDateString('vi-VN')} · {slot && formatTime(slot.startTime)}</dd></div>
-          {slot?.branchName && <div><dt>Chi nhánh</dt><dd>{slot.branchName}</dd></div>}
           {!walkInCustomerId && <div><dt>Bác sĩ mong muốn</dt><dd>{preference ? slot?.staffName : 'Để phòng khám sắp xếp'}</dd></div>}
           <div><dt>Thời lượng</dt><dd>{service?.durationMinutes} phút</dd></div><div><dt>Giá dịch vụ</dt><dd>{formatMoney(service?.basePrice)}</dd></div>
           {discount && <div><dt>Ưu đãi</dt><dd>−{formatMoney(discount.discountAmount)}</dd></div>}

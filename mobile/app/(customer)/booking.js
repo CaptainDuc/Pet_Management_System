@@ -85,8 +85,8 @@ export default function Booking() {
     api.get('/schedules/slots/available', { params: { date, serviceId } }).then(result => {
       if (!active) return;
       const all = (result?.staff || []).flatMap(group => (group.slots || []).filter(item => item.available && new Date(item.startTime) > new Date())
-        .map(item => ({ ...item, branchId: group.branchId, branchName: group.branchName })));
-      setTimes([...new Map(all.map(item => [`${item.branchId}/${item.startTime}`, item])).values()].sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime)));
+        .map(item => ({ ...item })));
+      setTimes([...new Map(all.map(item => [item.startTime, item])).values()].sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime)));
     }).catch(err => { if (active) setError(err.message); }).finally(() => { if (active) setSlotsLoading(false); });
     return () => { active = false; };
   }, [date, serviceId, retry]);
@@ -94,7 +94,7 @@ export default function Booking() {
     setDoctors([]); setDoctorId('');
     if (!slot) return;
     let active = true; setDoctorsLoading(true);
-    api.get('/schedules/doctors/available', { params: { date, serviceId, branchId: slot.branchId, slotStart: new Date(slot.startTime).toISOString(), slotEnd: new Date(slot.endTime).toISOString() } })
+    api.get('/schedules/doctors/available', { params: { date, serviceId, slotStart: new Date(slot.startTime).toISOString(), slotEnd: new Date(slot.endTime).toISOString() } })
       .then(result => { if (active) setDoctors(rows(result)); })
       .catch(err => { if (active) setError(err.message); })
       .finally(() => { if (active) setDoctorsLoading(false); });
@@ -114,7 +114,7 @@ export default function Booking() {
     if (code.trim() && !promotion?.valid) return setError('Vui lòng kiểm tra mã ưu đãi trước khi đặt lịch.');
     setBusy(true); setError('');
     try {
-      const created = await api.post('/bookings', { petId, branchId: slot.branchId || null, notes: notes.trim() || null,
+      const created = await api.post('/bookings', { petId, notes: notes.trim() || null,
         promotionCode: code.trim() || null, items: [{ serviceId, timeSlotId: slot.slotId, preferredStaffId: doctorId || null }] });
       setSlot(null); setDoctorId(''); setCode(''); setPromotion(null); setStep(0);
       router.replace({ pathname: '/(customer)/appointments', params: { createdBookingId: created.id } });
@@ -153,7 +153,6 @@ export default function Booking() {
         {!slotsLoading && !!times.length && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {times.map(item => <Pressable key={item.slotId} accessibilityRole="radio" aria-checked={slot?.slotId === item.slotId} onPress={() => setSlot(item)} style={[S.chip, slot?.slotId === item.slotId && S.chipSelected]}>
             <Text style={S.label}>{new Date(item.startTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</Text>
-            {item.branchName ? <Text style={S.body}>{item.branchName}</Text> : null}
           </Pressable>)}
         </View>}
         {slot && <><Text style={S.heading}>Người phụ trách (tùy chọn)</Text><Message loading={doctorsLoading} empty={!doctorsLoading && !doctors.length ? 'Chưa có người phụ trách để chọn theo giờ này. Cơ sở sẽ sắp xếp cho bé.' : null} />

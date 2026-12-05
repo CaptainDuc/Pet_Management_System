@@ -12,7 +12,6 @@ public record BookingResponse(
         String customerName,
         UUID petId,
         String petName,
-        UUID branchId,
         UUID promotionId,
         String promotionCode,
         String status,

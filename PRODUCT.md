@@ -32,7 +32,7 @@ The only pet care brand in HCM combining **5-star spa/hotel standards**, **30-mi
 
 ## Operating Context
 
-- Physical clinic: 8:00–20:00 daily, hotline 0898 520 760
+- Physical clinic: 8:00–16:30 daily, hotline 0898 520 760
 - Home service radius: ~30 min travel, booked via same portal
 - Staff workflows: receptionist confirms bookings → vet performs service → invoice generated → payment (cash/VietQR) → loyalty points awarded → review requested
 - Customer rituals: book → get reminder → visit/home-service → pay → earn points → redeem vouchers → review

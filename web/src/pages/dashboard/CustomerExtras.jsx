@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Award, CheckCircle2, Sparkles, Send, RefreshCw, Gift } from 'lucide-react';
-import { Card, Input, Button } from '../../design-system/components';
-import AiMessageText from '../../components/AiMessageText';
+import React, { useState, useEffect } from 'react';
+import { Award, CheckCircle2, RefreshCw, Gift } from 'lucide-react';
+
+import BookingChat from '../../components/BookingChat';
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 
-export default function CustomerExtras({ user, token, activeTab, onApiLog, onBookingSuggestion }) {
+export default function CustomerExtras({ user, token, activeTab, onApiLog }) {
   // Loyalty state
   const [loyaltyData, setLoyaltyData] = useState({
     points: 0,
@@ -20,27 +20,6 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
   const [loyaltyLoading, setLoyaltyLoading] = useState(false);
   const [loyaltyError, setLoyaltyError] = useState('');
   const [loyaltyLoaded, setLoyaltyLoaded] = useState(false);
-
-  // AI Chat state
-  const [aiMessages, setAiMessages] = useState([
-    {
-      sender: 'ai',
-      text: 'Chào bạn! Mình có thể giúp tìm dịch vụ, xem thông tin cơ sở và gợi ý một buổi hẹn chăm sóc phù hợp cho bé.'
-    }
-  ]);
-  const [aiInput, setAiInput] = useState('');
-  const [aiLoading, setAiLoading] = useState(false);
-  const chatRef = useRef(null);
-  const followChat = useRef(true);
-  useEffect(() => {
-    const pane = chatRef.current;
-    if (!pane) return;
-    const follow = () => { if (followChat.current) pane.scrollTop = pane.scrollHeight; };
-    follow();
-    const observer = new ResizeObserver(follow);
-    observer.observe(pane);
-    return () => observer.disconnect();
-  }, [aiMessages, aiLoading, activeTab]);
 
   // Fetch Loyalty from backend /api/v1/loyalty/me
   const fetchLoyalty = async () => {
@@ -119,48 +98,6 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
   };
 
   useEffect(() => { if (activeTab === "loyalty") fetchLoyalty(); }, [activeTab, token]);
-  // Handle AI Chat submission
-  const handleSendAi = async (customPrompt) => {
-    const q = customPrompt || aiInput;
-    if (!q.trim() || aiLoading) return;
-    followChat.current = true;
-
-    const userMsg = { sender: 'user', text: q };
-    setAiMessages(prev => [...prev, userMsg]);
-    if (!customPrompt) setAiInput('');
-    setAiLoading(true);
-
-    try {
-      const res = await fetch(`${API_BASE}/ai/tips`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({ question: q })
-      });
-      const data = await res.json();
-      if (onApiLog) onApiLog({ status: res.status, data });
-
-      if (!res.ok || data?.success === false) throw new Error(data?.message || 'Không kết nối được hệ thống tư vấn. Bạn thử lại sau nhé.');
-      const result = data?.data || data;
-      setAiMessages(prev => [...prev, {
-        sender: 'ai', text: result.answer || result.tip || result.response || 'AI chưa có câu trả lời. Bạn thử lại sau nhé.',
-        bookingForm: result.status === 'error' ? null : result.bookingForm,
-      }]);
-    } catch (err) {
-      setAiMessages(prev => [
-        ...prev,
-        {
-          sender: 'ai',
-          text: err.message || 'Không kết nối được hệ thống tư vấn. Bạn thử lại sau nhé.'
-        }
-      ]);
-    } finally {
-      setAiLoading(false);
-    }
-  };
-
   return (<div className="space-y-6">
       {/* TAB 3: TÍCH ĐIỂM & HẠNG THÀNH VIÊN */}
       {activeTab === 'loyalty' && <>
@@ -173,115 +110,7 @@ export default function CustomerExtras({ user, token, activeTab, onApiLog, onBoo
       </>}
 
       {/* TAB 4: TRỢ LÝ AI THÚ Y */}
-      {activeTab === 'ai-chat' && (
-        <div className="space-y-4">
-          <Card variant="outlined" padding="lg" className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 rounded-xl bg-[var(--gradient-brand-reverse)] text-white flex items-center justify-center font-bold text-base shadow-[var(--shadow-sm)]">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <div>
-                <Card.Title className="text-base font-bold text-slate-900">Trợ lý đặt lịch Pet Service</Card.Title>
-                <Card.Description className="text-xs text-slate-500">
-                  Tìm dịch vụ, tham khảo giá và gợi ý lịch hẹn
-                </Card.Description>
-              </div>
-            </div>
-          </Card>
-
-          <Card variant="outlined" className="flex flex-col h-[520px] overflow-hidden">
-            {/* Quick Questions */}
-            <div className="p-3 border-b border-slate-100 bg-slate-50/70 flex items-center space-x-2 overflow-x-auto text-xs">
-              <span className="text-slate-400 flex-shrink-0 font-medium">Gợi ý câu hỏi:</span>
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => handleSendAi('Tôi muốn đặt Combo cơ bản cho chó, dịch vụ gồm những gì?')}
-                className="whitespace-nowrap"
-              >
-                Combo chăm sóc
-              </Button>
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => handleSendAi('Có dịch vụ tắm vệ sinh cho mèo không?')}
-                className="whitespace-nowrap"
-              >
-                Tắm vệ sinh cho mèo
-              </Button>
-              <Button
-                variant="ghost"
-                size="xs"
-                onClick={() => handleSendAi('Tôi cần chuẩn bị gì khi đưa thú cưng đến sử dụng dịch vụ?')}
-                className="whitespace-nowrap"
-              >
-                Chuẩn bị cho buổi hẹn
-              </Button>
-            </div>
-
-            {/* Chat Messages */}
-            <div ref={chatRef} onScroll={event => { const node = event.currentTarget; followChat.current = node.scrollHeight - node.scrollTop - node.clientHeight < 80; }} className="flex-1 p-4 overflow-y-auto space-y-3.5 text-xs" aria-live="polite">
-              {aiMessages.map((msg, idx) => (
-                <div
-                  key={idx}
-                  className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div
-                    className={`max-w-[85%] rounded-[var(--radius-card-lg)] p-3.5 leading-relaxed shadow-[var(--shadow-sm)] ${msg.sender === 'user'
-                      ? 'bg-[var(--color-role-customer-main)] text-white'
-                      : 'bg-[var(--color-neutral-100)] text-[var(--color-fg-primary)] border border-[var(--color-bd-light)]'
-                      }`}
-                  >
-                    {msg.sender === 'ai' && (
-                      <div className="flex items-center space-x-1.5 text-blue-600 font-semibold mb-1">
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Pet Service</span>
-                      </div>
-                    )}
-                    {msg.sender === 'ai' ? <AiMessageText text={msg.text} /> : <p className="whitespace-pre-wrap">{msg.text}</p>}
-                    {msg.bookingForm && onBookingSuggestion && <button className="pc-button pc-button--soft pc-button--small mt-3" onClick={() => onBookingSuggestion(msg.bookingForm)}>Kiểm tra lịch AI đề xuất</button>}
-                  </div>
-                </div>
-              ))}
-              {aiLoading && (
-                <div className="flex justify-start">
-                  <div className="bg-[var(--color-neutral-100)] text-[var(--color-fg-tertiary)] rounded-[var(--radius-card-lg)] p-3 text-xs flex items-center space-x-2">
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--color-role-customer-main)]" />
-                    <span>Đang tìm thông tin dịch vụ cho bạn...</span>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Chat Input */}
-            <div className="p-3 border-t border-slate-200 bg-white">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleSendAi();
-                }}
-                className="flex items-center space-x-2"
-              >
-                <Input
-                  placeholder="Bạn muốn tìm dịch vụ hoặc đặt lịch nào?"
-                  value={aiInput}
-                  onChange={e => setAiInput(e.target.value)}
-                  className="flex-1"
-                  size="sm"
-                />
-                <Button
-                  type="submit"
-                  disabled={!aiInput.trim() || aiLoading}
-                  size="sm"
-                  leftIcon={<Send className="w-3.5 h-3.5" />}
-                >
-                  Gửi
-                </Button>
-              </form>
-            </div>
-          </Card>
-        </div>
-      )}
+      {activeTab === 'ai-chat' && <BookingChat user={user} token={token} />}
     </div>
   );
 }

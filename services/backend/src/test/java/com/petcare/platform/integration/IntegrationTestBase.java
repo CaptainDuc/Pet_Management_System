@@ -172,8 +172,6 @@ public abstract class IntegrationTestBase {
 
     // ─── Kịch bản đặt lịch: dịch vụ 30 phút, nhân viên, ca sáng ngày mai (4 khung) ─────
 
-    private final UUID scenarioBranch = UUID.randomUUID();
-
     protected Scenario newScenario(String staffRole) {
         TestUser admin = newUser("ADMIN");
         TestUser customer = newUser("CUSTOMER");
@@ -183,10 +181,8 @@ public abstract class IntegrationTestBase {
         UUID serviceId = idOf(send(HttpMethod.POST, "/api/v1/services", admin.token(),
                 Map.of("name", "Kham tong quat", "description", "Test",
                         "basePrice", 150000, "durationMinutes", 30)));
-        jdbc.update("insert into branches(id, name, address) values (?, ?, ?) on conflict (id) do nothing",
-                scenarioBranch, "Test clinic", "Test address");
         UUID staffId = idOf(send(HttpMethod.POST, "/api/v1/staff", admin.token(),
-                Map.of("userId", staffUser.id().toString(), "branchId", scenarioBranch)));
+                Map.of("userId", staffUser.id().toString())));
 
         if (!"VETERINARIAN".equals(staffRole)) {
             ResponseEntity<String> skills = send(HttpMethod.POST, "/api/v1/staff/" + staffId + "/skills",

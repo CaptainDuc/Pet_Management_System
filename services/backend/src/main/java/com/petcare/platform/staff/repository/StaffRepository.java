@@ -16,12 +16,11 @@ public interface StaffRepository extends JpaRepository<Staff, UUID> {
         UUID getId();
         String getFullName();
         boolean getActive();
-        String getBranchName();
     }
 
     String DIRECTORY = "select s.id as id, u.fullName as fullName, "
-            + "(s.active = true and u.status = 'ACTIVE') as active, b.name as branchName "
-            + "from Staff s join User u on s.userId = u.id left join Branch b on b.id = s.branchId ";
+            + "(s.active = true and u.status = 'ACTIVE') as active "
+            + "from Staff s join User u on s.userId = u.id ";
 
     @org.springframework.data.jpa.repository.Query(DIRECTORY + "order by u.fullName, s.id")
     List<DirectoryEntry> directory();
@@ -52,15 +51,14 @@ public interface StaffRepository extends JpaRepository<Staff, UUID> {
         UUID getStaffId();
         String getPosition();
         Boolean getStaffActive();
-        String getBranchName();
         long getServiceCount();
     }
 
     @org.springframework.data.jpa.repository.Query("""
             select u.id as userId, u.fullName as fullName, u.email as email, u.status as accountStatus,
-                   s.id as staffId, s.position as position, s.active as staffActive, b.name as branchName,
+                   s.id as staffId, s.position as position, s.active as staffActive,
                    (select count(c.id) from CareService c where c.active = true and s.id is not null) as serviceCount
-            from User u left join Staff s on s.userId = u.id left join Branch b on b.id = s.branchId
+            from User u left join Staff s on s.userId = u.id
             where
             """ + IS_DOCTOR + " order by u.fullName, u.email")
     List<DoctorEntry> doctors();

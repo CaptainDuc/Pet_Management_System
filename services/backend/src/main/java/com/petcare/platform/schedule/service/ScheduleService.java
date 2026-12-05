@@ -198,9 +198,9 @@ public class ScheduleService {
                 .toList();
     }
 
-    // Khung giờ còn trống của một ngày, có thể lọc theo nhân viên, chi nhánh, dịch vụ
+    // Khung giờ còn trống của một ngày, có thể lọc theo nhân viên, dịch vụ
     @Transactional(readOnly = true)
-    public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId, UUID branchId,
+    public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId,
                                                  UUID serviceId, boolean includeBooked) {
 
 
@@ -210,10 +210,10 @@ public class ScheduleService {
                     .orElseThrow(() -> new ResourceNotFoundException("Service", serviceId))
                     .getDurationMinutes();
         }
-        return availableSlots(date, staffId, branchId, serviceId, includeBooked, requiredMinutes, Set.of());
+        return availableSlots(date, staffId, serviceId, includeBooked, requiredMinutes, Set.of());
     }
 
-    public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId, UUID branchId,
+    public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId,
             UUID serviceId, boolean includeBooked, Integer neededMinutes, Set<UUID> alreadyHeld) {
         AvailableSlotsResponse empty = new AvailableSlotsResponse(date, ZONE.getId(), List.of());
 
@@ -227,7 +227,6 @@ public class ScheduleService {
         Map<UUID, Staff> staffById = staffRepository
                 .findByIdInAndActiveTrue(schedules.stream().map(Schedule::getStaffId).distinct().toList())
                 .stream()
-                .filter(st -> branchId == null || branchId.equals(st.getBranchId()))
                 .collect(Collectors.toMap(Staff::getId, st -> st));
         if (staffById.isEmpty()) {
             return empty;
@@ -279,7 +278,6 @@ public class ScheduleService {
 
             if (!views.isEmpty()) {
                 result.add(new StaffSlots(schedule.getStaffId(), schedule.getId(), worker.getFullName(),
-                        staffById.get(schedule.getStaffId()).getBranchId(), worker.getBranchName(),
                         schedule.getStartTime(), schedule.getEndTime(), views));
             }
         }
@@ -292,7 +290,7 @@ public class ScheduleService {
      */
     @Transactional(readOnly = true)
     public List<AvailableDoctor> availableDoctorsForSlot(LocalDate date, Instant slotStart, Instant slotEnd,
-                                                          UUID serviceId, UUID branchId) {
+                                                          UUID serviceId) {
         // Lấy tất cả bác sĩ đang trực ca chứa khung giờ này
         var schedules = scheduleRepository.findByWorkDateAndAvailableTrue(date).stream()
                 .filter(s -> {
@@ -306,7 +304,6 @@ public class ScheduleService {
 
         var staffIds = schedules.stream().map(Schedule::getStaffId).distinct().toList();
         var staffById = staffRepository.findByIdInAndActiveTrue(staffIds).stream()
-                .filter(st -> branchId == null || branchId.equals(st.getBranchId()))
                 .collect(Collectors.toMap(Staff::getId, st -> st));
 
         // Lọc bác sĩ có kỹ năng dịch vụ
@@ -350,8 +347,6 @@ public class ScheduleService {
                             s.getStaffId(),
                             s.getId(),
                             worker != null ? worker.getFullName() : "Bác sĩ",
-                            staffById.get(s.getStaffId()).getBranchId(),
-                            worker != null ? worker.getBranchName() : "",
                             s.getStartTime(),
                             s.getEndTime()
                     );
@@ -361,7 +356,6 @@ public class ScheduleService {
     }
 
     public record AvailableDoctor(UUID staffId, UUID scheduleId, String staffName,
-                                  UUID branchId, String branchName,
                                   LocalTime shiftStart, LocalTime shiftEnd) {}
 
     @Transactional

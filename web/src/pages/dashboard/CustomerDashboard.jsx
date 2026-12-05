@@ -26,7 +26,6 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
   const [pets, setPets] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [services, setServices] = useState([]);
-  const [branches, setBranches] = useState([]);
   const [detailBooking, setDetailBooking] = useState(null);
   const [invoiceBookingId, setInvoiceBookingId] = useState('');
   const [loading, setLoading] = useState(true);
@@ -89,11 +88,11 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
     let alive = true;
     setLoading(true);
     setError('');
-    Promise.allSettled([clinicApi.listPets(token), clinicApi.listAllBookings(token), clinicApi.listServices(token), clinicApi.staffBranches(token)])
+    Promise.allSettled([clinicApi.listPets(token), clinicApi.listAllBookings(token), clinicApi.listServices(token)])
       .then(results => {
         if (!alive) return;
-        [setPets, setBookings, setServices, setBranches].forEach((setter, index) => {
-          if (results[index].status === 'fulfilled') setter(index === 1 || index === 3 ? results[index].value : results[index].value?.content || []);
+        [setPets, setBookings, setServices].forEach((setter, index) => {
+          if (results[index].status === 'fulfilled') setter(index === 1 ? results[index].value : results[index].value?.content || []);
         });
         const failed = results.find(result => result.status === 'rejected');
         if (failed) setError(failed.reason.message || 'Chưa tải được dữ liệu. Bạn vui lòng thử lại.');
@@ -276,7 +275,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
           <dl className="pc-summary">
             <div><dt>Trạng thái lịch</dt><dd>{statuses[detailBooking.status] || detailBooking.status}</dd></div>
             <div><dt>Thú cưng</dt><dd>{detailBooking.petName || pets.find(pet => pet.id === detailBooking.petId)?.name || 'Thú cưng'}</dd></div>
-            <div><dt>Phòng khám</dt><dd>{branches.find(branch => branch.id === detailBooking.branchId)?.name || 'Phòng khám PetCare'}</dd></div>
+            <div><dt>Phòng khám</dt><dd>Phòng khám PetCare</dd></div>
             {(detailBooking.items || []).map(item => <React.Fragment key={item.id}>
               <div><dt>Dịch vụ</dt><dd>{item.serviceName}</dd></div>
               <div><dt>Thời gian</dt><dd>{item.startTime ? new Date(item.startTime).toLocaleString('vi-VN', { dateStyle: 'full', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa xác định'}{item.endTime && ` – ${formatTime(item.endTime)}`}</dd></div>
