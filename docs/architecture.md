@@ -11,25 +11,33 @@
 │  Customer / Staff ──► Web (React) / Mobile (Expo)                    │
 │                           │                                          │
 │                           ▼ REST API / JWT                           │
-│             Spring Boot Services (Core, Payment, Notification)       │
-│                  │              │              │                     │
-│                  ▼              ▼              ▼                     │
-│             Core DB        Payment DB    Notification DB             │
-│                  └──────── RabbitMQ / versioned events ───────┘       │
+│                    API Gateway (Spring Cloud Gateway :8000)          │
+│                           │                                          │
+│             ┌─────────────┼─────────────┐                           │
+│             ▼             ▼             ▼                            │
+│      Core Backend    Payment Service  Notification Service           │
+│         :8080            :8082            :8083                       │
+│             │             │              │                            │
+│             ▼             ▼              ▼                            │
+│      Core PostgreSQL  Payment DB    Notification DB                  │
+│          :5432            :5433          :5434                        │
+│             └───────────── RabbitMQ :5672 ─────────────┘              │
 │                         Redis + Python AI Services                    │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
 ### External Actors & RBAC Roles
+
 | Role Code | Description | Key Permissions Scope |
 |---|---|---|
-| **OWNER** | Cơ sở cung cấp dịch vụ | Quản lý cơ sở, dịch vụ, lịch tiếp nhận và nhân viên |
-| **VETERINARIAN** | Bác sĩ thú y | Xem lịch được phân công, ghi kết luận khám ngắn và thông tin tiêm chủng |
-| **STAFF** | Nhân viên tiếp nhận | Tiếp nhận, xác nhận, đổi/hủy lịch và hỗ trợ khách |
+| **OWNER** | Cơ sở cung cấp dịch vụ | Quản lý cơ sở, dịch vụ, lịch làm việc và nhân viên |
+| **STAFF** | Nhân viên (kỹ thuật/thú y/tiếp nhận) | Thực hiện dịch vụ theo skill (grooming/medical), xác nhận/đổi/hủy booking, ghi hồ sơ y tế |
 | **ADMIN** | Quản trị nền tảng | Quản lý tài khoản, vai trò và vận hành hệ thống |
-| **CUSTOMER** | Chủ nuôi | Hồ sơ thú cưng cơ bản, đặt lịch, thanh toán (nếu bật) và xem lịch sử khám/tiêm |
+| **CUSTOMER** | Chủ nuôi | Hồ sơ thú cưng, đặt lịch (booking), thanh toán, xem lịch sử khám/tiêm |
 
-Phạm vi bác sĩ được giữ gọn: kết luận khám gắn với lịch hẹn và thông tin tiêm chủng. Đơn thuốc, liều dùng, phác đồ điều trị và theo dõi lâm sàng không thuộc mục tiêu sản phẩm hiện tại. Hệ thống là nền tảng đặt lịch, không thay thế phần mềm bệnh án của cơ sở.
+**Lưu ý:** Không có role `VETERINARIAN` riêng biệt. Bác sĩ thú y là **STAFF** có `skill_id` liên kết dịch vụ y tế (medical). Phân công dựa trên `staff_skills` khớp `service_id`, không dùng role.
+
+Phạm vi y tế được giữ gọn: kết luận khám & tiêm chủng độc lập (không gắn booking). Hệ thống là nền tảng đặt lịch & dịch vụ, không thay thế phần mềm bệnh án chuyên nghiệp.
 
 ---
 
@@ -43,17 +51,27 @@ Phạm vi bác sĩ được giữ gọn: kết luận khám gắn với lịch h
 │  │   Port: 80           │  │ Expo SDK 51)        │                   │
 │  └──────────┬───────────┘  └──────────┬──────────┘                   │
 │             │                         │                              │
-│             └─────────── REST /api/v1 ┴────────┐                     │
-│                                                ▼                     │
-│      ┌─────────────────┬──────────────────┬────────────────────┐     │
-│      ▼                 ▼                  ▼                    │     │
-│ Core Backend       Payment Service   Notification Service      │     │
-│ :8080              :8082             :8083                     │     │
-│      │                 │                  │                    │     │
-│      ▼                 ▼                  ▼                    │     │
-│ Core PostgreSQL    Payment PostgreSQL Notification PostgreSQL  │     │
-│ :5432              :5433             :5434                     │     │
-│      └──────────────── RabbitMQ :5672 ─────────────────────────┘     │
+│             └───────────────┬──────────┘                              │
+│                             ▼                                          │
+│                  ┌────────────────────┐                               │
+│                  │  API Gateway       │                               │
+│                  │  (Spring Cloud GW) │                               │
+│                  │  Port: 8000        │                               │
+│                  └─────────┬──────────┘                               │
+│                            │                                           │
+│         ┌──────────────────┼──────────────────┐                       │
+│         ▼                  ▼                  ▼                       │
+│ ┌───────────────┐  ┌───────────────┐  ┌─────────────────┐            │
+│ │ Core Backend  │  │Payment Service│  │Notification Svc │            │
+│ │    :8080      │  │    :8082      │  │     :8083       │            │
+│ └───────┬───────┘  └───────┬───────┘  └───────┬─────────┘            │
+│         │                  │                  │                      │
+│         ▼                  ▼                  ▼                      │
+│ ┌───────────────┐  ┌───────────────┐  ┌─────────────────┐            │
+│ │Core PostgreSQL│  │Payment PGSQL  │  │Notif. PostgreSQL│            │
+│ │    :5432      │  │    :5433      │  │     :5434       │            │
+│ └───────────────┘  └───────────────┘  └─────────────────┘            │
+│         └───────────────── RabbitMQ :5672 ────────────────────┘       │
 │                                                                      │
 │   ┌──── AI Microservices (FastAPI Python) ──────────────────────┐    │
 │   │  agent:8001  rag:8002  vision:8003                          │    │
@@ -66,7 +84,9 @@ Phạm vi bác sĩ được giữ gọn: kết luận khám gắn với lịch h
 
 ## 3. Service Boundaries
 
-Core backend vẫn tổ chức theo modular-monolith, nhưng Payment và Notification là hai Spring Boot service độc lập.
+Core backend tổ chức theo modular-monolith. Payment và Notification là hai Spring Boot service độc lập.
+
+### Core Backend Modules (services/backend)
 
 | Package Module | Responsibility | Key Domain Entities |
 |---|---|---|
@@ -74,26 +94,31 @@ Core backend vẫn tổ chức theo modular-monolith, nhưng Payment và Notific
 | `rbac` | RBAC Management (Roles & Permissions) | Role, Permission, UserRole, RolePermission |
 | `user` | Quản lý tài khoản người dùng | User |
 | `pet` | Hồ sơ thú cưng cơ bản phục vụ đặt lịch | Pet, PetSpecies, PetBreed |
-| `veterinary` | Bác sĩ, lịch làm việc, kết luận khám ngắn và tiêm chủng | Veterinarian, VeterinarianSchedule, MedicalRecord, Vaccination |
+| `staff` | Nhân viên, kỹ năng, phân quyền | Staff, StaffSkill |
+| `schedule` | Ca làm việc, shift, khung giờ (time_slots) | Schedule, Shift, TimeSlot |
 | `servicecatalog` | Dịch vụ & bảng giá | PetService |
-| `appointment` | Vòng đời lịch hẹn, dịch vụ đính kèm, lịch sử trạng thái | Appointment, AppointmentService, AppointmentStatusHistory |
+| `booking` | Vòng đời booking, booking_items, booking_item_slots | Booking, BookingItem, BookingItemSlot, BookingStatusHistory |
 | `invoice` | Hóa đơn và chi tiết các khoản dịch vụ | Invoice, InvoiceItem |
-| `promotion` | Mã giảm giá, coupon, lượt sử dụng | Promotion, Coupon, CouponUsage |
-| `loyalty` | Hạng thành viên, tích/đổi/điều chỉnh điểm | MembershipTier, UserMembership, MembershipTransaction |
-| `review` | Đánh giá lịch hẹn hoàn thành | Review |
-| `search` | Full-text search (PostgreSQL pg_trgm) | — |
+| `promotion` | Mã giảm giá, khuyến mãi, lượt sử dụng | Promotion, PromotionUsage |
+| `loyalty` | 5 hạng thành viên, tích/đổi/điều chỉnh điểm | MembershipTier (enum), UserMembership, MembershipTransaction |
+| `medical` | Hồ sơ khám & sổ tiêm chủng (độc lập) | MedicalRecord, Vaccination |
+| `review` | Đánh giá booking hoàn thành | Review |
 | `analytics` | Báo cáo doanh thu & dashboard metrics | — |
 | `audit` | Lịch sử tác động dữ liệu | AuditLog |
 | `ai` | Hỗ trợ tìm dịch vụ và đặt lịch bằng dữ liệu đã công bố | Document, DocumentChunk, Conversation, Message, AIRequest, AIToolCall |
 
-Inventory không thuộc phạm vi MVP. Các bảng `inventory_items`, `stock_movements` và các UI/event còn sót lại trong baseline cũ sẽ được loại bỏ bằng migration riêng sau khi xác nhận không có dữ liệu cần giữ.
+**Đã loại bỏ module cũ:** `appointment` → thay bằng `booking`; `veterinary` → tách thành `staff` + `schedule` + `medical`; `search` (pg_trgm) chưa triển khai.
+
+Inventory không thuộc phạm vi MVP. Các bảng `inventory_items`, `stock_movements` sẽ được loại bỏ bằng migration riêng.
+
+### Independent Services
 
 | Independent Service | Port | Database ownership | Main entities |
 |---|---:|---|---|
-| `payment-service` | 8082 | `petcare_payment` on PostgreSQL 5433 | Payment, PaymentTransaction, InboxEvent, OutboxEvent |
+| `payment-service` | 8082 | `petcare_payment` on PostgreSQL 5433 | PaymentOrder, PaymentTransaction, InboxEvent, OutboxEvent |
 | `notification-service` | 8083 | `petcare_notification` on PostgreSQL 5434 | Notification, NotificationDelivery, NotificationTemplate, InboxEvent, OutboxEvent |
 
-Core backend owns invoices. Payment stores `invoice_id`, `owner_id`, and `appointment_id` as external UUID references without cross-database foreign keys. Notification applies the same rule to user, appointment, invoice, and payment IDs.
+Core backend owns invoices. Payment stores `invoice_id`, `owner_id`, `booking_id` as external UUID references without cross-database foreign keys. Notification applies the same rule to user, booking, invoice, and payment IDs.
 
 ---
 
@@ -108,6 +133,7 @@ Core backend owns invoices. Payment stores `invoice_id`, `owner_id`, and `appoin
 | DB Migration | Flyway | Latest |
 | Cache | Redis | 7 |
 | Message Broker | RabbitMQ | 3.13 |
+| API Gateway | Spring Cloud Gateway | 4.x |
 | API Docs | SpringDoc OpenAPI | 2.x |
 | Security | Spring Security 6 + JWT | HS256, Stateless |
 | AI Microservices | Python 3.11 + FastAPI | RAG có mã xử lý và cần cấu hình khóa/dữ liệu; agent, vision, recommendation hiện là stub |
@@ -135,7 +161,36 @@ User ──► UserRole ──► Role ──► RolePermission ──► Permis
 ```
 Core DB ──outbox──► invoice.issued.v1 ──► Payment inbox/DB
 Payment DB ──outbox──► payment.completed.v1 ──► Core inbox + Notification inbox
+Core DB ──outbox──► booking.completed.v1 ──► Loyalty points earned
 Notification DB ──delivery──► Email/SMS/Push provider
 ```
 
 Mỗi producer ghi outbox trong transaction local của chính nó. Mỗi consumer ghi `event_id` vào inbox local để xử lý idempotent. RabbitMQ là at-least-once; không dùng distributed transaction và không join xuyên database.
+
+---
+
+## 7. Loyalty Program Implementation (Thực tế)
+
+| Tier (Vietnamese) | Min Points | Discount % | Earn Rate |
+|---|---:|---:|---|
+| CHƯA CÓ HẠNG | 0 | 0% | — |
+| ĐỒNG | 100 | 2% | 1 pt / 10,000 VNĐ |
+| BẠC | 500 | 3% | 1 pt / 10,000 VNĐ |
+| VÀNG | 2,000 | 5% | 1 pt / 10,000 VNĐ |
+| BẠCH KIM | 5,000 | 7% | 1 pt / 10,000 VNĐ |
+| KIM CƯƠNG | 10,000 | 10% | 1 pt / 10,000 VNĐ |
+
+- **Tích điểm**: Chỉ khi booking ở trạng thái **COMPLETED** VÀ đã thanh toán (**PAID** hoặc **PARTIALLY_PAID**). Logic trong `LoyaltyService.TIER_CONFIG` và `LoyaltyService.earnPointsForBooking()`.
+- **Đổi điểm**: 1 điểm = 1,000 VNĐ (schema hỗ trợ qua `MembershipTransaction.type=REDEEM`, chưa triển khai full UI/flow).
+- **API**: `GET /api/v1/loyalty/tiers`, `GET /api/v1/loyalty/discount`, `GET /api/v1/loyalty/next-tier`, `POST /api/v1/loyalty/adjust` (admin).
+
+---
+
+## 8. Multi-Branch: Đã Loại Bỏ (V34)
+
+Flyway migration `V34__drop_branch_tables_and_columns.sql` đã xóa hoàn toàn:
+- Bảng `branches`
+- Column `branch_id` khỏi tất cả bảng liên quan
+- Tất cả FK, index, constraint liên quan đến branch
+
+Hệ thống hiện tại là **single-location**. Các tài liệu cũ còn nhắc `branchId` cần cập nhật.

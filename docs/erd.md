@@ -1,28 +1,30 @@
-# Pet Care Platform — Entity Relationship Diagram
+# Pet Care Platform — Physical ERD (Từ Flyway Migrations Thực Tế)
 
-> Đây là logical view xuyên service, không phải schema vật lý hiện tại. Mô hình y tế được giới hạn ở kết luận khám ngắn gắn với lịch hẹn và thông tin tiêm chủng; không mô hình hóa đơn thuốc, liều dùng hay phác đồ điều trị. Schema vật lý được chia thành Core DB, Payment DB và Notification DB; Flyway migration của từng service là nguồn sự thật cho database do service đó sở hữu.
+> Đây là **physical ERD** phản ánh schema thực tế hiện tại từ các Flyway migrations của 3 services: Core Backend (`services/backend`), Payment Service (`services/payment-service`), Notification Service (`services/notification-service`). Multi-branch đã bị xóa hoàn toàn bởi V34.
 
-## Mermaid ERD
+---
+
+## 1. Core Database (`petcare` — port 5432)
 
 ```mermaid
 erDiagram
-    %% ─── USERS, ROLES & RBAC ─────────────────────────
+    %% ─── USERS & RBAC ─────────────────────────────────
     users {
         uuid id PK
         string email UK
-        string username UK
-        string password_hash
+        string password
         string full_name
-        string phone UK
-        string address
+        string phone
         string avatar_url
-        boolean active
+        string role "CUSTOMER|STAFF|OWNER|ADMIN"
+        string status "ACTIVE|INACTIVE"
         timestamp created_at
         timestamp updated_at
+        bigint version
     }
     roles {
         uuid id PK
-        string name UK "OWNER|VETERINARIAN|STAFF|ADMIN|CUSTOMER"
+        string name UK "OWNER|STAFF|ADMIN|CUSTOMER"
         string description
         timestamp created_at
     }
@@ -57,144 +59,431 @@ erDiagram
         string device_id
     }
 
-    %% ─── PETS ─────────────────────────────────────
+    %% ─── PETS ─────────────────────────────────────────
     pet_species {
         uuid id PK
         string name UK
         string description
+        timestamp created_at
+        timestamp updated_at
+        bigint version
     }
-    pet_breeds {
+    breeds {
         uuid id PK
         uuid species_id FK
         string name
+        string species "legacy denormalized"
+        string description
+        timestamp created_at
+        timestamp updated_at
+        bigint version
     }
     pets {
         uuid id PK
         uuid owner_id FK
         uuid breed_id FK
         string name
-        date birth_date
-        decimal weight_kg
+        string species "legacy denormalized"
         string gender
-        string avatar_url
-        boolean active
+        date date_of_birth
+        decimal weight
+        string photo_url
+        string notes
+        boolean is_active
         timestamp created_at
-    }
-    %% ─── VETERINARY & STAFF ────────────────────────
-    veterinarians {
-        uuid id PK
-        uuid user_id FK UK
-        string license_number UK
-        string specialization
-        integer years_experience
-        boolean active
-    }
-    veterinarian_schedules {
-        uuid id PK
-        uuid veterinarian_id FK
-        date work_date
-        time start_time
-        time end_time
-        string status "AVAILABLE|BOOKED|OFF"
+        timestamp updated_at
+        bigint version
     }
 
-    %% ─── SERVICES & CATALOG ────────────────────────
+    %% ─── STAFF & SKILLS ───────────────────────────────
+    staff {
+        uuid id PK
+        uuid user_id FK UK
+        string position
+        string bio
+        boolean is_active
+        timestamp created_at
+        timestamp updated_at
+        bigint version
+    }
+    staff_skills {
+        uuid id PK
+        uuid staff_id FK
+        uuid service_id FK
+        string proficiency_level
+        timestamp created_at
+        UK (staff_id, service_id)
+    }
     services {
+        uuid id PK
+        uuid category_id FK
+        string name
+        string description
+        decimal base_price
+        int duration_minutes
+        boolean is_active
+        timestamp created_at
+        timestamp updated_at
+        bigint version
+    }
+    service_categories {
         uuid id PK
         string name
         string description
-        decimal price
-        integer duration_minutes
-        boolean active
+        string icon
         timestamp created_at
+        timestamp updated_at
+        bigint version
     }
 
-    %% ─── APPOINTMENTS ──────────────────────────────
-    appointments {
+    %% ─── SCHEDULING (shifts + time_slots) ─────────────
+    shifts {
         uuid id PK
-        string appointment_code UK
-        uuid pet_id FK
-        uuid owner_id FK
-        uuid veterinarian_id FK
-        date appointment_date
+        string name "SÁNG|CHIỀU|TOÀN NGÀY"
         time start_time
         time end_time
-        string status "PENDING|CONFIRMED|IN_PROGRESS|COMPLETED|CANCELLED|NO_SHOW"
-        string notes
+        int slot_duration_minutes
+        boolean is_active
         timestamp created_at
         timestamp updated_at
     }
-    appointment_services {
-        uuid appointment_id PK, FK
-        uuid service_id PK, FK
-        decimal price_snapshot
+    schedules {
+        uuid id PK
+        uuid staff_id FK
+        uuid shift_id FK
+        date work_date
+        boolean available
+        timestamp created_at
+        timestamp updated_at
+        bigint version
+        UK (staff_id, work_date, shift_id)
+    }
+    time_slots {
+        uuid id PK
+        uuid schedule_id FK
+        timestamptz start_time
+        timestamptz end_time
+        boolean is_booked
+        timestamp created_at
+        timestamp updated_at
+        bigint version
     }
 
-    %% ─── VISIT SUMMARY & VACCINATION ────────────────
-    medical_records {
+    %% ─── BOOKINGS ─────────────────────────────────────
+    bookings {
         uuid id PK
+        uuid customer_id FK
         uuid pet_id FK
-        uuid veterinarian_id FK
-        uuid appointment_id FK
-        date visit_date
-        string diagnosis
+        uuid promotion_id FK
+        string status "PENDING|CONFIRMED|IN_PROGRESS|COMPLETED|CANCELLED|NO_SHOW"
+        string payment_status "UNPAID|PAID|REFUNDED"
+        string payment_method "ONLINE|CASH"
+        decimal total_amount
+        decimal discount_amount
+        timestamptz paid_at
+        string payment_order_code
+        string staff_note
+        timestamptz staff_note_at
         string notes
         timestamp created_at
+        timestamp updated_at
+        bigint version
     }
-    vaccinations {
+    booking_items {
         uuid id PK
-        uuid medical_record_id FK
-        string vaccine_name
-        date administered_date
-        date next_due_date
+        uuid booking_id FK
+        uuid service_id FK
+        uuid staff_id FK
+        uuid time_slot_id FK
+        uuid preferred_staff_id FK
+        string status "PENDING|CONFIRMED|IN_PROGRESS|COMPLETED|CANCELLED"
+        decimal unit_price
+        int service_duration_minutes
+        timestamptz started_at
+        timestamptz completed_at
+        timestamptz checked_in_at
+        uuid checked_in_by FK
+        string notes
         timestamp created_at
+        timestamp updated_at
+        bigint version
+    }
+    booking_item_slots {
+        uuid booking_item_id PK, FK
+        uuid time_slot_id PK, FK
+    }
+    booking_status_history {
+        uuid id PK
+        uuid booking_id FK
+        string from_status
+        string to_status
+        uuid changed_by FK
+        string reason
+        timestamp changed_at
     }
 
-    %% ─── INVOICES & PAYMENTS ───────────────────────
+    %% ─── PROMOTIONS ───────────────────────────────────
+    promotions {
+        uuid id PK
+        string code UK
+        string name
+        string discount_type "PERCENTAGE|FIXED_AMOUNT"
+        decimal discount_value
+        decimal min_order_amount
+        int max_uses
+        int used_count
+        date start_date
+        date end_date
+        boolean is_active
+        timestamp created_at
+        timestamp updated_at
+        bigint version
+    }
+    promotion_redemptions {
+        uuid id PK
+        uuid promotion_id FK
+        uuid booking_id FK UK
+        string status "RESERVED|CONSUMED|RELEASED"
+        timestamptz consumed_at
+        timestamptz released_at
+        timestamp created_at
+        timestamp updated_at
+        bigint version
+    }
+
+    %% ─── INVOICES ─────────────────────────────────────
     invoices {
         uuid id PK
-        string invoice_code UK
-        uuid appointment_id FK
-        uuid owner_id FK
-        decimal subtotal
-        decimal discount_amount
-        decimal membership_discount
-        decimal tax_amount
+        uuid booking_id FK
+        uuid payment_id FK
+        string invoice_number UK
         decimal total_amount
-        string status "UNPAID|PAID|CANCELLED|REFUNDED"
-        timestamp issued_at
+        timestamptz issued_at
         timestamp created_at
+        timestamp updated_at
+        bigint version
     }
     invoice_items {
         uuid id PK
         uuid invoice_id FK
-        string item_type "SERVICE|OTHER"
-        uuid service_id FK
         string description
+        int quantity
         decimal unit_price
-        integer quantity
-        decimal total
+        decimal subtotal
+        timestamp created_at
     }
+
+    %% ─── LOYALTY ──────────────────────────────────────
+    loyalty_accounts {
+        uuid id PK
+        uuid user_id FK UK
+        bigint points
+        string tier "CHƯA CÓ HẠNG|ĐỒNG|BẠC|VÀNG|BẠCH KIM|KIM CƯƠNG"
+        bigint lifetime_points
+        timestamptz tier_achieved_at
+        jsonb benefits_claimed
+        timestamp created_at
+        timestamp updated_at
+        bigint version
+    }
+    membership_transactions {
+        uuid id PK
+        uuid account_id FK
+        uuid booking_id FK
+        string type "EARN|REDEEM|ADJUST|EXPIRE"
+        bigint points
+        string description
+        timestamp created_at
+    }
+
+    %% ─── MEDICAL (độc lập, KHÔNG gắn booking) ─────────
+    medical_records {
+        uuid id PK
+        uuid pet_id FK
+        uuid veterinarian_id FK "= staff.id có skill medical"
+        string conclusion
+        string symptoms
+        string diagnosis
+        string treatment
+        date visit_date
+        date next_visit_date
+        timestamp created_at
+        timestamp updated_at
+        bigint version
+    }
+    vaccinations {
+        uuid id PK
+        uuid pet_id FK
+        uuid veterinarian_id FK
+        string vaccine_name
+        date administered_date
+        date next_due_date
+        string batch_number
+        string manufacturer
+        timestamp created_at
+        timestamp updated_at
+        bigint version
+    }
+
+    %% ─── REVIEWS ──────────────────────────────────────
+    reviews {
+        uuid id PK
+        uuid booking_id FK UK
+        uuid customer_id FK
+        int rating 1-5
+        string comment
+        boolean is_published
+        timestamp created_at
+        timestamp updated_at
+        bigint version
+    }
+
+    %% ─── AI / RAG ─────────────────────────────────────
+    documents {
+        uuid id PK
+        string filename
+        text content
+        vector embedding
+        jsonb metadata
+        timestamp created_at
+    }
+    ai_conversations {
+        uuid id PK
+        uuid user_id FK
+        string title
+        timestamp created_at
+        timestamp updated_at
+    }
+    ai_messages {
+        uuid id PK
+        uuid conversation_id FK
+        string role "USER|ASSISTANT|SYSTEM"
+        text content
+        timestamp created_at
+    }
+
+    %% ─── OUTBOX & AUDIT ───────────────────────────────
+    outbox_events {
+        uuid id PK
+        string aggregate_type
+        uuid aggregate_id
+        string event_type
+        int event_version
+        jsonb payload
+        timestamp occurred_at
+        timestamp published_at
+        int retry_count
+        string last_error
+    }
+    notification_outbox {
+        uuid id PK
+        string aggregate_type
+        uuid aggregate_id
+        string event_type
+        int event_version
+        jsonb payload
+        timestamp occurred_at
+        timestamp published_at
+        int retry_count
+        string last_error
+    }
+    audit_logs {
+        uuid id PK
+        uuid user_id FK
+        string action
+        string entity_type
+        uuid entity_id
+        jsonb old_value
+        jsonb new_value
+        string ip_address
+        timestamp created_at
+    }
+
+    %% ─── RELATIONSHIPS ────────────────────────────────
+    users ||--o{ user_roles : ""
+    roles ||--o{ user_roles : ""
+    roles ||--o{ role_permissions : ""
+    permissions ||--o{ role_permissions : ""
+    users ||--o{ refresh_tokens : ""
+
+    users ||--o{ pets : ""
+    pet_species ||--o{ breeds : ""
+    breeds ||--o{ pets : ""
+
+    users ||--o| staff : ""
+    staff ||--o{ staff_skills : ""
+    services ||--o{ staff_skills : ""
+    service_categories ||--o{ services : ""
+
+    shifts ||--o{ schedules : ""
+    staff ||--o{ schedules : ""
+    schedules ||--o{ time_slots : ""
+
+    users ||--o{ bookings : "customer_id"
+    pets ||--o{ bookings : ""
+    promotions ||--o{ bookings : ""
+    bookings ||--o{ booking_items : ""
+    services ||--o{ booking_items : ""
+    staff ||--o{ booking_items : "staff_id"
+    staff ||--o{ booking_items : "preferred_staff_id"
+    time_slots ||--o{ booking_items : ""
+    booking_items ||--o{ booking_item_slots : ""
+    time_slots ||--o{ booking_item_slots : ""
+    bookings ||--o{ booking_status_history : ""
+
+    promotions ||--o{ promotion_redemptions : ""
+    bookings ||--o| promotion_redemptions : ""
+
+    bookings ||--o| invoices : ""
+    invoices ||--o{ invoice_items : ""
+
+    users ||--o| loyalty_accounts : ""
+    loyalty_accounts ||--o{ membership_transactions : ""
+    bookings ||--o{ membership_transactions : ""
+
+    pets ||--o{ medical_records : ""
+    staff ||--o{ medical_records : "veterinarian_id"
+    pets ||--o{ vaccinations : ""
+    staff ||--o{ vaccinations : "veterinarian_id"
+
+    bookings ||--o| reviews : ""
+    users ||--o{ reviews : "customer_id"
+
+    users ||--o{ ai_conversations : ""
+    ai_conversations ||--o{ ai_messages : ""
+```
+
+---
+
+## 2. Payment Database (`petcare_payment` — port 5433)
+
+```mermaid
+erDiagram
     payments {
         uuid id PK
-        uuid invoice_id UK "external Core DB reference"
-        uuid owner_id "external Core DB reference"
-        uuid appointment_id "external Core DB reference"
-        string payment_code UK
+        uuid invoice_id "external ref to Core DB"
+        uuid owner_id "external ref to Core DB"
+        uuid appointment_id "external ref to Core DB (legacy)"
+        uuid booking_id "external ref to Core DB"
+        string invoice_code
         decimal expected_amount
         decimal received_amount
         decimal refunded_amount
-        string method "CASH|CARD|BANK_TRANSFER|QR"
-        string status "PENDING|PROCESSING|PAID|FAILED|REFUNDED"
-        string gateway_transaction_id
-        timestamp paid_at
-        timestamp refunded_at
-        string refund_reason
+        string currency
+        string provider
+        string method
+        string status "PENDING|PROCESSING|PAID|FAILED|PARTIALLY_REFUNDED|REFUNDED|CANCELLED"
+        timestamptz paid_at
+        timestamp created_at
+        timestamp updated_at
+        bigint version
+        UK (invoice_id)
     }
     payment_transactions {
         uuid id PK
-        uuid payment_id FK
-        string type "AUTHORIZE|CAPTURE|PAYMENT|REFUND|VOID|FAILURE"
+        uuid payment_id FK "nullable"
+        uuid order_id FK "nullable"
+        string transaction_type "AUTHORIZE|CAPTURE|PAYMENT|REFUND|VOID|FAILURE"
         string provider
         string provider_transaction_id
         string provider_event_id
@@ -204,270 +493,205 @@ erDiagram
         string status "PENDING|SUCCESS|FAILED"
         jsonb request_payload
         jsonb response_payload
-        timestamp processed_at
+        string failure_code
+        string failure_message
+        timestamptz processed_at
         timestamp created_at
+        bigint sepay_transaction_id "SePay specific"
+        decimal amount_in "SePay specific"
+        string content "SePay specific"
+        jsonb raw_payload "SePay specific"
+        UK (provider, provider_transaction_id) WHERE provider_transaction_id IS NOT NULL
+        UK (provider, provider_event_id) WHERE provider_event_id IS NOT NULL
+        UK (sepay_transaction_id) WHERE sepay_transaction_id IS NOT NULL
     }
-
-    %% ─── PROMOTIONS & COUPONS ──────────────────────
-    promotions {
+    orders {
         uuid id PK
-        string name
-        string description
-        string discount_type "PERCENTAGE|FIXED_AMOUNT"
-        decimal discount_value
-        decimal min_order_amount
-        timestamp valid_from
-        timestamp valid_until
-        boolean active
-    }
-    promotion_services {
-        uuid promotion_id PK, FK
-        uuid service_id PK, FK
-    }
-    coupons {
-        uuid id PK
-        uuid promotion_id FK
-        string code UK
-        integer usage_limit
-        integer used_count
-        integer per_user_limit
-        timestamp starts_at
-        timestamp expires_at
-        string status "ACTIVE|DISABLED|EXPIRED"
-    }
-    coupon_usages {
-        uuid id PK
-        uuid coupon_id FK
-        uuid user_id FK
-        uuid invoice_id FK
-        timestamp used_at
-    }
-
-    %% ─── MEMBERSHIP & LOYALTY ─────────────────────
-    membership_tiers {
-        uuid id PK
-        string name UK "BRONZE|SILVER|GOLD|PLATINUM"
-        integer min_points
-        decimal earn_rate
-        string description
-    }
-    user_memberships {
-        uuid id PK
-        uuid user_id FK UK
-        uuid tier_id FK
-        integer points
-        timestamp updated_at
-    }
-    membership_transactions {
-        uuid id PK
-        uuid membership_id FK
-        string type "EARN|REDEEM|ADJUST|EXPIRE"
-        integer points
-        string description
-        timestamp created_at
-    }
-
-    %% ─── REVIEWS ──────────────────────────────────
-    reviews {
-        uuid id PK
-        string review_code UK
-        uuid user_id "external Core DB reference"
-        uuid appointment_id "external Core DB reference"
-        uuid invoice_id "external Core DB reference"
-        uuid payment_id "external Payment DB reference"
-        uuid veterinarian_id FK
-        uuid service_id FK
-        integer rating
-        string comment
-        string status "PUBLISHED|HIDDEN|FLAGGED"
-        timestamp created_at
-    }
-
-    %% ─── AI / RAG & CHAT ──────────────────────────
-    documents {
-        uuid id PK
-        string title
-        string source
-        string document_type
-        text content
-        timestamp published_at
-        timestamp created_at
-    }
-    document_chunks {
-        uuid id PK
-        uuid document_id FK
-        integer chunk_index
-        text content
-        vector embedding
-        jsonb metadata
-        timestamp created_at
-    }
-    conversations {
-        uuid id PK
-        uuid user_id FK
-        uuid pet_id FK
-        string title
-        string status "OPEN|CLOSED"
+        string order_code UK
+        uuid invoice_id "external ref"
+        string invoice_code
+        text description
+        decimal total_amount
+        string status "PENDING|PAID|PARTIALLY_PAID|CANCELLED|EXPIRED|UNMATCHED"
+        uuid booking_id "external ref to Core DB"
+        timestamptz paid_at
         timestamp created_at
         timestamp updated_at
+        bigint version
     }
-    conversation_messages {
-        uuid id PK
-        uuid conversation_id FK
-        string role "USER|ASSISTANT|SYSTEM"
-        string message_type "TEXT|IMAGE|FILE"
-        text content
-        timestamp created_at
-    }
-    ai_requests {
-        uuid id PK
-        uuid conversation_id FK
-        uuid user_id FK
-        string request_type "CHAT|RAG|VISION|TOOL_CALL"
-        string model
-        integer input_tokens
-        integer output_tokens
-        integer latency_ms
-        string status "PENDING|SUCCESS|FAILED"
-        text error_message
-        timestamp created_at
-    }
-    ai_tool_calls {
-        uuid id PK
-        uuid ai_request_id FK
-        string tool_name
-        jsonb arguments
-        text result
-        string status "PENDING|SUCCESS|FAILED"
-        integer execution_time_ms
-        timestamp created_at
-    }
-    %% ─── SYSTEM & NOTIFICATIONS ───────────────────
-    notifications {
-        uuid id PK
-        uuid user_id FK
-        uuid appointment_id FK
-        string title
-        string message
-        string type
-        boolean is_read
-        timestamp read_at
-        timestamp created_at
-    }
-    notification_outbox {
-        uuid id PK
-        string deduplication_key UK
+    inbox_events {
+        uuid event_id PK
         string event_type
-        uuid recipient_user_id FK
-        string channel "EMAIL|SMS|PUSH"
         jsonb payload
-        string status "PENDING|SENDING|SENT|FAILED"
-        integer retry_count
-        timestamp next_retry_at
-        text last_error
-        timestamp created_at
-        timestamp sent_at
+        timestamp received_at
+        timestamp processed_at
+        string failure_reason
     }
-    appointment_status_history {
+    outbox_events {
         uuid id PK
-        uuid appointment_id FK
-        string old_status
-        string new_status
-        uuid changed_by_user_id FK
-        string source "USER|SYSTEM|CRON"
-        string reason
-        timestamp created_at
+        string aggregate_type
+        uuid aggregate_id
+        string event_type
+        int event_version
+        jsonb payload
+        timestamp occurred_at
+        timestamp published_at
+        int retry_count
+        string last_error
     }
-    audit_logs {
-        bigint id PK
-        uuid actor_user_id FK
-        string actor_type "USER|SYSTEM|CRON"
-        string action
-        string entity_type
-        uuid entity_id
-        jsonb before_data
-        jsonb after_data
-        string ip_address
-        timestamp created_at
+    payment_events {
+        uuid id PK
+        uuid aggregate_id
+        string event_type
+        string exchange_name
+        string routing_key
+        jsonb payload
+        timestamp occurred_at
+        timestamp published_at
     }
 
-    %% ─── RELATIONSHIPS ────────────────────────────
-    users ||--o{ user_roles : "has"
-    roles ||--o{ user_roles : "assigned_to"
-    roles ||--o{ role_permissions : "contains"
-    permissions ||--o{ role_permissions : "granted_in"
-    users ||--o{ refresh_tokens : "owns_sessions"
-
-    users ||--o| veterinarians : "is_vet"
-    users ||--o{ pets : "owns"
-    users ||--o| user_memberships : "has"
-    users ||--o{ notifications : "receives"
-    users ||--o{ conversations : "starts"
-
-    pet_species ||--o{ pet_breeds : "has"
-    pet_breeds ||--o{ pets : "typed_as"
-    pets ||--o{ medical_records : "has"
-    pets ||--o{ appointments : "scheduled_for"
-
-    veterinarians ||--o{ veterinarian_schedules : "has"
-    veterinarians ||--o{ appointments : "assigned_to"
-    veterinarians ||--o{ medical_records : "examines"
-
-    appointments ||--o{ appointment_services : "includes"
-    services ||--o{ appointment_services : "in"
-    appointments ||--o| medical_records : "generates"
-    appointments ||--o| invoices : "billed_as"
-    appointments ||--o{ appointment_status_history : "tracks"
-
-    medical_records ||--o{ vaccinations : "records"
-
-    invoices ||--o{ invoice_items : "has"
-    invoices ||..o| payments : "logical reference"
-    payments ||--o{ payment_transactions : "records"
-    services ||--o{ invoice_items : "billed_in"
-
-    promotions ||--o{ promotion_services : "applies_to"
-    services ||--o{ promotion_services : "promoted_in"
-    promotions ||--o{ coupons : "issues"
-    coupons ||--o{ coupon_usages : "used_in"
-    users ||--o{ coupon_usages : "redeems"
-    invoices ||--o| coupon_usages : "applies"
-
-    membership_tiers ||--o{ user_memberships : "defines_tier"
-    user_memberships ||--o{ membership_transactions : "tracks"
-
-    documents ||--o{ document_chunks : "chunked_into"
-    conversations ||--o{ conversation_messages : "contains"
-    conversations ||--o{ ai_requests : "triggers"
-    ai_requests ||--o{ ai_tool_calls : "executes"
+    orders ||--o{ payment_transactions : "order_id"
+    payments ||--o{ payment_transactions : "payment_id"
 ```
 
 ---
 
-## Key Design Decisions
+## 3. Notification Database (`petcare_notification` — port 5434)
 
-| Decision | Choice | Reason |
+```mermaid
+erDiagram
+    notification_templates {
+        uuid id PK
+        string code
+        int version
+        string channel "EMAIL|SMS|PUSH|IN_APP"
+        string subject
+        text body_template
+        boolean active
+        timestamp created_at
+        UK (code, version, channel)
+    }
+    notifications {
+        uuid id PK
+        uuid user_id "external ref to Core DB"
+        uuid appointment_id "external ref (legacy)"
+        uuid invoice_id "external ref to Core DB"
+        uuid payment_id "external ref to Payment DB"
+        uuid booking_id "external ref to Core DB"
+        string template_code
+        int template_version
+        string type
+        string title
+        text body
+        jsonb data
+        string status "PENDING|PROCESSING|SENT|PARTIALLY_SENT|FAILED|CANCELLED"
+        boolean is_read
+        timestamptz read_at
+        timestamptz scheduled_at
+        timestamp created_at
+        timestamp updated_at
+    }
+    notification_deliveries {
+        uuid id PK
+        uuid notification_id FK
+        string channel "EMAIL|SMS|PUSH|IN_APP"
+        string recipient
+        string provider
+        string provider_message_id
+        string status "PENDING|PROCESSING|SENT|FAILED|DEAD_LETTERED"
+        int attempt_count
+        timestamptz next_attempt_at
+        timestamptz sent_at
+        string last_error
+        timestamp created_at
+        timestamp updated_at
+        UK (provider, provider_message_id) WHERE provider_message_id IS NOT NULL
+    }
+    inbox_events {
+        uuid event_id PK
+        string event_type
+        jsonb payload
+        timestamp received_at
+        timestamp processed_at
+        string failure_reason
+    }
+    outbox_events {
+        uuid id PK
+        string aggregate_type
+        uuid aggregate_id
+        string event_type
+        int event_version
+        jsonb payload
+        timestamp occurred_at
+        timestamp published_at
+        int retry_count
+        string last_error
+    }
+
+    notifications ||--o{ notification_deliveries : ""
+```
+
+---
+
+## 4. Key Differences từ ERD Cũ (Logical)
+
+| Aspect | ERD Cũ (Logical) | ERD Mới (Physical - Thực Tế) |
 |---|---|---|
-| **Access Control** | Full RBAC (`users`, `roles`, `user_roles`, `permissions`, `role_permissions`) | Flexibly assign multiple roles & granular permissions without backend code changes |
-| **Primary Key** | UUID (gen_random_uuid) | Distributed-safe, non-enumerable, standardized across services |
-| **Price Snapshot** | `price_snapshot` in `appointment_services`, `unit_price` in `invoice_items` | Prevent invoice recalculation errors when catalog prices change |
-| **Visit Summary** | `appointment_id` and `veterinarian_id` on `medical_records`; vaccination rows belong to a visit summary | Keep only a short visit conclusion and vaccination dates for customer history |
-| **Itemized Invoicing** | `invoice_items` supports `SERVICE` / `OTHER` | Bill the booked service without modeling medicines or prescriptions |
-| **Doctor Scheduling** | `veterinarian_schedules` | Manage working hours and prevent overlapping appointment bookings |
-| **Appointment Conflict** | PostgreSQL GiST exclusion constraint on veterinarian and `[start, end)` for active appointments | Prevent double booking even under concurrent requests; adjacent appointments remain valid |
-| **Database Per Service** | Core, Payment and Notification each own one PostgreSQL database | Prevent direct coupling and cross-service writes |
-| **Payment Audit** | Payment DB owns `payments` plus immutable `payment_transactions` | Preserve gateway attempts, callbacks, captures and partial refunds with idempotency |
-| **Refresh Revocation** | Hashed, rotated `refresh_tokens` with token family | Support logout, multi-device sessions and replay detection without storing raw tokens |
-| **Coupon Usage** | Unique invoice redemption plus transactional per-user count | Allow `per_user_limit > 1`; do not use `UNIQUE(coupon_id, user_id)` |
-| **Inventory Scope** | Excluded from MVP | Avoid maintaining stock tables and flows when inventory management is not required |
-| **Outbox Pattern** | `notification_outbox` table | Guarantee message delivery resilience against process crashes |
-| **Vector Search** | pgvector extension on `document_chunks.embedding` | Co-locate RAG knowledge embeddings inside primary PostgreSQL database |
+| **Branch/Location** | `branches` table, `branch_id` trên staff/bookings/resources | **Đã xóa hoàn toàn** (V34) — single location |
+| **Veterinarian** | Bảng `veterinarians` riêng, `veterinarian_schedules` với exclusion constraint | **Không có bảng veterinarians** — bác sĩ là `staff` có `staff_skills` linking dịch vụ y tế |
+| **Appointment** | Bảng `appointments` riêng, `appointment_services` | **Thay bằng `bookings` + `booking_items` + `booking_item_slots`** |
+| **Schedule Model** | `veterinarian_schedules` range `[start,end)` GiST exclusion | `shifts` (ca cố định) + `schedules` (staff+date+shift unique) + `time_slots` (30p fixed) |
+| **Double Booking Protection** | Exclusion constraint trên appointment range | Unique index trên `booking_items(time_slot_id)` + `booking_item_slots` many-to-many |
+| **MedicalRecord** | Có `appointment_id` FK | **KHÔNG có booking_id/appointment_id** — độc lập chỉ `pet_id` + `veterinarian_id(staff)` |
+| **Vaccination** | FK `medical_record_id` | **KHÔNG có medical_record_id** — độc lập `pet_id` + `veterinarian_id(staff)` |
+| **Loyalty Tiers** | `membership_tiers` table (BRONZE/SILVER/GOLD/PLATINUM) | **Enum trong code** `LoyaltyService.TIER_CONFIG` (CHƯA CÓ HẠNG/ĐỒNG/BẠC/VÀNG/BẠCH KIM/KIM CƯƠNG), `loyalty_accounts.tier` là VARCHAR |
+| **Promotion/Coupon** | `promotions` + `coupons` + `coupon_usages` | Chỉ `promotions` + `promotion_redemptions` (không có bảng coupons riêng) |
+| **Payment Provider** | VNPay/MoMo/Stripe generic | **SePay webhook + VietQR** (payment-service port 8082) |
+| **API Gateway** | Không có | **Spring Cloud Gateway port 8000** route đến 3 services |
 
-## Database Integrity Rules
+---
 
-- `veterinarian_schedules`: require `start_time < end_time`; use a GiST exclusion constraint on `veterinarian_id` and the generated `[start, end)` range. Do not use `UNIQUE(veterinarian_id, work_date)`, because it incorrectly prevents split shifts.
-- `appointments`: require `start_time < end_time`; active statuses `PENDING`, `CONFIRMED`, and `IN_PROGRESS` cannot overlap for the same veterinarian. The range is half-open so `10:00-10:30` and `10:30-11:00` are valid.
-- `payment_transactions`: require `amount > 0`; unique non-null `(provider, provider_transaction_id)` and `(provider, provider_event_id)` prevent duplicate gateway processing. Successful cumulative refunds cannot exceed successful captures.
-- Cross-service IDs are ordinary UUID columns and are validated through events/API snapshots. PostgreSQL foreign keys are only used inside one service-owned database.
-- `refresh_tokens`: store only `token_hash`; require `expires_at > issued_at`; rotation atomically revokes the old token and links `replaced_by_token_id`.
-- `coupon_usages`: use `UNIQUE(invoice_id)` and optionally `UNIQUE(coupon_id, invoice_id)`. Enforce `per_user_limit` transactionally while locking the coupon row; never add `UNIQUE(coupon_id, user_id)` unless policy is permanently one use per user.
+## 5. Cross-Service References (Không có FK vật lý)
+
+| Core DB Entity | Referenced by | Service |
+|---|---|---|
+| `users.id` | `payments.owner_id`, `notifications.user_id` | Payment, Notification |
+| `bookings.id` | `payments.booking_id`, `orders.booking_id`, `notifications.booking_id` | Payment, Notification |
+| `invoices.id` | `payments.invoice_id`, `orders.invoice_id`, `notifications.invoice_id` | Payment, Notification |
+| `payments.id` | `notifications.payment_id` | Notification |
+
+Tất cả cross-service IDs là UUID columns thông thường, validated qua events/API snapshots. PostgreSQL FK **chỉ** dùng внутри database của từng service.
+
+---
+
+## 6. Indexes Quan Trọng (Performance)
+
+```sql
+-- Core DB
+CREATE INDEX idx_pets_owner_id ON pets(owner_id);
+CREATE INDEX idx_bookings_customer ON bookings(customer_id);
+CREATE INDEX idx_bookings_status ON bookings(status);
+CREATE INDEX idx_bookings_pet_id ON bookings(pet_id);
+CREATE INDEX idx_bookings_payment_status ON bookings(payment_status);
+CREATE UNIQUE INDEX uq_booking_items_active_slot ON booking_items(time_slot_id) WHERE status <> 'CANCELLED';
+CREATE UNIQUE INDEX uq_booking_items_staff_slot ON booking_items(staff_id, time_slot_id) WHERE status <> 'CANCELLED';
+CREATE INDEX idx_staff_skills_staff_service ON staff_skills(staff_id, service_id);
+CREATE INDEX idx_schedules_staff_date ON schedules(staff_id, work_date);
+CREATE INDEX idx_time_slots_schedule ON time_slots(schedule_id);
+CREATE INDEX idx_promotion_redemptions_promotion ON promotion_redemptions(promotion_id, status);
+CREATE INDEX idx_medical_records_pet ON medical_records(pet_id);
+CREATE INDEX idx_vaccinations_pet ON vaccinations(pet_id);
+
+-- Payment DB
+CREATE INDEX idx_payments_invoice ON payments(invoice_id);
+CREATE INDEX idx_payments_booking ON payments(booking_id);
+CREATE INDEX idx_payment_transactions_payment ON payment_transactions(payment_id, created_at DESC);
+CREATE INDEX idx_payment_transactions_order ON payment_transactions(order_id) WHERE order_id IS NOT NULL;
+CREATE INDEX idx_orders_status ON orders(status);
+CREATE INDEX idx_orders_booking ON orders(booking_id) WHERE booking_id IS NOT NULL;
+
+-- Notification DB
+CREATE INDEX idx_notifications_user_created ON notifications(user_id, created_at DESC);
+CREATE INDEX idx_notifications_pending ON notifications(scheduled_at, created_at) WHERE status = 'PENDING';
+CREATE INDEX idx_notification_deliveries_retry ON notification_deliveries(next_attempt_at) WHERE status = 'FAILED';
+```

@@ -1,158 +1,202 @@
-# PetCare — nền tảng đặt lịch chăm sóc thú cưng
+# PetCare — Nền tảng đặt lịch dịch vụ chăm sóc thú cưng (Grooming/Spa)
 
-PetCare hướng tới kết nối chủ nuôi với cơ sở cung cấp dịch vụ cho thú cưng. Khách chọn thú cưng, dịch vụ, cơ sở và khung giờ; cơ sở tiếp nhận lịch và trực tiếp thực hiện dịch vụ. Trong phạm vi mục tiêu, bác sĩ ghi nhận kết luận khám ngắn và thông tin tiêm chủng để khách xem lại. PetCare không hướng tới thay thế bệnh án lâm sàng hay quản lý phác đồ điều trị.
+PetCare là hệ thống **đặt lịch & quản lý dịch vụ grooming/spa** (tắm, cắt, chải, combo) cho chó/mèo tại **một địa điểm duy nhất**. Y tế (hồ sơ khám, tiêm chủng) là tính năng **bổ sung**, không phải cốt lõi.
 
-## Phạm vi sản phẩm
+## Phạm vi sản phẩm (MVP hiện tại)
 
-- **Cốt lõi:** danh mục dịch vụ/cơ sở, khả năng đặt lịch, xác nhận/đổi/hủy lịch và thông báo.
-- **Hồ sơ khách hàng:** thông tin cơ bản của thú cưng cần cho việc đặt lịch.
-- **Ghi nhận sau khám ở mức tối thiểu:** bác sĩ liên kết kết luận ngắn với lịch hẹn; nếu có tiêm, ghi tên vắc-xin, ngày tiêm và ngày nhắc lại. Khách xem trong mục **Lịch sử khám & tiêm chủng**.
-- **Ngoài phạm vi:** đơn thuốc/liều dùng, phác đồ điều trị, xét nghiệm, theo dõi diễn biến và hồ sơ y tế chuyên sâu. AI chỉ hỗ trợ tìm dịch vụ/đặt lịch, không chẩn đoán hay tư vấn điều trị.
+### ✅ ĐÃ TRIỂN KHAI
+- **Đặt lịch dịch vụ (Booking)**: Khách chọn thú cưng → chọn dịch vụ (tắm/cắt/chải/combo) → chọn khung giờ 30p → tạo booking
+- **Quản lý ca làm việc**: Staff có shift (Sáng/Chiều/Tối), time_slots 30 phút, booking_item_slots khóa nhiều slot cho 1 dịch vụ
+- **Phân công tự động**: Staff được assign theo `staff_skills` khớp `service_id` (grooming/medical)
+- **Thanh toán**: VietQR (tạo QR) + SePay webhook + tiền mặt tại quầy (Payment Service port 8082 riêng biệt)
+- **Hóa đơn & Loyalty**: Invoice tự động khi booking COMPLETED+PAID → tích điểm 1đ/10k VNĐ, 5 hạng (ĐỒNG→KIM CƯƠNG) giảm 2-10%
+- **Khuyến mãi**: Promotion code validate + redeem khi tạo booking
+- **Hồ sơ y tế độc lập**: MedicalRecord & Vaccination chỉ liên kết `pet_id` + `staff_id` (KHÔNG có booking_id)
+- **AI hỗ trợ**: Tìm dịch vụ, gợi ý khung giờ, trả lời FAQ (KHÔNG chẩn đoán)
 
-Phạm vi sản phẩm là định hướng; trạng thái API và dữ liệu đã triển khai được mô tả riêng trong [hợp đồng API](docs/api-contracts.md). Một số dữ liệu kiểm thử/dịch vụ hiện có vẫn có thể khác định hướng này.
+### ❌ NGOÀI PHẠM VI MVP
+- Pet hotel / lưu trú thú cưng
+- Dịch vụ tại nhà (home service) — chỉ là hướng phát triển tương lai, chưa có SLA 30 phút
+- Voucher đổi điểm (schema hỗ trợ `REDEEM` type nhưng chưa có UI/flow)
+- Đa chi nhánh (multi-branch) — **đã xóa hoàn toàn V34**
+- Quản lý kho/Inventory
+- Đơn thuốc, phác đồ điều trị, theo dõi lâm sàng chuyên sâu
+
+## Kiến trúc hệ thống
+
+```
+┌─────────────┐     ┌──────────────┐     ┌──────────────────┐     ┌─────────────────────┐
+│   Web/Mob   │────▶│ API Gateway  │────▶│  Core Backend    │     │  Payment Service    │
+│  (React)    │:80  │  (Spring GW) │:8000│   (Spring Boot)  │:8080│  (Spring Boot)      │:8082
+└─────────────┘     └──────────────┘     └────────┬─────────┘     └──────────┬────────┘
+                                                   │                      │
+                                    ┌──────────────┴──────────┐            │
+                                    ▼                         ▼            ▼
+                            ┌─────────────┐           ┌──────────────┐ ┌─────────────┐
+                            │  PostgreSQL │           │ PostgreSQL   │ │ PostgreSQL  │
+                            │   (core)    │           │ (payment)    │ │(notification)│
+                            │   :5432     │           │   :5433      │ │   :5434     │
+                            └─────────────┘           └──────────────┘ └─────────────┘
+                                    │                                            │
+                                    └──────────────── RabbitMQ :5672 ────────────┘
+```
+
+### Các Service & Database
+
+| Service | Port | Database | Chức năng chính |
+|---|---:|---|---|
+| **API Gateway** | 8000 | — | Route `/api/v1/**` → core, `/api/v1/payments/**` → payment, `/api/v1/notifications/**` → notification |
+| **Core Backend** | 8080 | `petcare` (5432) | Users, Pets, Staff, Schedule, Booking, Invoice, Promotion, Loyalty, Medical, AI |
+| **Payment Service** | 8082 | `petcare_payment` (5433) | VietQR order, SePay webhook, PaymentOrder, Transaction |
+| **Notification Service** | 8083 | `petcare_notification` (5434) | Email/SMS/Push, Template, Delivery, Inbox/Outbox |
+
+### Tech Stack
+- **Backend**: Spring Boot 3.3, Java 21, Spring Data JPA, Flyway, Spring Security 6 + JWT (HS256)
+- **Gateway**: Spring Cloud Gateway 4.x
+- **Message Broker**: RabbitMQ 3.13 (Transactional Outbox pattern)
+- **Cache**: Redis 7
+- **Database**: PostgreSQL 16 (3 instances), pgvector trên Core DB cho RAG
+- **Frontend**: React 18 + Vite 5 + TailwindCSS 3 (Web), React Native 0.74 + Expo SDK 51 (Mobile)
+- **AI**: Python 3.11 + FastAPI (RAG có code, cần API key; agent/vision/recommendation là stub)
+
+## RBAC & Roles
+
+| Role | Mô tả | Quyền chính |
+|---|---|---|
+| **OWNER** | Chủ cơ sở | Quản lý dịch vụ, lịch, nhân viên, báo cáo |
+| **STAFF** | Nhân viên (groomer/vet/tiếp nhận) | Thực hiện dịch vụ theo skill, confirm/start/complete booking, ghi medical record |
+| **ADMIN** | Quản trị hệ thống | Quản lý user, role, permission, vận hành |
+| **CUSTOMER** | Chủ nuôi | Đặt booking, thanh toán, xem lịch sử, hồ sơ thú cưng |
+
+> **Lưu ý:** Không có role `VETERINARIAN` riêng. Bác sĩ thú y là **STAFF** có `skill_id` liên kết dịch vụ y tế. Phân công dựa trên `staff_skills.service_id`.
+
+## Luồng Booking chính
+
+```mermaid
+sequenceDiagram
+    Customer->>API Gateway: POST /api/v1/bookings (petId, items[{serviceId, date, slotId}], promotionCode?)
+    API Gateway->>Core: BookingController.create()
+    Core->>Core: Lock time_slots + check booking_item_slots
+    Core->>Core: INSERT booking + booking_items + booking_item_slots
+    Core-->>Customer: 201 BookingResponse
+    Customer->>API Gateway: POST /api/v1/payments/create (bookingId, amount)
+    API Gateway->>Payment: PaymentController.create()
+    Payment-->>Customer: VietQR checkoutUrl / orderCode
+    Customer->>Bank: Quét QR / Chuyển khoản
+    Bank->>Payment: SePay webhook /api/v1/webhooks/sepay
+    Payment->>Core: (RabbitMQ) payment.completed → booking.markPaid + loyalty.earnPoints
+    Core->>Core: Booking COMPLETED + PAID → earn 1pt/10k VNĐ
+    Customer->>Core: POST /api/v1/bookings/{id}/items/{itemId}/review
+```
 
 ## Cấu trúc dự án
 
-| Thư mục | Nội dung |
-| --- | --- |
-| `web/` | React + Vite; giao diện khách hàng và các vai trò vận hành |
-| `mobile/` | Ứng dụng Expo/React Native; chạy riêng, không nằm trong Docker Compose |
-| `services/backend/` | Spring Boot core: tài khoản, thú cưng, lịch, y tế, hóa đơn, ưu đãi |
-| `services/payment-service/` | Thanh toán VietQR và webhook SePay |
-| `services/notification-service/` | Thông báo trong ứng dụng và email |
-| `services/api-gateway/` | Cổng API cho web |
-| `ai/` | RAG và các dịch vụ AI đang phát triển |
-| `infrastructure/`, `scripts/` | Cấu hình cơ sở dữ liệu, dữ liệu kiểm thử và công cụ hỗ trợ |
-| `docs/` | Kiến trúc, hợp đồng API và hướng dẫn kiểm thử chi tiết |
-
-PostgreSQL của core, payment và notification dùng ba volume Docker riêng. Backend dùng Flyway để cập nhật schema. RabbitMQ chuyển sự kiện giữa các service; Redis phục vụ backend.
-
-## Chạy local bằng Docker Desktop
-
-Yêu cầu: Docker Desktop với Docker Compose. Mở terminal tại thư mục gốc dự án:
-
-```powershell
-Copy-Item .env.example .env
+```
+Pet_Management_System/
+├── web/                    # React + Vite (Customer + Staff/Owner UI)
+├── mobile/                 # Expo React Native (Customer only)
+├── services/
+│   ├── backend/            # Core Spring Boot (port 8080)
+│   ├── payment-service/    # Payment Spring Boot (port 8082)
+│   ├── notification-service/ # Notification Spring Boot (port 8083)
+│   └── api-gateway/        # Spring Cloud Gateway (port 8000)
+├── ai/                     # FastAPI services (RAG, agent, vision, recommendation)
+├── infrastructure/         # Docker Compose, K8s, Terraform
+├── scripts/                # Utility scripts (check-services, seed data, etc.)
+└── docs/                   # Architecture, API contracts, ERD, guides
 ```
 
-Sửa `.env` trước khi chạy: đặt mật khẩu database/RabbitMQ, `JWT_SECRET` và `INTERNAL_API_KEY` riêng. Để gửi mã đăng ký/quên mật khẩu bằng Gmail, điền `MAIL_USERNAME` và **Mật khẩu ứng dụng Google** vào `MAIL_PASSWORD`. Để thanh toán VietQR, điền tài khoản nhận tiền và `SEPAY_API_KEY`; webhook SePay cần URL công khai trỏ tới `/api/v1/webhooks/sepay` trên payment service. Không commit `.env` hay mật khẩu tài khoản kiểm thử.
+## Chạy Local (Docker Desktop)
 
 ```powershell
+# 1. Copy env template
+Copy-Item .env.example .env
+
+# 2. Chỉnh .env: DB passwords, JWT_SECRET, INTERNAL_API_KEY, MAIL_USERNAME/PASSWORD (Gmail App Password), SEPAY_API_KEY
+#    Webhook SePay cần URL công khai -> /api/v1/webhooks/sepay (ngrok/cloudflare tunnel)
+
+# 3. Khởi động
 docker compose up -d --build --wait
 ```
 
-| Địa chỉ local | Mục đích |
-| --- | --- |
-| `http://localhost:3000` | Web (cũng có tại cổng 80) |
-| `http://localhost:8000` | API Gateway |
-| `http://localhost:8080/swagger-ui.html` | Tài liệu API core |
+| Địa chỉ | Mục đích |
+|---|---|
+| `http://localhost:3000` | Web App (cũng có cổng 80) |
+| `http://localhost:8000` | API Gateway (entry point duy nhất) |
+| `http://localhost:8080/swagger-ui.html` | Core API Docs |
+| `http://localhost:8082/swagger-ui.html` | Payment API Docs |
+| `http://localhost:8083/swagger-ui.html` | Notification API Docs |
 | `http://localhost:15672` | RabbitMQ Management |
-| `localhost:5432`, `5433`, `5434` | PostgreSQL core, payment, notification |
+| `localhost:5432/5433/5434` | PostgreSQL Core/Payment/Notification |
 
-Các cổng 8080, 8082 và 8083 lần lượt là core, payment và notification. Có thể xem trạng thái bằng `docker compose ps` hoặc chạy kiểm tra chỉ đọc:
+> Dữ liệu nằm trong Docker volumes. `docker compose down` **không** xóa DB. Tránh `down -v` nếu muốn giữ dữ liệu.
 
-```powershell
-python scripts/check-services.py
-```
+## Tài khoản & Kiểm thử
 
-`start.ps1` hoặc `start.bat` cũng có thể dùng trên Windows; cả hai gọi Docker Compose. Dữ liệu nằm trong volume Docker, nên `docker compose down` không xóa database. Không dùng `down -v` nếu muốn giữ dữ liệu.
+- Khách hàng đăng ký trên web → xác thực email (cần SMTP config trong `.env`)
+- Vai trò vận hành (`STAFF`, `OWNER`, `ADMIN`) **không** tự đăng ký — Admin gán qua DB/panel
+- Dữ liệu demo: xem [docs/try-booking-demo.md](docs/try-booking-demo.md)
+- File `TAI_KHOAN_KIEM_THU.local.txt` và `.env` bị `.gitignore` — mỗi máy tự chuẩn bị
 
-## Tài khoản và kiểm thử
-
-- Khách hàng có thể đăng ký trên web; tài khoản chỉ được tạo sau khi nhập mã gửi qua email.
-- Các vai trò là `CUSTOMER`, `STAFF`, `VETERINARIAN`, `OWNER`, `ADMIN`. Tài khoản vận hành không được tạo từ form đăng ký công khai; Admin gán vai trò trong bảng điều khiển.
-- Nếu cần khởi tạo dữ liệu demo trên máy local, xem [hướng dẫn đặt lịch thử](docs/try-booking-demo.md). Script bootstrap trong tài liệu có thể tạo Admin demo sau khi cấu hình SMTP.
-- `TAI_KHOAN_KIEM_THU.local.txt` và `.env` bị Git bỏ qua. Mỗi máy cần tự chuẩn bị tài khoản kiểm thử; repo không chứa mật khẩu thật.
-
-Build mã nguồn mà không cần khởi chạy lại Docker:
+## Build & Test (không Docker)
 
 ```powershell
+# Web
 npm.cmd --prefix web ci
 npm.cmd --prefix web run build
+
+# Backend (Java 21 + Maven)
 cd services/backend
 .\mvnw.cmd -DskipTests test-compile
+# Chạy test tích hợp (cần Docker Desktop cho Testcontainers):
+.\mvnw.cmd test
 ```
 
-Web cần Node.js 20; backend cần Java 21. Khi muốn chạy test tích hợp, vào `services/backend/` và chạy `.\mvnw.cmd test`; Testcontainers sẽ tạo container tạm nên Docker Desktop phải đang hoạt động. Kiểm thử web bổ sung: chạy `node test-dash.mjs` từ thư mục `web/`; `node scripts/check-web-login.mjs` chạy từ thư mục gốc và cần môi trường web/backend phù hợp.
-
-## Chỉnh giao diện web khi Docker đang chạy
-
-Giao diện khách hàng được điều chỉnh theo mẫu `C:\Study\HDV\untitled`, tinh gọn phần thống kê và thông tin trùng. Quy chuẩn riêng nằm tại [web/DESIGN.md](web/DESIGN.md); dữ liệu vẫn lấy từ API.
-
-Docker dùng cổng `3000`. Mở Vite tại cổng `3001` để sửa và xem thay đổi ngay, tránh tranh chấp cổng:
+## Phát triển Web (Hot Reload)
 
 ```powershell
+# Chạy Vite dev server cổng 3001 (tránh xung đột cổng 3000 của Docker)
 npm.cmd --prefix web run dev -- --port 3001
-```
+# Xem tại http://localhost:3001
 
-Xem tại `http://localhost:3001`. Khi muốn cập nhật bản web trong Docker tại `http://localhost:3000`, chạy từ thư mục gốc:
-
-```powershell
+# Cập nhật bản web trong Docker:
 docker compose up -d --build --no-deps web
 ```
 
-Kiểm tra giao diện bằng `node scripts/check-customer-workspace.mjs http://localhost:3001`: cần trình duyệt kiểm thử riêng mở cổng CDP `9223` và tài khoản khách hàng kiểm thử có thú cưng trong file local. Script kiểm tra bố cục 320–1440px, tìm kiếm, bàn phím, form chó/mèo và các bước đặt lịch; các tình huống dữ liệu giả chỉ tồn tại trong tab kiểm thử, không lưu hồ sơ hay lịch hẹn vào server.
+Tham khảo quy chuẩn UI tại [web/DESIGN.md](web/DESIGN.md).
 
-## Chạy ứng dụng mobile cho khách hàng
-
-Ứng dụng Expo nằm trong `mobile/`, chỉ cho tài khoản `CUSTOMER` đăng nhập. Trước khi mở ứng dụng, các API trong Docker cần đang hoạt động; không cần khởi động Docker lần nữa nếu bạn đã chạy sẵn.
-
-Form đăng nhập web và mobile có ô **Ghi nhớ đăng nhập**, mặc định được chọn. Khi chọn, web giữ phiên trong localStorage, mobile native giữ token trong SecureStore. Khi bỏ chọn, web dùng sessionStorage; mobile native chỉ giữ phiên trong bộ nhớ đến khi tiến trình ứng dụng kết thúc (bản Expo web dùng sessionStorage). Mật khẩu không được lưu. Đăng xuất xóa phiên ở cả vùng lưu tạm và lâu dài; phiên vẫn tuân theo thời hạn và việc thu hồi token của backend. Mất kết nối tạm thời không tự xóa phiên khách hàng đã lưu. Kiểm tra logic lưu phiên bằng `node scripts/check-remember-login.mjs`.
-
-Hồ sơ thú cưng trên web/mobile chỉ chọn **Chó** hoặc **Mèo**; API lưu mã `DOG`/`CAT` và từ chối loài khác khi tạo hoặc sửa. Migration `V30` chuẩn hóa tên loài cũ nhận diện được; dữ liệu lịch sử bị lỗi ký tự được giữ lại và cần chủ nuôi chọn lại loài khi sửa hồ sơ. Kiểm tra các lựa chọn và nhãn hiển thị bằng `node scripts/check-pet-species.mjs` từ thư mục gốc.
+## Chạy Mobile (Expo)
 
 ```powershell
 cd mobile
 npm.cmd ci
-npm.cmd run android
+npm.cmd run android          # Emulator Android
+# hoặc
+npm.cmd run web -- --clear   # Chạy bản web của mobile
 ```
 
-Android Emulator gọi API Gateway trên máy tính qua `http://10.0.2.2:8000/api/v1` theo mặc định. Với điện thoại thật, máy tính và điện thoại phải cùng mạng; đặt biến `EXPO_PUBLIC_API_URL` thành `http://<IP-máy-tính>:8000/api/v1` trước khi chạy Expo. Android hiện cho phép HTTP để thử local; khi phát hành ứng dụng cần dùng HTTPS. Mobile có đăng ký email, hồ sơ thú cưng, đặt/đổi/hủy lịch, VietQR, hóa đơn PDF, thông báo, ưu đãi và hồ sơ cá nhân; dữ liệu lấy từ API chung với web.
-
-### Mở mobile trên trình duyệt
-
-Từ thư mục `mobile/`, chạy `npm.cmd run web -- --clear`. Khi ghi nhớ đăng nhập, Expo web lưu token bằng AsyncStorage (localStorage), Android/iOS dùng SecureStore; khi bỏ chọn, ứng dụng dùng vùng lưu phiên tạm như mô tả ở trên. Không gọi trực tiếp SecureStore trong các luồng đăng nhập/API vì thư viện không hỗ trợ web. Kiểm tra hồi quy: `node scripts/check-token-storage.cjs`.
-
-Khi emulator đã mở ứng dụng với tài khoản khách hàng, chạy `node scripts/check-mobile-android.cjs` từ thư mục gốc để kiểm tra giao diện native. Tùy chọn `--write-check` kiểm tra thêm việc tạo/sửa/xóa một hồ sơ có tên E2E riêng. Phạm vi và giới hạn kiểm thử được ghi trong [docs/mobile-qa.md](docs/mobile-qa.md).
-
-### Mở trên iPhone bằng Safari
-
-Máy tính và iPhone cần cùng Wi-Fi. Dùng `ipconfig` để lấy IPv4 của card Wi-Fi trên máy tính, rồi chạy trong `mobile/` (thay IP ví dụ bằng IP của bạn):
-
-```powershell
-$env:EXPO_PUBLIC_API_URL="http://192.168.100.155:8000/api/v1"
-npm.cmd run web -- --host lan --port 8081 --clear
-```
-
-Trong `.env` ở **thư mục gốc**, thêm origin của Expo vào danh sách CORS hiện có, ví dụ thêm `,http://192.168.100.155:8081` vào cuối `CORS_ALLOWED_ORIGIN_PATTERNS`. Áp dụng cấu hình bằng cách chạy từ thư mục gốc:
-
-```powershell
-docker compose up -d --no-deps backend api-gateway
-```
-
-Mở Safari trên iPhone vào `http://192.168.100.155:8081`. Có thể kiểm tra kết nối API bằng `http://192.168.100.155:8000/actuator/health`; nếu không mở được, kiểm tra IP, Wi-Fi và quyền truy cập mạng riêng của Windows Firewall cho cổng 8000/8081. Đây là bản web của mobile; các tính năng chỉ có trên thiết bị cần chạy app native.
-
-### Chạy app native trên iPhone
-
-Repo đang dùng **Expo SDK 51**. Expo Go chỉ hỗ trợ SDK hiện hành, nên không thể dùng Expo Go mới để mở trực tiếp dự án SDK 51. Xem [hướng dẫn nâng SDK](https://docs.expo.dev/workflow/upgrading-expo-sdk-walkthrough/); việc nâng SDK cần cập nhật đồng bộ React Native và các thư viện Expo.
-
-Trên Windows, có thể tạo development build iOS qua EAS cloud; cần tài khoản Expo và gói Apple Developer đang hoạt động. SDK 51 đã cũ, nên có thể cần nâng SDK để dùng được môi trường build hiện tại. Sau khi chuẩn bị phiên bản SDK tương thích, thực hiện từ `mobile/` theo [hướng dẫn development build trên iPhone](https://docs.expo.dev/develop/development-builds/create-a-build/):
-
-```powershell
-npx.cmd expo install expo-dev-client
-npx.cmd eas-cli@latest login
-npx.cmd eas-cli@latest build:configure
-npx.cmd eas-cli@latest device:create
-npx.cmd eas-cli@latest build --platform ios --profile development
-```
-
-Đăng ký iPhone theo liên kết của `device:create`, cài bản build từ liên kết EAS và bật Developer Mode trên iPhone. Khi CLI hỏi bundle identifier iOS, chọn một mã duy nhất cho app. Sau đó đặt `EXPO_PUBLIC_API_URL` theo IP LAN như trên và chạy `npx.cmd expo start --dev-client --lan`; mở bằng app development build đã cài. `npm run ios` trên Windows không chạy được iOS Simulator (cần macOS/Xcode). Expo tunnel chỉ chuyển tiếp Metro, không tự chuyển tiếp API cổng 8000.
+- Android Emulator gọi API qua `http://10.0.2.2:8000/api/v1`
+- Điện thoại thật: set `EXPO_PUBLIC_API_URL=http://<IP-máy-tính>:8000/api/v1`, cùng Wi-Fi
+- iOS: cần EAS build (Expo SDK 51 cũ, có thể cần upgrade SDK)
 
 ## Trạng thái AI
 
-Core đã có `/api/v1/ai/tips` để nhận câu hỏi và chuẩn bị gợi ý đặt lịch. Dịch vụ `ai/rag` có truy xuất pgvector và gọi mô hình, nhưng cần API key cùng dữ liệu embedding để hoạt động. `ai/agent`, `ai/vision` và `ai/recommendation` hiện là stub; kết quả mẫu của chúng không được xem là chẩn đoán hay gợi ý thật.
+| Service | Trạng thái |
+|---|---|
+| `ai/rag` | Có code truy xuất pgvector + gọi LLM, **cần API key + dữ liệu embedding** |
+| `ai/agent` | Stub |
+| `ai/vision` | Stub |
+| `ai/recommendation` | Stub |
+| Core `/api/v1/ai/tips` | Nhận câu hỏi, gợi ý dịch vụ/khung giờ (demo) |
 
-## Tài liệu thêm
+**KHÔNG** phân tích ảnh chẩn đoán, KHÔNG kết luận bệnh, KHÔNG đề xuất điều trị.
 
-- [Kiến trúc](docs/architecture.md) · [Hợp đồng API](docs/api-contracts.md) · [Sơ đồ dữ liệu](docs/erd.md)
-- [Danh mục dịch vụ](docs/care-services.md) · [Xác nhận email](docs/email-verification.txt) · [Thanh toán và AI](docs/merge-ai-payment.md)
+## Tài liệu tham khảo
+
+- [Kiến trúc](docs/architecture.md) — Container diagram, service boundaries, loyalty, multi-branch removal
+- [Hợp đồng API](docs/api-contracts.md) — Tất cả endpoint, request/response, error codes
+- [Sơ đồ dữ liệu (ERD)](docs/erd.md) — Physical schema từ Flyway migrations (3 databases)
+- [Sequence Diagrams](docs/sequence-diagrams.md) — Login, Schedule, Booking, Payment, Promotion, Medical
+- [Danh mục dịch vụ](docs/care-services.md) — Grooming/medical service catalog
+- [Email verification](docs/email-verification.txt) — Flow đăng ký
+- [Thanh toán & AI](docs/merge-ai-payment.md) — Integration notes
