@@ -9,7 +9,7 @@ out/
 # ─── Dependencies ───────────────────────────────────────────────────────────────
 node_modules/
 .virtualenv/
-venv/
+.venv/
 __pycache__/
 *.pyc
 
