@@ -1,4 +1,5 @@
-export const serviceCoverage = service => new Set([service.id, ...(service.includedServiceIds || [])]);
+export const coveredServiceIds = service => service.coveredServiceIds ?? service.includedServiceIds ?? [];
+export const serviceCoverage = service => new Set([service.id, ...coveredServiceIds(service)]);
 
 export function componentLabel(service, catalog) {
   if (!service.includedServiceIds?.length) return '';
@@ -21,7 +22,7 @@ export function groupServices(services, categories = []) {
 
 export function toggleService(ids, service, services) {
   if (ids.includes(service.id)) return ids.filter(id => id !== service.id);
-  if (services.some(item => ids.includes(item.id) && item.includedServiceIds?.includes(service.id))) return ids;
+  if (services.some(item => ids.includes(item.id) && coveredServiceIds(item).includes(service.id))) return ids;
   const coverage = serviceCoverage(service);
   return [...ids.filter(id => {
     const selected = services.find(item => item.id === id);

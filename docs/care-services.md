@@ -23,6 +23,10 @@ Danh mục đang mở bán lấy từ `GET /api/v1/services`. Chủ cơ sở c�
 | Combo vệ sinh toàn diện | 45 | 150.000 |
 | Combo tắm & vệ sinh trọn gói | 75 | 280.000 |
 
+Combo vệ sinh toàn diện gồm vệ sinh & nhổ lông tai, cắt & mài dũa móng, cạo vệ sinh bàn chân, bụng & hậu môn và vắt tuyến hôi chuyên sâu. Combo tắm & vệ sinh trọn gói thêm bước **Tắm vệ sinh**. Khi chọn một trong hai combo, hệ thống cũng chặn chọn thêm **Cắt móng** và **Cạo lông vệ sinh** vì đã có bước tương ứng.
+
+API dịch vụ trả về `includedServiceIds` để hiển thị và chỉnh sửa thành phần combo. Trường `coveredServiceIds` dùng khi đặt lịch, bao gồm cả các dịch vụ lẻ tương đương đã được combo thực hiện.
+
 ## Giờ phục vụ và đặt lịch
 
 Cơ sở tiếp nhận dịch vụ từ **08:00 đến 11:30** và **13:00 đến 16:30**, theo giờ Việt Nam. Khung đặt lịch mới dài 15 phút. Mỗi lượt liên tiếp phải hoàn thành trong cùng một buổi. Ví dụ, combo 45 phút có thể bắt đầu lúc 10:45 hoặc 15:45, kết thúc đúng giờ nghỉ.

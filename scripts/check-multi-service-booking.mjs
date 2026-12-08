@@ -17,6 +17,10 @@ for (const [, combo, component] of coverage.matchAll(/\((\d+),(\d+)\)/g)) {
 }
 assert.equal(services.length, 15);
 services.find(s => s.id === id(16)).durationMinutes = 75; // V39
+for (const combo of services.filter(s => [id(15), id(16)].includes(s.id))) {
+  combo.coveredServiceIds = combo.includedServiceIds;
+  combo.includedServiceIds = combo.coveredServiceIds.filter(step => ![id(4), id(5)].includes(step)); // V40
+}
 const day = new Date(); day.setDate(day.getDate() + 1);
 const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(day);
 const page = await (await fetch('http://localhost:9224/json/new?about:blank', { method: 'PUT' })).json();
@@ -92,6 +96,12 @@ try {
   assert.match(await evaluate('document.querySelector(".pc-booking-selection").textContent'), /2 dịch vụ · 30 phút/);
   await clickService(15);
   assert.equal(await evaluate(`${serviceButton(9)}.disabled`), true);
+  assert.equal(await evaluate(`${serviceButton(4)}.disabled && ${serviceButton(5)}.disabled`), true);
+  for (const number of [15, 16]) {
+    const steps = services.find(s => s.id === id(number)).includedServiceIds;
+    const names = services.filter(s => steps.includes(s.id)).map(s => s.name);
+    assert.equal(await evaluate(`${serviceButton(number)}.lastElementChild.textContent`), 'Bao gồm: ' + names.join(', '));
+  }
   assert.equal(await evaluate('document.querySelectorAll(".pc-service-choice[aria-pressed=true]").length'), 1);
   await clickService(13);
   assert.match(await evaluate('document.querySelector(".pc-booking-selection").textContent'), /2 dịch vụ · 60 phút/);

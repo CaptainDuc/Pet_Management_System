@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CalendarDays, AlertCircle, RefreshCw, UserCheck, Stethoscope, X } from 'lucide-react';
 import { Modal } from '../design-system/components';
 import { clinicApi, promotionApi } from '../api/clinic';
-import { componentLabel, groupServices, groupSlotTimes, slotGroupKey, toggleService } from './bookingSelection';
+import { componentLabel, coveredServiceIds, groupServices, groupSlotTimes, slotGroupKey, toggleService } from './bookingSelection';
 import { speciesLabel } from '../utils/petSpecies';
 
 export const formatMoney = value => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(value || 0));
@@ -42,7 +42,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
     durationMinutes: selectedServices.reduce((sum, item) => sum + item.durationMinutes, 0),
     basePrice: selectedServices.reduce((sum, item) => sum + Number(item.basePrice), 0),
   } : null;
-  const includedIds = new Set(selectedServices.flatMap(item => item.includedServiceIds || []));
+  const includedIds = new Set(selectedServices.flatMap(coveredServiceIds));
   const visibleServices = services.filter(item => (!categoryId || item.categoryId === categoryId)
     && item.name.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi')));
   function selectService(item) {

@@ -13,5 +13,6 @@ public record ServiceResponse(
         int durationMinutes,
         boolean isActive,
         Set<UUID> includedServiceIds,
-        boolean requiresVeterinarian
+        boolean requiresVeterinarian,
+        Set<UUID> coveredServiceIds
 ) {}

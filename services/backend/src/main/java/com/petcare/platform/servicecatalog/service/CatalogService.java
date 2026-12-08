@@ -39,7 +39,7 @@ public class CatalogService {
         if (ids == null || ids.isEmpty()) throw new BusinessException("Vui lòng chọn ít nhất một dịch vụ.");
         var covered = new java.util.HashSet<UUID>();
         return ids.stream().map(this::findActive).peek(service -> {
-            var coverage = new java.util.HashSet<>(service.getIncludedServiceIds());
+            var coverage = service.coveredServiceIds();
             coverage.add(service.getId());
             if (coverage.stream().anyMatch(covered::contains)) {
                 throw new BusinessException("Booking services overlap: dịch vụ đã được chọn hoặc đã gồm trong Combo.");
@@ -176,7 +176,7 @@ public class CatalogService {
     private ServiceResponse toResponse(CareService s) {
         return new ServiceResponse(s.getId(), s.getCategoryId(), s.getName(),
                 s.getDescription(), s.getBasePrice(), s.getDurationMinutes(), s.isActive(),
-                java.util.Set.copyOf(s.getIncludedServiceIds()), s.isRequiresVeterinarian());
+                Set.copyOf(s.getIncludedServiceIds()), s.isRequiresVeterinarian(), s.coveredServiceIds());
     }
 
     private CategoryResponse toResponse(ServiceCategory c) {

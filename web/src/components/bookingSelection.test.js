@@ -1,11 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toggleService, groupSlotTimes, slotGroupKey } from './bookingSelection.js';
+import { componentLabel, toggleService, groupSlotTimes, slotGroupKey } from './bookingSelection.js';
 
 const ear = { id: 'ear' }, nail = { id: 'nail' }, teeth = { id: 'teeth' };
 const hygiene = { id: 'hygiene', includedServiceIds: ['ear', 'nail'] };
 const bath = { id: 'bath', includedServiceIds: ['ear', 'nail', 'wash'] };
 const catalog = [ear, nail, teeth, hygiene, bath];
+
+test('a combo lists its actual steps and prevents charging for equivalent standalone services', () => {
+  const trim = { id: 'trim', name: 'Cắt móng' };
+  const file = { id: 'file', name: 'Cắt & mài dũa móng' };
+  const combo = { id: 'combo', includedServiceIds: ['file'], coveredServiceIds: ['file', 'trim'] };
+  const services = [trim, file, combo, teeth];
+  assert.equal(componentLabel(combo, services), 'Bao gồm: Cắt & mài dũa móng');
+  assert.deepEqual(toggleService(['trim', 'teeth'], combo, services), ['teeth', 'combo']);
+  assert.deepEqual(toggleService(['combo'], trim, services), ['combo']);
+});
 
 test('a combo replaces included items and overlapping combos, retaining unrelated services', () => {
   assert.deepEqual(toggleService(['ear', 'nail', 'teeth'], hygiene, catalog), ['teeth', 'hygiene']);

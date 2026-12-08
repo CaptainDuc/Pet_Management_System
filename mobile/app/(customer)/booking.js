@@ -7,7 +7,7 @@ import { C, S, dateLabel, localDate, money } from '../../src/theme';
 import { Button, Choice, Field, Message, Page } from '../../src/ui';
 import { speciesLabel } from '../../src/petSpecies';
 
-import { componentLabel, groupServices, groupSlotTimes, slotGroupKey, toggleService } from '../../../web/src/components/bookingSelection';
+import { componentLabel, coveredServiceIds, groupServices, groupSlotTimes, slotGroupKey, toggleService } from '../../../web/src/components/bookingSelection';
 
 async function loadCatalog() {
   const services = [];
@@ -59,7 +59,7 @@ export default function Booking() {
     basePrice: selected.reduce((total, item) => total + Number(item.basePrice), 0),
     durationMinutes: selected.reduce((total, item) => total + item.durationMinutes, 0),
   } : null;
-  const included = new Set(selected.flatMap(item => item.includedServiceIds || []));
+  const included = new Set(selected.flatMap(coveredServiceIds));
   useEffect(() => {
     if (start === '1') {
       setStep(0); setSlot(null); setDoctorId(''); setError('');

@@ -146,8 +146,18 @@ class MultiServiceBookingTest extends IntegrationTestBase {
     @Test void overlappingCombosAndIncludedLegacyOrNewItemsAreRejectedWithoutHoldingSlots() {
         Scenario s = newScenario("VETERINARIAN");
         var slots = fifteenMinuteSlots(s);
+        for (int combo : List.of(15, 16)) {
+            var data = json(send(HttpMethod.GET, "/api/v1/services/" + service(combo), s.customer().token(), null)).path("data");
+            var steps = new java.util.HashSet<>(List.of(service(9), service(10), service(11), service(12)));
+            if (combo == 16) steps.add(service(1));
+            assertThat(data.path("includedServiceIds")).extracting(JsonNode::asText)
+                    .containsExactlyInAnyOrderElementsOf(steps.stream().map(UUID::toString).toList());
+            steps.addAll(List.of(service(4), service(5)));
+            assertThat(data.path("coveredServiceIds")).extracting(JsonNode::asText)
+                    .containsExactlyInAnyOrderElementsOf(steps.stream().map(UUID::toString).toList());
+        }
         for (var ids : List.of(List.of(service(15),service(9)), List.of(service(15),service(4)),
-                List.of(service(15),service(16)), List.of(service(8),service(10)))) {
+                List.of(service(5),service(16)), List.of(service(15),service(16)), List.of(service(8),service(10)))) {
             var response = send(HttpMethod.POST, "/api/v1/bookings", s.customer().token(), sequential(s, slots.getFirst(), ids));
             assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         }
