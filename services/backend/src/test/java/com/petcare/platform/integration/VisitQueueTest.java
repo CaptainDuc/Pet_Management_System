@@ -78,6 +78,36 @@ class VisitQueueTest extends IntegrationTestBase {
     }
 
     @Test
+    void noShowEligibilityOnEachRowUsesTheWholeBooking() {
+        Scenario s = newScenario("VETERINARIAN");
+        TestUser front = newUser("STAFF");
+        UUID slot = s.slotIds().getFirst();
+        var created = call(HttpMethod.POST, "/api/v1/bookings", s.customer(), Map.of("petId", s.petId(),
+                "schedulingMode", "SEQUENTIAL", "items", List.of(
+                        Map.of("serviceId", s.serviceId(), "timeSlotId", slot),
+                        Map.of("serviceId", "ca4e1000-0000-4000-8000-000000000014", "timeSlotId", slot))), HttpStatus.CREATED);
+        UUID id = UUID.fromString(created.path("id").asText());
+        assignReserved(id, front);
+        String queue = QUEUE + "?date=" + s.date();
+        var start = s.date().atTime(8, 0).atZone(ZONE).toInstant();
+        org.mockito.Mockito.when(clock.instant()).thenReturn(start.minusSeconds(1));
+        assertThat(call(HttpMethod.GET, queue, front, null, HttpStatus.OK)).hasSize(2)
+                .allMatch(row -> row.required("canMarkNoShow").isBoolean() && !row.get("canMarkNoShow").booleanValue());
+        org.mockito.Mockito.when(clock.instant()).thenReturn(start);
+        var rows = call(HttpMethod.GET, queue, front, null, HttpStatus.OK);
+        assertThat(rows).hasSize(2).allMatch(row -> row.required("canMarkNoShow").asBoolean());
+        assertThat(java.time.Instant.parse(rows.get(1).required("startTime").asText())).isAfter(start);
+        call(HttpMethod.POST, QUEUE + "/" + id + "/" + rows.get(0).get("itemId").asText() + "/check-in",
+                front, Map.of("slotId", slot), HttpStatus.OK);
+        var checkedIn = call(HttpMethod.GET, queue, front, null, HttpStatus.OK);
+        assertThat(checkedIn).hasSize(2).allMatch(row -> !row.required("canMarkNoShow").asBoolean());
+        assertThat(checkedIn.get(1).path("checkedInAt").asText("")).isEmpty();
+        var stale = send(HttpMethod.POST, QUEUE + "/" + id + "/no-show", front.token(), null);
+        assertThat(stale.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(stale.getBody()).contains("BOOKING_CUSTOMER_ALREADY_CHECKED_IN");
+    }
+
+    @Test
     void receptionCanMarkConfirmedPastAppointmentNoShowWithoutChangingPayment() {
         Scenario s = newScenario("VETERINARIAN");
         TestUser front = newUser("STAFF");

@@ -82,11 +82,12 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
         if (todayResult.status === 'rejected') throw todayResult.reason;
         if (active) {
           setVisits([...todayResult.value].sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime)));
+          setNoShowVisit(current => todayResult.value.some(row => row.bookingId === current?.bookingId && row.canMarkNoShow) ? current : null);
           setFuturePending(futureResult.status === 'fulfilled' ? futureResult.value.filter(row => clinicDateOf(row.startTime) > date) : []);
           setError('');
         }
       } catch (err) {
-        if (active) { setVisits([]); setFuturePending([]); setError(err.message); }
+        if (active) { setVisits([]); setFuturePending([]); setNoShowVisit(null); setError(err.message); }
       } finally { pending = false; if (active) setLoading(false); }
     }
     load();
@@ -103,7 +104,10 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
       setFeedback(action === 'no-show' ? `Đã ghi nhận ${visit.petName} vắng mặt.`
         : ({ 'check-in': 'Đã tiếp đón', start: 'Đã bắt đầu dịch vụ cho', complete: 'Đã hoàn tất dịch vụ cho' })[action] + ' ' + visit.petName + '.');
       return true;
-    } catch (err) { setActionError(err.message); return false; }
+    } catch (err) {
+      setActionError(err.message === 'BOOKING_CUSTOMER_ALREADY_CHECKED_IN' ? 'Lịch hẹn này đã được tiếp đón.' : err.message);
+      return false;
+    }
     finally { setBusy(false); refresh(); }
   }
 
@@ -133,7 +137,7 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
       <div className="flex flex-wrap items-center gap-2">
         {!row.staffName && !['IN_PROGRESS', 'COMPLETED'].includes(row.status) && <button className="pc-button pc-button--small" disabled={busy} onClick={() => setAssignment(row)}>Phân công</button>}
         {row.staffName && !row.checkedInAt && ['PENDING', 'CONFIRMED'].includes(row.status) && <button className="pc-button pc-button--small" disabled={busy || clinicDateOf(row.startTime) !== clinicDate()} onClick={() => act(row, 'check-in')}>Xác nhận đã đến</button>}
-        {row.status === 'CONFIRMED' && !row.checkedInAt && Date.parse(row.startTime) <= Date.now() && <button className="pc-button pc-button--line pc-button--small" disabled={busy} onClick={() => { setNoShowVisit(row); setActionError(''); }}>Khách không đến</button>}
+        {row.canMarkNoShow && <button className="pc-button pc-button--line pc-button--small" disabled={busy} onClick={() => { setNoShowVisit(row); setActionError(''); }}>Khách không đến</button>}
         <button className="pc-text-button" onClick={() => setDetailBookingId(row.bookingId)}>Chi tiết</button>
         <button className="pc-text-button" onClick={() => onCashier(row.bookingId)}>Thu ngân</button>
       </div>

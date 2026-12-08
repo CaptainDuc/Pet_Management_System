@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -15,10 +16,11 @@ import java.util.UUID;
 public class VisitQueue {
     static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private final JdbcClient jdbc;
+    private final Clock clock;
 
     public record Visit(UUID bookingId, UUID itemId, UUID slotId, Instant startTime, Instant endTime, String customerName,
                         UUID petId, String petName, String serviceName, String staffName, UUID preferredStaffId, String preferredStaffName,
-                        String status, Instant checkedInAt) {}
+                        String status, Instant checkedInAt, boolean canMarkNoShow) {}
     public record ClientPet(UUID customerId, String customerName, UUID id, String name, String species) {}
     public record Client(UUID id, String fullName, String phone, String email, String tier,
                          java.math.BigDecimal totalSpent, String pets) {}
@@ -49,7 +51,10 @@ public class VisitQueue {
                        coalesce((select max(reserved.end_time) from booking_item_slots r join time_slots reserved
                                  on reserved.id=r.time_slot_id where r.booking_item_id=i.id), t.end_time) as end_time,
                        u.full_name as customer_name, p.id as pet_id, p.name as pet_name, svc.name as service_name,
-                       clinician.full_name as staff_name, i.preferred_staff_id, preferred.full_name as preferred_staff_name, i.status, i.checked_in_at
+                       clinician.full_name as staff_name, i.preferred_staff_id, preferred.full_name as preferred_staff_name, i.status, i.checked_in_at,
+                       (b.status = 'CONFIRMED' and (select count(sibling.checked_in_at) = 0 and min(slot.start_time) <= :now
+                           from booking_items sibling left join time_slots slot on slot.id = sibling.time_slot_id
+                           where sibling.booking_id = b.id)) as can_mark_no_show
                 from booking_items i join bookings b on b.id = i.booking_id
                 join time_slots t on t.id = i.time_slot_id
                 join users u on u.id = b.customer_id join pets p on p.id = b.pet_id
@@ -61,7 +66,8 @@ public class VisitQueue {
         var range = pending ? " and i.staff_id is null and i.status in ('PENDING','CONFIRMED') " : " and t.start_time < :end ";
         var query = jdbc.sql(sql + range + (assignedUser == null ? "" : " and s.user_id = :userId ")
                         + " order by t.start_time, i.id")
-                .param("start", Timestamp.from(date.atStartOfDay(ZONE).toInstant()));
+                .param("start", Timestamp.from(date.atStartOfDay(ZONE).toInstant()))
+                .param("now", Timestamp.from(clock.instant()));
         if (!pending) query = query.param("end", Timestamp.from(date.plusDays(1).atStartOfDay(ZONE).toInstant()));
         if (assignedUser != null) query = query.param("userId", assignedUser);
         return query.query(Visit.class).list();
