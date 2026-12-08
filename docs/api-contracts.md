@@ -2080,11 +2080,13 @@ booking_items(
 | `promotionCode` | `bookings.promotion_id` | Không | Không gửi `promotionId`; server tra cứu `code` |
 | `notes` | `bookings.notes` | Không | TEXT |
 | `items[].serviceId` | `booking_items.service_id` | Có | `services` tồn tại, `is_active = TRUE` |
-| `items[].timeSlotId` | `booking_items.time_slot_id` | Có¹ | Slot tồn tại, chưa đặt, còn ở tương lai |
+| `items[].timeSlotId` | `booking_items.time_slot_id` | Có | Mã khung giờ khách đã chọn. Khi tự xếp người, server lưu mã thực tế đã giữ. |
+| `items[].slotStart` | — | Không | Gửi lại `startTime` từ API khung giờ, gồm múi giờ. Nếu ca được tạo lại và mã cũ mất, server dùng giờ này để tìm người khác đủ thời lượng. |
+| `items[].resourceId` | — | Không | Gửi lại `resourceId` của khung giờ, kể cả giá trị null. Khung thay thế phải có cùng tài nguyên. |
 | `items[].staffId` | `booking_items.staff_id` | Không² | `staff` tồn tại, `is_active = TRUE` |
 | `items[].notes` | `booking_items.notes` | Không | TEXT |
 
-¹ Bắt buộc nếu nghiệp vụ cần giữ chỗ cụ thể. Cột là nullable nên có thể cho phép booking chưa chốt slot — nhưng khi đó `time_slots.is_booked` không được đụng tới.
+Với `SEQUENTIAL`, tất cả các món dùng cùng mã, giờ bắt đầu và tài nguyên. Khi đặt đích danh hoặc tiếp nhận tại quầy, mã giờ đã mất trả `409 SLOT_CHANGED` để người dùng chọn lại. Yêu cầu cũ chỉ gửi mã giờ vẫn dùng được khi mã còn tồn tại.
 ² Cho phép bỏ trống = chưa chỉ định nhân viên; slot sẽ phải được chỉ định khi `confirm`.
 
 **Các trường client KHÔNG được gửi** (server tự tính/tự lấy):
@@ -2155,7 +2157,8 @@ booking_items(
 | `403` | `Access denied` | Không sở hữu pet |
 | `404` | `Pet not found with id: <petId>` | Pet không tồn tại / đã xoá |
 | `404` | `Service not found with id: <serviceId>` | |
-| `404` | `Time slot not found with id: <timeSlotId>` | |
+| `404` | `Time slot not found with id: <timeSlotId>` | Mã đã mất và client cũ không gửi `slotStart`. |
+| `409` | `SLOT_CHANGED` | Ca đã thay đổi và cần chọn lại khung giờ. Web và ứng dụng tải lại các giờ còn trống. |
 | `404` | `Staff not found with id: <staffId>` | |
 | `422` | `Service is not active` | `services.is_active = FALSE` |
 | `422` | `Staff is not active` | `staff.is_active = FALSE` |

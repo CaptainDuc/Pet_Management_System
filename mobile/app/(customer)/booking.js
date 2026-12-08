@@ -146,12 +146,14 @@ export default function Booking() {
       if (!anchor) { setRetry(value => value + 1); setStep(1); throw new Error('Người phụ trách không còn khung giờ này. Vui lòng chọn lại.'); }
       const created = await api.post('/bookings', { petId, notes: notes.trim() || null,
         promotionCode: code.trim() || null, schedulingMode: 'SEQUENTIAL',
-        items: selected.map(item => ({ serviceId: item.id, timeSlotId: anchor.slotId, preferredStaffId: doctorId || null })) });
+        items: selected.map(item => ({ serviceId: item.id, timeSlotId: anchor.slotId,
+          slotStart: anchor.startTime, resourceId: anchor.resourceId ?? null, preferredStaffId: doctorId || null })) });
       setSlot(null); setDoctorId(''); setCode(''); setPromotion(null); setStep(0);
       router.replace({ pathname: '/(customer)/appointments', params: { createdBookingId: created.id } });
     } catch (err) {
       if ([409, 422].includes(err.status)) { setSlot(null); setStep(1); setRetry(value => value + 1); }
       if (err.message === 'PET_ALREADY_BOOKED') setError('Bé đã có lịch hẹn trùng giờ. Vui lòng chọn giờ khác.');
+      else if (err.message === 'SLOT_CHANGED') setError('Ca làm việc đã thay đổi. Vui lòng chọn lại từ các giờ còn trống.');
       else setError(err.status === 409 ? 'Giờ này vừa được đặt. Vui lòng chọn giờ khác.' : err.message);
     } finally { setBusy(false); }
   };

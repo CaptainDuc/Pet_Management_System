@@ -144,7 +144,8 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
       const payload = {
         petId, notes: notes.trim() || null, promotionCode: code.trim() || null,
         schedulingMode: 'SEQUENTIAL',
-        items: selectedServices.map(item => ({ serviceId: item.id, timeSlotId: slot.slotId, ...(walkInCustomerId
+        items: selectedServices.map(item => ({ serviceId: item.id, timeSlotId: slot.slotId,
+          slotStart: slot.startTime, resourceId: slot.resourceId ?? null, ...(walkInCustomerId
           ? { staffId: slot.staffId } : { preferredStaffId: preference || null }) })),
       };
       const booking = walkInCustomerId ? await clinicApi.walkIn(walkInCustomerId, payload, token)
@@ -153,6 +154,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
     } catch (err) {
       if (err.status === 409) { setStep(1); setSlot(null); setRetry(n => n + 1); }
       if (err.message === 'PET_ALREADY_BOOKED') setError('Bé đã có lịch hẹn trùng giờ. Vui lòng chọn giờ khác.');
+      else if (err.message === 'SLOT_CHANGED') setError('Ca làm việc đã thay đổi. Vui lòng chọn lại từ các giờ còn trống.');
       else setError(err.status === 409 ? 'Khung giờ vừa được đặt. Vui lòng chọn lại người và giờ còn trống.' : err.message || 'Chưa thể đặt lịch. Vui lòng thử lại.');
     }
     finally { setSaving(false); }

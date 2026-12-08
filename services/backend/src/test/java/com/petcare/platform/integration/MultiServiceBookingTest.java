@@ -168,6 +168,48 @@ class MultiServiceBookingTest extends IntegrationTestBase {
         assertThat(held(idOf(multi))).isEqualTo(2);
     }
 
+    @Test void rebuildingAnAdvertisedShiftKeepsTheAutoBookingAtTheExactStart() {
+        Scenario a = newScenario("VETERINARIAN"), b = newScenario("VETERINARIAN");
+        var first = fifteenMinuteSlots(a);
+        var second = fifteenMinuteSlots(b);
+        UUID shift = jdbc.queryForObject("select schedule_id from time_slots where id=?", UUID.class, first.getFirst());
+        String url = "/api/v1/schedules/slots/available?date=" + a.date() + "&staffId=" + a.staffId()
+                + "&serviceIds=" + service(9) + "," + service(10);
+        var offer = json(send(HttpMethod.GET, url, a.customer().token(), null)).at("/data/staff/0/slots/0");
+        String slot = offer.path("slotId").asText(), time = offer.path("startTime").asText();
+        assertThat(slot).isEqualTo(first.getFirst().toString());
+        var edit = send(HttpMethod.PUT, "/api/v1/schedules/" + shift, a.admin().token(),
+                Map.of("startTime", "09:00", "endTime", "10:00", "slotDurationMinutes", 15));
+        assertThat(edit.getStatusCode()).as(edit.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(jdbc.queryForObject("select count(*) from time_slots where id=?", Integer.class, first.getFirst())).isZero();
+
+        var item = new java.util.HashMap<String,Object>(Map.of("timeSlotId", slot, "slotStart", time, "serviceId", service(9)));
+        var single = Map.of("petId", a.petId(), "items", List.of(item));
+        item.put("preferredStaffId", a.staffId());
+        var explicit = send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(), single);
+        assertThat(explicit.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(explicit.getBody()).contains("SLOT_CHANGED");
+        item.remove("preferredStaffId");
+        var walkIn = send(HttpMethod.POST, "/api/v1/bookings/queue/walk-in/" + a.customer().id(), a.admin().token(), single);
+        assertThat(walkIn.getStatusCode()).as(walkIn.getBody()).isEqualTo(HttpStatus.CONFLICT);
+        item.put("resourceId", UUID.randomUUID());
+        assertThat(send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(), single).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        item.remove("resourceId");
+        var next = new java.util.HashMap<>(item);
+        next.put("serviceId", service(10));
+        var multi = Map.of("petId", a.petId(), "schedulingMode", "SEQUENTIAL", "items", List.of(item, next));
+        jdbc.update("update time_slots set is_booked=true where id=?", second.get(1));
+        assertThat(send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(), multi).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(jdbc.queryForObject("select count(*) from bookings where pet_id=?", Integer.class, a.petId())).isZero();
+        jdbc.update("update time_slots set is_booked=false where id=?", second.get(1));
+        var created = send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(), multi);
+        assertThat(held(idOf(created))).isEqualTo(2);
+        assertThat(json(created).at("/data/items").findValuesAsText("timeSlotId"))
+                .containsExactly(second.get(0).toString(), second.get(1).toString());
+        assertThat(OffsetDateTime.parse(json(created).at("/data/items/0/startTime").asText()).toInstant())
+                .isEqualTo(OffsetDateTime.parse(time).toInstant());
+    }
+
     @Test void legacyMultiItemRequestsAlsoFallBackWhenTheRepresentativeIsOccupied() {
         Scenario a = newScenario("VETERINARIAN"), b = newScenario("VETERINARIAN");
         var first = fifteenMinuteSlots(a);

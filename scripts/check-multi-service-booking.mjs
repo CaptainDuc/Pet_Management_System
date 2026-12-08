@@ -55,6 +55,7 @@ socket.onmessage = async event => {
   } else if (url.pathname.endsWith('/bookings') && request.method === 'POST') {
     submitted = JSON.parse(request.postData);
     if (++attempts === 1) { responseCode = 409; responseMessage = 'PET_ALREADY_BOOKED'; }
+    else if (attempts === 2) { responseCode = 409; responseMessage = 'SLOT_CHANGED'; }
     else data = { id: 'browser-fixture', totalAmount: 190000 };
   }
   await cdp('Fetch.fulfillRequest', { requestId, responseCode, responseHeaders: [
@@ -114,16 +115,19 @@ try {
   await waitFor('document.querySelector(".pc-summary-total").textContent.includes("190.000")');
   assert.deepEqual(promotions, [210000]);
   await evaluate('document.querySelector(".pc-form button[type=submit]").click()');
-  await waitFor('document.querySelector(".pc-slot-grid") && document.body.textContent.includes("Bé đã có lịch hẹn trùng giờ")');
-  await evaluate('document.querySelector(".pc-slot-grid button").click()');
-  await waitFor('document.querySelectorAll(".pc-choice-grid button").length === 3');
-  await evaluate('document.querySelector(".pc-form button[type=submit]").click()');
-  await waitFor('document.querySelector("input[name=promotionCode]")');
-  await evaluate('document.querySelector(".pc-form button[type=submit]").click()');
+  for (const message of ['Bé đã có lịch hẹn trùng giờ', 'Ca làm việc đã thay đổi']) {
+    await waitFor(`document.querySelector(".pc-slot-grid") && document.body.textContent.includes(${JSON.stringify(message)})`);
+    await evaluate('document.querySelector(".pc-slot-grid button").click()');
+    await waitFor('document.querySelectorAll(".pc-choice-grid button").length === 3');
+    await evaluate('document.querySelector(".pc-form button[type=submit]").click()');
+    await waitFor('document.querySelector("input[name=promotionCode]")');
+    await evaluate('document.querySelector(".pc-form button[type=submit]").click()');
+  }
   await waitFor('window.bookingSaved');
   assert.equal(submitted.schedulingMode, 'SEQUENTIAL');
   assert.deepEqual(submitted.items.map(item => item.serviceId), [id(15), id(13)]);
   assert.ok(submitted.items.every(item => item.preferredStaffId === null));
+  assert.ok(submitted.items.every(item => Date.parse(item.slotStart) === Date.parse(`${date}T08:00:00+07:00`) && item.resourceId === null));
   assert.deepEqual(errors, []);
   console.log('PASS: multi-select, Combo replacement, totals, mobile layout, location grouping, promotion and multi-item payload.');
 } finally { socket.close(); await fetch(`http://localhost:9224/json/close/${page.id}`); }

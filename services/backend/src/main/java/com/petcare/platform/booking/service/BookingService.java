@@ -190,49 +190,66 @@ public class BookingService {
         return item.preferredStaffId() != null ? item.preferredStaffId() : item.staffId();
     }
 
-    private TimeSlot bookingAnchor(UUID id) {
-        TimeSlot slot = timeSlotRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Time slot", id));
-        if (!slot.getStartTime().isAfter(clock.instant())) throw new BusinessException("Slot is in the past");
-        if (slot.getScheduleId() == null) throw new BusinessException("Slot does not belong to a schedule");
-        return slot;
+    private record BookingAnchor(Instant start, UUID resourceId, TimeSlot original) {}
+
+    private BookingAnchor bookingAnchor(BookingItemRequest item, boolean walkIn) {
+        TimeSlot slot = timeSlotRepository.findById(item.timeSlotId()).orElse(null);
+        Instant start = item.slotStart();
+        UUID resource = item.resourceId();
+        if (slot == null) {
+            if (start == null) throw new ResourceNotFoundException("Time slot", item.timeSlotId());
+            if (walkIn || preference(item) != null) throw new ConflictException("SLOT_CHANGED");
+        } else {
+            if (slot.getScheduleId() == null) throw new BusinessException("Slot does not belong to a schedule");
+            if ((start != null && !start.equals(slot.getStartTime()))
+                    || (resource != null && !resource.equals(slot.getResourceId())))
+                throw new ConflictException("SLOT_CHANGED");
+            start = slot.getStartTime();
+            resource = slot.getResourceId();
+        }
+        if (!start.isAfter(clock.instant())) throw new BusinessException("Slot is in the past");
+        return new BookingAnchor(start, resource, slot);
     }
 
-    private Window chooseWindow(UUID petId, TimeSlot anchor, List<UUID> services, List<Integer> durations, UUID preferred, boolean walkIn) {
+    private Window chooseWindow(UUID petId, BookingAnchor anchor, List<UUID> services, List<Integer> durations, UUID preferred, boolean walkIn) {
         int minutes = durations.stream().mapToInt(Integer::intValue).sum();
-        Instant end = anchor.getStartTime().plusSeconds(minutes * 60L);
-        if (!ServiceHours.contains(anchor.getStartTime(), end))
+        Instant end = anchor.start().plusSeconds(minutes * 60L);
+        if (!ServiceHours.contains(anchor.start(), end))
             throw new BusinessException("Dịch vụ phải hoàn tất trong 08:00–11:30 hoặc 13:00–16:30.");
-        if (!timeSlotRepository.busySlotsForPet(petId, anchor.getStartTime(), end, null).isEmpty())
+        if (!timeSlotRepository.busySlotsForPet(petId, anchor.start(), end, null).isEmpty())
             throw new ConflictException("PET_ALREADY_BOOKED");
         if (!walkIn && preferred == null) {
             // The anchor supplies the hour only. Its shift/worker may have closed since the page loaded.
-            var candidates = windowsAt(anchor, services, minutes, Set.of(), true).stream()
-                    .filter(w -> SlotWindow.supportsDurations(timeSlotRepository.findAllById(w.ids()).stream()
-                            .sorted(Comparator.comparing(TimeSlot::getStartTime)).toList(), durations)).toList();
+            var candidates = windowsAt(anchor.start(), anchor.resourceId(), services, minutes, durations, Set.of(), true);
             if (candidates.isEmpty()) {
-                var shift = scheduleRepository.findById(anchor.getScheduleId()).orElseThrow();
+                if (anchor.original() == null || !timeSlotRepository.existsById(anchor.original().getId()))
+                    throw new ConflictException("SLOT_CHANGED");
+                var shift = scheduleRepository.findById(anchor.original().getScheduleId())
+                        .orElseThrow(() -> new ConflictException("SLOT_CHANGED"));
                 if (services.stream().anyMatch(id -> staffRepository.findBookable(shift.getStaffId(), id).isEmpty()))
                     throw new BusinessException("Không có nhân viên đủ điều kiện nhận các dịch vụ này.");
                 if (shift.isAvailable()) throw new BusinessException("Not enough consecutive slots for this service");
                 throw new ConflictException("SLOT_ALREADY_BOOKED");
             }
             return candidates.stream()
-                    .filter(w -> scheduleRepository.lockForBooking(w.scheduleId()).orElseThrow().isAvailable())
+                    .filter(w -> scheduleRepository.lockForBooking(w.scheduleId()).map(Schedule::isAvailable).orElse(false))
                     .filter(w -> timeSlotRepository.lockFreeSlots(w.ids()).size() == w.ids().size())
                     .findFirst().orElseThrow(() -> new ConflictException("SLOT_ALREADY_BOOKED"));
         }
-        Schedule shift = scheduleRepository.lockForBooking(anchor.getScheduleId()).orElseThrow();
+        TimeSlot original = anchor.original();
+        Schedule shift = scheduleRepository.lockForBooking(original.getScheduleId()).orElseThrow(() -> new ConflictException("SLOT_CHANGED"));
         if (!shift.isAvailable()) throw new ConflictException("Schedule is not available");
         if (preferred != null && !preferred.equals(shift.getStaffId()))
             throw new BusinessException("Khung giờ không thuộc người được yêu cầu.");
         if (services.stream().anyMatch(id -> staffRepository.findBookable(shift.getStaffId(), id).isEmpty()))
             throw new BusinessException("Nhân viên không thể nhận các dịch vụ này.");
-        var slots = SlotWindow.covering(timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(List.of(shift.getId())), anchor, minutes);
+        var ordered = timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(List.of(shift.getId()));
+        if (ordered.stream().noneMatch(s -> s.getId().equals(original.getId()))) throw new ConflictException("SLOT_CHANGED");
+        var slots = SlotWindow.covering(ordered, original, minutes);
         if (slots.isEmpty() || !SlotWindow.supportsDurations(slots, durations)) throw new BusinessException("Not enough consecutive slots for this service");
         var ids = slots.stream().map(TimeSlot::getId).toList();
         if (timeSlotRepository.lockFreeSlots(ids).size() != ids.size()) throw new ConflictException("SLOT_ALREADY_BOOKED");
-        return new Window(anchor.getId(), shift.getId(), shift.getStaffId(), null, ids);
+        return new Window(original.getId(), shift.getId(), shift.getStaffId(), null, ids);
     }
 
     private List<PlannedItem> planItems(CreateBookingRequest request, List<CareService> services, boolean walkIn) {
@@ -241,10 +258,11 @@ public class BookingService {
             BookingItemRequest first = request.items().getFirst();
             UUID preferred = preference(first);
             if (request.items().stream().anyMatch(i -> !i.timeSlotId().equals(first.timeSlotId())
+                    || !Objects.equals(i.slotStart(), first.slotStart()) || !Objects.equals(i.resourceId(), first.resourceId())
                     || !Objects.equals(preference(i), preferred)
                     || (i.staffId() != null && !Objects.equals(i.staffId(), preferred))))
                 throw new BusinessException("Các dịch vụ liên tiếp cần cùng giờ bắt đầu và người phụ trách mong muốn.");
-            Window chosen = chooseWindow(request.petId(), bookingAnchor(first.timeSlotId()), services.stream().map(CareService::getId).toList(),
+            Window chosen = chooseWindow(request.petId(), bookingAnchor(first, walkIn), services.stream().map(CareService::getId).toList(),
                     services.stream().map(CareService::getDurationMinutes).toList(), preferred, walkIn);
             var ordered = timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(List.of(chosen.scheduleId()));
             var byId = ordered.stream().collect(Collectors.toMap(TimeSlot::getId, t -> t));
@@ -261,15 +279,15 @@ public class BookingService {
             }
         } else {
             var byService = services.stream().collect(Collectors.toMap(CareService::getId, s -> s));
-            var anchors = request.items().stream().collect(Collectors.toMap(BookingItemRequest::serviceId, i -> bookingAnchor(i.timeSlotId())));
-            var ordered = request.items().stream().sorted(Comparator.comparing(i -> anchors.get(i.serviceId()).getStartTime())).toList();
+            var anchors = request.items().stream().collect(Collectors.toMap(BookingItemRequest::serviceId, i -> bookingAnchor(i, walkIn)));
+            var ordered = request.items().stream().sorted(Comparator.comparing(i -> anchors.get(i.serviceId()).start())).toList();
             Instant previousEnd = null;
             for (var item : ordered) {
                 CareService service = byService.get(item.serviceId());
-                TimeSlot anchor = anchors.get(item.serviceId());
-                if (previousEnd != null && anchor.getStartTime().isBefore(previousEnd))
+                BookingAnchor anchor = anchors.get(item.serviceId());
+                if (previousEnd != null && anchor.start().isBefore(previousEnd))
                     throw new BusinessException("Booking services overlap in time");
-                previousEnd = anchor.getStartTime().plusSeconds(service.getDurationMinutes() * 60L);
+                previousEnd = anchor.start().plusSeconds(service.getDurationMinutes() * 60L);
                 if (item.staffId() != null && !Objects.equals(item.staffId(), preference(item)))
                     throw new BusinessException("Khung giờ không thuộc người được yêu cầu.");
                 Window chosen = chooseWindow(request.petId(), anchor, List.of(service.getId()), List.of(service.getDurationMinutes()), preference(item), walkIn);
@@ -816,12 +834,9 @@ public class BookingService {
     private record Window(UUID slotId, UUID scheduleId, UUID staffId, String name, List<UUID> ids) {}
     public record WorkerOption(UUID slotId, UUID staffId, String name) {}
 
-    private List<Window> windowsAt(TimeSlot first, UUID serviceId, int minutes, Set<UUID> held) {
-        return windowsAt(first, List.of(serviceId), minutes, held, false);
-    }
-
-    private List<Window> windowsAt(TimeSlot first, List<UUID> serviceIds, int minutes, Set<UUID> held, boolean includeBooked) {
-        var candidates = timeSlotRepository.candidates(first.getStartTime(), serviceIds.getFirst()).stream()
+    private List<Window> windowsAt(Instant time, UUID resource, List<UUID> serviceIds, int minutes,
+                                   List<Integer> durations, Set<UUID> held, boolean forBooking) {
+        var candidates = timeSlotRepository.candidates(time, serviceIds.getFirst()).stream()
                 .filter(c -> serviceIds.stream().allMatch(id -> staffRepository.findBookable(c.getStaffId(), id).isPresent())).toList();
         if (candidates.isEmpty()) return List.of();
         var ordered = timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(
@@ -829,10 +844,12 @@ public class BookingService {
                 .collect(Collectors.groupingBy(TimeSlot::getScheduleId));
         List<Window> result = new ArrayList<>();
         for (var c : candidates) {
-            var slots = ordered.get(c.getScheduleId());
-            var start = slots.stream().filter(t -> t.getId().equals(c.getSlotId())).findFirst().orElseThrow();
+            var slots = ordered.getOrDefault(c.getScheduleId(), List.of());
+            var start = slots.stream().filter(t -> t.getId().equals(c.getSlotId())).findFirst().orElse(null);
+            if (start == null || (forBooking && !Objects.equals(resource, start.getResourceId()))) continue;
             var window = SlotWindow.covering(slots, start, minutes);
-            if (!window.isEmpty() && (includeBooked || window.stream().noneMatch(t -> t.isBooked() && !held.contains(t.getId())))) {
+            if (!window.isEmpty() && SlotWindow.supportsDurations(window, durations)
+                    && (forBooking || window.stream().noneMatch(t -> t.isBooked() && !held.contains(t.getId())))) {
                 result.add(new Window(c.getSlotId(), c.getScheduleId(), c.getStaffId(), c.getStaffName(),
                         window.stream().map(TimeSlot::getId).toList()));
             }
@@ -852,7 +869,7 @@ public class BookingService {
         var held = reservedSlots(item);
         int minutes = Math.toIntExact(timeSlotRepository.findAllById(held).stream()
                 .mapToLong(t -> Duration.between(t.getStartTime(), t.getEndTime()).toMinutes()).sum());
-        return windowsAt(start, item.getServiceId(), minutes, held);
+        return windowsAt(start.getStartTime(), start.getResourceId(), List.of(item.getServiceId()), minutes, List.of(), held, false);
     }
 
     @Transactional(readOnly = true)
