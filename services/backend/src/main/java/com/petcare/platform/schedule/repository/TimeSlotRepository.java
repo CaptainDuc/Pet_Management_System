@@ -10,8 +10,20 @@ import org.springframework.data.repository.query.Param;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import java.time.Instant;
 
 public interface TimeSlotRepository extends JpaRepository<TimeSlot, UUID> {
+
+    // Older items can have only their anchor slot. Adjacent appointments are allowed.
+    @Query(value = """
+            select t.* from bookings b join booking_items i on i.booking_id = b.id
+            left join booking_item_slots r on r.booking_item_id = i.id
+            join time_slots t on t.id = coalesce(r.time_slot_id, i.time_slot_id)
+            where b.pet_id = :petId and b.status in ('PENDING','CONFIRMED','IN_PROGRESS')
+              and i.status in ('PENDING','CONFIRMED','IN_PROGRESS') and i.id is distinct from :excludedItem
+              and t.start_time < :until and t.end_time > :fromTime
+            """, nativeQuery = true)
+    List<TimeSlot> busySlotsForPet(UUID petId, Instant fromTime, Instant until, UUID excludedItem);
 
     @Query("select count(i) > 0 from BookingItem i join TimeSlot t on t.id = i.timeSlotId where t.scheduleId = :scheduleId")
     boolean hasBookingHistory(UUID scheduleId);

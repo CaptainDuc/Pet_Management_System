@@ -62,7 +62,7 @@ public class BookingChatService {
     private List<Slot> findSlots(State s, List<String> tools) {
         if(s.petId==null || s.serviceId==null || s.date==null || s.period==null) return List.of();
         tools.add("find_available_slots");
-        return schedules.availableSlots(s.date,null,s.serviceId,false).staff().stream()
+        return schedules.availableSlots(s.date,null,List.of(s.serviceId),false,s.petId).staff().stream()
                 .flatMap(staff->staff.slots().stream().filter(slot->slot.available() && slot.startTime().toInstant().isAfter(Instant.now()))
                         .map(slot->new Slot(slot.slotId(),staff.staffId(),staff.staffName(),slot.startTime(),slot.endTime())))
                 .sorted(Comparator.comparing(Slot::startTime).thenComparing(Slot::staffName,Comparator.nullsLast(String::compareTo)))

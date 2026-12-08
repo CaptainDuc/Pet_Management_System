@@ -14,7 +14,8 @@ import com.petcare.platform.schedule.dto.ScheduleResponse;
 import com.petcare.platform.schedule.dto.UpdateScheduleRequest;
 import com.petcare.platform.schedule.repository.ScheduleRepository;
 import com.petcare.platform.schedule.repository.TimeSlotRepository;
-import com.petcare.platform.servicecatalog.repository.CareServiceRepository;
+import com.petcare.platform.pet.service.PetService;
+import com.petcare.platform.servicecatalog.domain.CareService;
 import com.petcare.platform.staff.domain.Staff;
 import com.petcare.platform.staff.repository.StaffRepository;
 import lombok.RequiredArgsConstructor;
@@ -53,7 +54,7 @@ public class ScheduleService {
     private final ScheduleRepository scheduleRepository;
     private final TimeSlotRepository timeSlotRepository;
     private final StaffRepository staffRepository;
-    private final CareServiceRepository careServiceRepository;
+    private final PetService petService;
     private final AuditLogService auditLogService;
     private final com.petcare.platform.servicecatalog.service.CatalogService catalogService;
 
@@ -190,35 +191,35 @@ public class ScheduleService {
 
     // Khung giờ còn trống của một ngày, có thể lọc theo nhân viên, dịch vụ
     @Transactional(readOnly = true)
-    public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId,
-                                                 UUID serviceId, boolean includeBooked) {
-
-
-        Integer requiredMinutes = null;
-        if (serviceId != null) {
-            requiredMinutes = careServiceRepository.findByIdAndActiveTrue(serviceId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Service", serviceId))
-                    .getDurationMinutes();
-        }
-        return availableSlots(date, staffId, serviceId, includeBooked, requiredMinutes, Set.of());
+    public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId, List<UUID> serviceIds,
+                                                 boolean includeBooked, UUID petId) {
+        var durations = serviceIds == null ? List.<Integer>of() : catalogService.selection(serviceIds)
+                .stream().map(CareService::getDurationMinutes).toList();
+        Integer minutes = durations.isEmpty() ? null : durations.stream().mapToInt(Integer::intValue).sum();
+        return availableSlotsForServices(date, staffId, serviceIds == null ? List.of() : serviceIds, includeBooked,
+                minutes, Set.of(), durations, visiblePetSlots(date, petId));
     }
 
-    public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId,
-            UUID serviceId, boolean includeBooked, Integer neededMinutes, Set<UUID> alreadyHeld) {
-        return availableSlotsForServices(date, staffId, serviceId == null ? List.of() : List.of(serviceId),
-                includeBooked, neededMinutes, alreadyHeld, List.of());
+    private List<TimeSlot> visiblePetSlots(LocalDate date, UUID petId) {
+        if (petId == null) return List.of();
+        petService.get(SecurityUtils.requireCurrentUserId(), petId);
+        return petSlotsOn(date, petId, null);
+    }
+
+    private List<TimeSlot> petSlotsOn(LocalDate date, UUID petId, UUID excludedItem) {
+        return timeSlotRepository.busySlotsForPet(petId, date.atStartOfDay(ZONE).toInstant(),
+                date.plusDays(1).atStartOfDay(ZONE).toInstant(), excludedItem);
     }
 
     @Transactional(readOnly = true)
-    public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId, List<UUID> serviceIds, boolean includeBooked) {
-        var services = catalogService.selection(serviceIds);
-        return availableSlotsForServices(date, staffId, serviceIds, includeBooked,
-                services.stream().mapToInt(com.petcare.platform.servicecatalog.domain.CareService::getDurationMinutes).sum(), Set.of(),
-                services.stream().map(com.petcare.platform.servicecatalog.domain.CareService::getDurationMinutes).toList());
+    public AvailableSlotsResponse moveSlots(LocalDate date, UUID staffId, UUID serviceId, int minutes,
+            Set<UUID> held, UUID petId, UUID itemId) {
+        return availableSlotsForServices(date, staffId, List.of(serviceId), false, minutes, held, List.of(),
+                petSlotsOn(date, petId, itemId));
     }
 
     private AvailableSlotsResponse availableSlotsForServices(LocalDate date, UUID staffId, List<UUID> requestedServices,
-            boolean includeBooked, Integer neededMinutes, Set<UUID> alreadyHeld, List<Integer> durations) {
+            boolean includeBooked, Integer neededMinutes, Set<UUID> alreadyHeld, List<Integer> durations, List<TimeSlot> petSlots) {
         AvailableSlotsResponse empty = new AvailableSlotsResponse(date, ZONE.getId(), List.of());
 
         List<Schedule> schedules = scheduleRepository.findByWorkDateAndAvailableTrue(date).stream()
@@ -273,7 +274,9 @@ public class ScheduleService {
                         : SlotWindow.covering(ordered, first, neededMinutes);
                 if (window.isEmpty() || !ServiceHours.contains(first.getStartTime(), window.getLast().getEndTime())
                         || !SlotWindow.supportsDurations(window, durations)) continue;
-                boolean available = window.stream().noneMatch(s -> s.isBooked() && !alreadyHeld.contains(s.getId()));
+                Instant end = window.getLast().getEndTime();
+                boolean available = window.stream().noneMatch(s -> s.isBooked() && !alreadyHeld.contains(s.getId()))
+                        && petSlots.stream().noneMatch(s -> s.getStartTime().isBefore(end) && s.getEndTime().isAfter(first.getStartTime()));
                 if (!includeBooked && !available) continue;
                 views.add(new SlotView(first.getId(), first.getStartTime().atZone(ZONE).toOffsetDateTime(),
                         window.getLast().getEndTime().atZone(ZONE).toOffsetDateTime(), available,
@@ -294,17 +297,11 @@ public class ScheduleService {
      */
     @Transactional(readOnly = true)
     public List<AvailableDoctor> availableDoctorsForSlot(LocalDate date, Instant slotStart, Instant slotEnd,
-                                                          UUID serviceId) {
-        return availableDoctorsForSlot(date, slotStart, slotEnd, serviceId == null ? List.of() : List.of(serviceId));
-    }
-
-    @Transactional(readOnly = true)
-    public List<AvailableDoctor> availableDoctorsForSlot(LocalDate date, Instant slotStart, Instant slotEnd,
-                                                        List<UUID> serviceIds) {
+                                                        List<UUID> serviceIds, UUID petId) {
         if (!slotEnd.isAfter(slotStart)) throw new BusinessException("Giờ kết thúc phải sau giờ bắt đầu.");
         AvailableSlotsResponse available = serviceIds.isEmpty()
-                ? availableSlotsForServices(date, null, List.of(), false, Math.toIntExact(Duration.between(slotStart,slotEnd).toMinutes()), Set.of(), List.of())
-                : availableSlots(date, null, serviceIds, false);
+                ? availableSlotsForServices(date, null, List.of(), false, Math.toIntExact(Duration.between(slotStart,slotEnd).toMinutes()), Set.of(), List.of(), visiblePetSlots(date, petId))
+                : availableSlots(date, null, serviceIds, false, petId);
         return available.staff().stream()
                 .filter(group -> group.slots().stream().anyMatch(slot -> slot.startTime().toInstant().equals(slotStart)
                         && slot.endTime().toInstant().equals(slotEnd)))

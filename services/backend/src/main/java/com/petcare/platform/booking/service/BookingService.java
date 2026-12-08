@@ -110,7 +110,7 @@ public class BookingService {
     }
 
     private BookingResponse create(UUID customerId, CreateBookingRequest request, boolean walkIn) {
-        Pet pet = petRepository.findByIdAndActiveTrue(request.petId())
+        Pet pet = petRepository.lockForBooking(request.petId()).filter(Pet::isActive)
                 .orElseThrow(() -> new ResourceNotFoundException("Pet", request.petId()));
         if (!pet.getOwnerId().equals(customerId)) {
             throw new AccessDeniedException("Access denied");
@@ -198,10 +198,13 @@ public class BookingService {
         return slot;
     }
 
-    private Window chooseWindow(TimeSlot anchor, List<UUID> services, List<Integer> durations, UUID preferred, boolean walkIn) {
+    private Window chooseWindow(UUID petId, TimeSlot anchor, List<UUID> services, List<Integer> durations, UUID preferred, boolean walkIn) {
         int minutes = durations.stream().mapToInt(Integer::intValue).sum();
-        if (!ServiceHours.contains(anchor.getStartTime(), anchor.getStartTime().plusSeconds(minutes * 60L)))
+        Instant end = anchor.getStartTime().plusSeconds(minutes * 60L);
+        if (!ServiceHours.contains(anchor.getStartTime(), end))
             throw new BusinessException("Dịch vụ phải hoàn tất trong 08:00–11:30 hoặc 13:00–16:30.");
+        if (!timeSlotRepository.busySlotsForPet(petId, anchor.getStartTime(), end, null).isEmpty())
+            throw new ConflictException("PET_ALREADY_BOOKED");
         if (!walkIn && preferred == null) {
             // The anchor supplies the hour only. Its shift/worker may have closed since the page loaded.
             var candidates = windowsAt(anchor, services, minutes, Set.of(), true).stream()
@@ -241,7 +244,7 @@ public class BookingService {
                     || !Objects.equals(preference(i), preferred)
                     || (i.staffId() != null && !Objects.equals(i.staffId(), preferred))))
                 throw new BusinessException("Các dịch vụ liên tiếp cần cùng giờ bắt đầu và người phụ trách mong muốn.");
-            Window chosen = chooseWindow(bookingAnchor(first.timeSlotId()), services.stream().map(CareService::getId).toList(),
+            Window chosen = chooseWindow(request.petId(), bookingAnchor(first.timeSlotId()), services.stream().map(CareService::getId).toList(),
                     services.stream().map(CareService::getDurationMinutes).toList(), preferred, walkIn);
             var ordered = timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(List.of(chosen.scheduleId()));
             var byId = ordered.stream().collect(Collectors.toMap(TimeSlot::getId, t -> t));
@@ -269,7 +272,7 @@ public class BookingService {
                 previousEnd = anchor.getStartTime().plusSeconds(service.getDurationMinutes() * 60L);
                 if (item.staffId() != null && !Objects.equals(item.staffId(), preference(item)))
                     throw new BusinessException("Khung giờ không thuộc người được yêu cầu.");
-                Window chosen = chooseWindow(anchor, List.of(service.getId()), List.of(service.getDurationMinutes()), preference(item), walkIn);
+                Window chosen = chooseWindow(request.petId(), anchor, List.of(service.getId()), List.of(service.getDurationMinutes()), preference(item), walkIn);
                 planned.add(new PlannedItem(service, chosen.slotId(), chosen.ids(), walkIn ? chosen.staffId() : null,
                         walkIn ? null : preference(item), item.notes()));
             }
@@ -701,8 +704,7 @@ public class BookingService {
                 Set.of(BookingStatus.PENDING, BookingStatus.CONFIRMED))));
     }
 
-    private record MoveContext(BookingItem item, Set<UUID> held, int minutes,
-                               List<TimeSlot> otherSlots) {}
+    private record MoveContext(BookingItem item, Set<UUID> held, int minutes, UUID petId) {}
 
     private MoveContext prepareMove(Booking booking, UUID userId, UUID itemId) {
         boolean operator = isClinicSide() && SecurityUtils.hasPermission("booking:update");
@@ -727,20 +729,15 @@ public class BookingService {
         }
         int minutes = Math.toIntExact(original.stream()
                 .mapToLong(s -> Duration.between(s.getStartTime(), s.getEndTime()).toMinutes()).sum());
-        List<UUID> otherIds = items.stream().filter(i -> !i.getId().equals(itemId))
-                .flatMap(i -> reservedSlots(i).stream()).toList();
-        return new MoveContext(item, held, minutes, timeSlotRepository.findAllById(otherIds));
+        return new MoveContext(item, held, minutes, booking.getPetId());
     }
 
     private AvailableSlotsResponse choices(MoveContext move, LocalDate date, UUID staffId) {
-        var result = scheduleService.availableSlots(date, staffId, move.item().getServiceId(),
-                false, move.minutes(), move.held());
+        var result = scheduleService.moveSlots(date, staffId, move.item().getServiceId(),
+                move.minutes(), move.held(), move.petId(), move.item().getId());
         List<StaffSlots> staff = new ArrayList<>();
         for (StaffSlots group : result.staff()) {
-            var slots = group.slots().stream().filter(slot -> !slot.slotId().equals(move.item().getTimeSlotId()))
-                    .filter(slot -> move.otherSlots().stream().noneMatch(other ->
-                            slot.startTime().toInstant().isBefore(other.getEndTime())
-                            && slot.endTime().toInstant().isAfter(other.getStartTime()))).toList();
+            var slots = group.slots().stream().filter(slot -> !slot.slotId().equals(move.item().getTimeSlotId())).toList();
             if (!slots.isEmpty()) staff.add(new StaffSlots(group.staffId(), group.scheduleId(), group.staffName(),
                     group.workStart(), group.workEnd(), slots));
         }
@@ -762,6 +759,7 @@ public class BookingService {
         if (!expectedSlotId.equals(item.getTimeSlotId())) {
             throw new ConflictException("Lịch hẹn đã thay đổi. Vui lòng tải lại lịch hẹn.");
         }
+        petRepository.lockForBooking(move.petId()).orElseThrow(() -> new ResourceNotFoundException("Pet", move.petId()));
         TimeSlot target = timeSlotRepository.findById(targetId)
                 .orElseThrow(() -> new ResourceNotFoundException("Time slot", targetId));
         if (target.getScheduleId() == null) throw new BusinessException("Khung giờ chưa được phân ca.");

@@ -102,27 +102,27 @@ export default function Booking() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
   useEffect(() => {
     setSlot(null); setDoctorId(''); setDoctors([]); setTimes([]);
-    if (!serviceIds) return;
+    if (!serviceIds || !petId) return;
     let active = true;
-    setSlotsLoading(true); setError('');
-    api.get('/schedules/slots/available', { params: { date, serviceIds } }).then(result => {
+    setSlotsLoading(true);
+    api.get('/schedules/slots/available', { params: { date, serviceIds, petId } }).then(result => {
       if (!active) return;
       const all = (result?.staff || []).flatMap(group => (group.slots || []).filter(item => item.available && new Date(item.startTime) > new Date())
         .map(item => ({ ...item, staffId: group.staffId, branchId: item.branchId || group.branchId, branchName: item.branchName || group.branchName })));
       setStaffSlots(all); setTimes(groupSlotTimes(all));
     }).catch(err => { if (active) setError(err.message); }).finally(() => { if (active) setSlotsLoading(false); });
     return () => { active = false; };
-  }, [date, serviceIds, retry]);
+  }, [date, serviceIds, petId, retry]);
   useEffect(() => {
     setDoctors([]); setDoctorId('');
     if (!slot) return;
     let active = true; setDoctorsLoading(true);
-    api.get('/schedules/doctors/available', { params: { date, serviceIds, slotStart: new Date(slot.startTime).toISOString(), slotEnd: new Date(slot.endTime).toISOString() } })
+    api.get('/schedules/doctors/available', { params: { date, serviceIds, petId, slotStart: new Date(slot.startTime).toISOString(), slotEnd: new Date(slot.endTime).toISOString() } })
       .then(result => { if (active) setDoctors(rows(result)); })
       .catch(err => { if (active) setError(err.message); })
       .finally(() => { if (active) setDoctorsLoading(false); });
     return () => { active = false; };
-  }, [slot?.slotId, date, serviceIds]);
+  }, [slot?.slotId, date, serviceIds, petId]);
   const applyCode = async () => {
     if (!code.trim() || !service) return;
     setBusy(true); setError(''); setPromotion(null);
@@ -151,7 +151,8 @@ export default function Booking() {
       router.replace({ pathname: '/(customer)/appointments', params: { createdBookingId: created.id } });
     } catch (err) {
       if ([409, 422].includes(err.status)) { setSlot(null); setStep(1); setRetry(value => value + 1); }
-      setError(err.status === 409 ? 'Giờ này vừa được đặt. Vui lòng chọn giờ khác.' : err.message);
+      if (err.message === 'PET_ALREADY_BOOKED') setError('Bé đã có lịch hẹn trùng giờ. Vui lòng chọn giờ khác.');
+      else setError(err.status === 409 ? 'Giờ này vừa được đặt. Vui lòng chọn giờ khác.' : err.message);
     } finally { setBusy(false); }
   };
   return <Page title="Đặt lịch cho bé" subtitle="Một buổi hẹn chăm sóc, dành riêng cho bé." scrollKey={step} footer={!loading && <View style={S.row}>

@@ -5,7 +5,7 @@ import com.petcare.platform.schedule.domain.Schedule;
 import com.petcare.platform.schedule.domain.TimeSlot;
 import com.petcare.platform.schedule.repository.ScheduleRepository;
 import com.petcare.platform.schedule.repository.TimeSlotRepository;
-import com.petcare.platform.servicecatalog.repository.CareServiceRepository;
+import com.petcare.platform.pet.service.PetService;
 import com.petcare.platform.staff.repository.StaffRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;
@@ -77,7 +77,7 @@ class StandardScheduleStartupTest {
 
         try (var context = new AnnotationConfigApplicationContext()) {
             context.registerBean(ScheduleService.class, () -> new ScheduleService(schedules, slots, staff,
-                    mock(CareServiceRepository.class), mock(AuditLogService.class), mock(com.petcare.platform.servicecatalog.service.CatalogService.class)));
+                    mock(PetService.class), mock(AuditLogService.class), mock(com.petcare.platform.servicecatalog.service.CatalogService.class)));
             context.refresh();
             var ready = new ApplicationReadyEvent(new SpringApplication(ScheduleService.class), new String[0], context, Duration.ZERO);
             context.publishEvent(ready);

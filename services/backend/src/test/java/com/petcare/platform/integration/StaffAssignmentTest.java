@@ -6,7 +6,8 @@ import org.springframework.http.HttpStatus;
 
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
+import java.util.ArrayList;
+import java.util.concurrent.Future;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 
@@ -42,17 +43,20 @@ class StaffAssignmentTest extends IntegrationTestBase {
         Scenario a = newScenario("VETERINARIAN"), b = newScenario("VETERINARIAN");
         jdbc.update("update services set duration_minutes=60 where id=?", a.serviceId());
         var start = new CountDownLatch(1);
-        Callable<Integer> book = () -> {
-            start.await();
-            return send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(),
-                    bookingBody(a.petId(), a.serviceId(), a.slotIds().getFirst())).getStatusCode().value();
-        };
+        var pets = List.of(a.petId(), createPet(a.customer().token()), createPet(a.customer().token()));
         try (var pool = Executors.newFixedThreadPool(3)) {
-            var first = pool.submit(book);
-            var second = pool.submit(book);
-            var third = pool.submit(book);
+            List<Future<Integer>> requests = new ArrayList<>();
+            for (var pet : pets) {
+                requests.add(pool.submit(() -> {
+                    start.await();
+                    return send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(),
+                            bookingBody(pet, a.serviceId(), a.slotIds().getFirst())).getStatusCode().value();
+                }));
+            }
             start.countDown();
-            assertThat(List.of(first.get(), second.get(), third.get())).containsExactlyInAnyOrder(201, 201, 409);
+            List<Integer> statuses = new ArrayList<>();
+            for (var request : requests) statuses.add(request.get());
+            assertThat(statuses).containsExactlyInAnyOrder(201, 201, 409);
         }
         assertThat(jdbc.queryForObject("select count(distinct i.time_slot_id) from booking_items i where "
                 + "i.service_id=? and i.staff_id is null", Integer.class, a.serviceId())).isEqualTo(2);

@@ -180,7 +180,7 @@ class MultiServiceBookingTest extends IntegrationTestBase {
                 .containsExactlyInAnyOrder(second.get(0),second.get(1));
     }
 
-    @Test void concurrentSequentialBookingsUseEveryQualifiedWorkerWithoutDoubleBooking() throws Exception {
+    @Test void concurrentSequentialBookingsReserveOneWorkerPerPet() throws Exception {
         Scenario a = newScenario("VETERINARIAN"), b = newScenario("VETERINARIAN");
         var first = fifteenMinuteSlots(a);
         fifteenMinuteSlots(b);
@@ -190,11 +190,73 @@ class MultiServiceBookingTest extends IntegrationTestBase {
                 start.await();
                 return send(HttpMethod.POST,"/api/v1/bookings",a.customer().token(),sequential(a,first.getFirst(),List.of(service(9),service(10)))).getStatusCode().value();
             };
-            var one=pool.submit(book); var two=pool.submit(book); var three=pool.submit(book);
+            var one=pool.submit(book); var two=pool.submit(book);
+            var otherPet = pool.submit(() -> {
+                start.await();
+                return send(HttpMethod.POST,"/api/v1/bookings",b.customer().token(),
+                        sequential(b,first.getFirst(),List.of(service(9),service(10)))).getStatusCode().value();
+            });
             start.countDown();
-            assertThat(List.of(one.get(),two.get(),three.get())).containsExactlyInAnyOrder(201,201,409);
+            assertThat(List.of(one.get(),two.get())).containsExactlyInAnyOrder(201,409);
+            assertThat(otherPet.get()).isEqualTo(201);
         }
         assertThat(jdbc.queryForObject("select count(*) from time_slots where is_booked",Integer.class)).isEqualTo(4);
+    }
+
+    @Test void petBusyTimeFiltersOtherWorkersAcrossBookingsAndCancellationReopensIt() {
+        Scenario a = newScenario("VETERINARIAN"), b = newScenario("VETERINARIAN");
+        var first = fifteenMinuteSlots(a);
+        var second = fifteenMinuteSlots(b);
+        var reserved = send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(), Map.of("petId", a.petId(),
+                "items", List.of(Map.of("serviceId", service(15), "timeSlotId", first.get(1), "preferredStaffId", a.staffId()))));
+        UUID booking = idOf(reserved); // 08:15–09:00 on worker A
+        String path = "/api/v1/schedules/slots/available?date=" + a.date() + "&serviceId=" + service(14)
+                + "&staffId=" + b.staffId();
+        var anotherOwner = send(HttpMethod.GET, path + "&petId=" + a.petId(), b.customer().token(), null);
+        assertThat(anotherOwner.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        var free = json(send(HttpMethod.GET, path + "&petId=" + a.petId(), a.customer().token(), null));
+        assertThat(free.findValuesAsText("slotId")).contains(second.get(4).toString())
+                .doesNotContain(second.get(0).toString(), second.get(3).toString());
+        assertThat(json(send(HttpMethod.GET, path, a.customer().token(), null)).findValuesAsText("slotId"))
+                .contains(second.get(0).toString());
+        var conflict = send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(),
+                sequential(a, second.get(0), List.of(service(14))));
+        assertThat(conflict.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(conflict.getBody()).contains("PET_ALREADY_BOOKED");
+        var adjacent = send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(), sequential(a, second.get(4), List.of(service(14))));
+        String item = "/api/v1/bookings/" + idOf(adjacent) + "/items/" + json(adjacent).at("/data/items/0/id").asText();
+        var options = json(send(HttpMethod.GET, item + "/slots?date=" + a.date(), a.customer().token(), null));
+        assertThat(options.findValuesAsText("slotId")).doesNotContain(second.get(0).toString(), second.get(3).toString());
+        var move = Map.of("expectedSlotId", json(adjacent).at("/data/items/0/timeSlotId").asText(), "timeSlotId", second.get(0));
+        assertThat(send(HttpMethod.POST, item + "/reschedule", a.customer().token(), move).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(send(HttpMethod.POST, "/api/v1/bookings/" + booking + "/cancel", a.customer().token(), Map.of("reason", "Test"))
+                .getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(send(HttpMethod.POST, item + "/reschedule", a.customer().token(), move).getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test void simultaneousCreateAndMoveCannotReserveTheSamePetOnDifferentWorkers() throws Exception {
+        Scenario a = newScenario("VETERINARIAN"), b = newScenario("VETERINARIAN");
+        var first = fifteenMinuteSlots(a);
+        var second = fifteenMinuteSlots(b);
+        var current = send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(),
+                sequential(a, first.get(4), List.of(service(14))));
+        String item = "/api/v1/bookings/" + idOf(current) + "/items/" + json(current).at("/data/items/0/id").asText();
+        var move = Map.of("expectedSlotId", json(current).at("/data/items/0/timeSlotId").asText(), "timeSlotId", first.getFirst());
+        var book = Map.of("petId", a.petId(), "items", List.of(Map.of(
+                "serviceId", service(14), "timeSlotId", second.get(1), "preferredStaffId", b.staffId())));
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var moving = pool.submit(() -> {
+                start.await();
+                return send(HttpMethod.POST, item + "/reschedule", a.customer().token(), move).getStatusCode().value();
+            });
+            var creating = pool.submit(() -> {
+                start.await();
+                return send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(), book).getStatusCode().value();
+            });
+            start.countDown();
+            assertThat(List.of(moving.get(), creating.get())).isIn(List.of(200, 409), List.of(409, 201));
+        }
     }
 
     @Test void medicalServicesCannotBeAssignedToCareStaffEvenWithAManuallyAddedSkill() {

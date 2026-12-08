@@ -88,20 +88,19 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
   useEffect(() => {
     setSlot(null);
     setSlots([]);
-    setError('');
     setPreference('');
     setAvailableDoctors([]);
-    if (!serviceId || !date) return;
+    if (!serviceId || !date || !petId) return;
     let alive = true;
     setLoading(true);
-    clinicApi.availableSlots({ date, serviceIds: serviceId }, token).then(data => {
+    clinicApi.availableSlots({ date, serviceIds: serviceId, petId }, token).then(data => {
       if (alive) setSlots((data?.staff || []).flatMap(group => (group.slots || [])
         .filter(item => item.available && new Date(item.startTime) > new Date())
         .map(item => ({ ...item, branchId: item.branchId || group.branchId, branchName: item.branchName || group.branchName, staffId: group.staffId, staffName: group.staffName }))));
     }).catch(err => { if (alive) setError(err.message); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
-  }, [date, serviceId, token, retry]);
+  }, [date, serviceId, petId, token, retry]);
 
   // Load available doctors when slot is selected
   useEffect(() => {
@@ -112,12 +111,12 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
     setDoctorsLoading(true);
     const slotStart = new Date(slot.startTime).toISOString();
     const slotEnd = new Date(slot.endTime).toISOString();
-    clinicApi.availableDoctors({ date, slotStart, slotEnd, serviceIds: serviceId }, token).then(data => {
+    clinicApi.availableDoctors({ date, slotStart, slotEnd, serviceIds: serviceId, petId }, token).then(data => {
       if (alive) setAvailableDoctors(data || []);
     }).catch(err => { if (alive) setError(err.message); })
       .finally(() => { if (alive) setDoctorsLoading(false); });
     return () => { alive = false; };
-  }, [slot && slotGroupKey(slot), serviceId, date, token]);
+  }, [slot && slotGroupKey(slot), serviceId, petId, date, token]);
 
   async function applyPromotion(selectedCode = code) {
     if (!selectedCode.trim() || checking) return;
@@ -153,7 +152,8 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
       onBooked(booking);
     } catch (err) {
       if (err.status === 409) { setStep(1); setSlot(null); setRetry(n => n + 1); }
-      setError(err.status === 409 ? 'Khung giờ vừa được đặt. Vui lòng chọn lại người và giờ còn trống.' : err.message || 'Chưa thể đặt lịch. Vui lòng thử lại.');
+      if (err.message === 'PET_ALREADY_BOOKED') setError('Bé đã có lịch hẹn trùng giờ. Vui lòng chọn giờ khác.');
+      else setError(err.status === 409 ? 'Khung giờ vừa được đặt. Vui lòng chọn lại người và giờ còn trống.' : err.message || 'Chưa thể đặt lịch. Vui lòng thử lại.');
     }
     finally { setSaving(false); }
   }

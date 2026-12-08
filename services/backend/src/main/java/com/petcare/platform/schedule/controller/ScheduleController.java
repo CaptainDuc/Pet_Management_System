@@ -42,7 +42,8 @@ public class ScheduleController {
             @NotNull Instant slotStart,
             @NotNull Instant slotEnd,
             UUID serviceId,
-            List<UUID> serviceIds
+            List<UUID> serviceIds,
+            UUID petId
     ) {}
 
     @GetMapping("/attendance/me")
@@ -108,11 +109,11 @@ public class ScheduleController {
             @RequestParam(required = false) UUID staffId,
             @RequestParam(required = false) UUID serviceId,
             @RequestParam(required = false) List<UUID> serviceIds,
+            @RequestParam(required = false) UUID petId,
             @RequestParam(defaultValue = "false") boolean includeBooked) {
         if (serviceIds != null && serviceId != null) throw new com.petcare.platform.common.exception.BusinessException("Chỉ gửi serviceId hoặc serviceIds.");
-        return ResponseEntity.ok(ApiResponse.ok(
-                serviceIds == null ? scheduleService.availableSlots(date, staffId, serviceId, includeBooked)
-                        : scheduleService.availableSlots(date, staffId, serviceIds, includeBooked)));
+        return ResponseEntity.ok(ApiResponse.ok(scheduleService.availableSlots(date, staffId,
+                serviceId == null ? serviceIds : List.of(serviceId), includeBooked, petId)));
     }
 
     // Lấy bác sĩ khả dụng cho một khung giờ cụ thể (sau khi khách chọn giờ)
@@ -126,7 +127,8 @@ public class ScheduleController {
                         request.date(),
                         request.slotStart(),
                         request.slotEnd(),
-                        request.serviceIds() != null ? request.serviceIds() : request.serviceId() == null ? List.of() : List.of(request.serviceId())
+                        request.serviceIds() != null ? request.serviceIds() : request.serviceId() == null ? List.of() : List.of(request.serviceId()),
+                        request.petId()
                 )));
     }
 }
