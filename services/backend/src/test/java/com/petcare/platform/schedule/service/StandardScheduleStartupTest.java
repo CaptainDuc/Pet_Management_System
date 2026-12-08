@@ -77,7 +77,7 @@ class StandardScheduleStartupTest {
 
         try (var context = new AnnotationConfigApplicationContext()) {
             context.registerBean(ScheduleService.class, () -> new ScheduleService(schedules, slots, staff,
-                    mock(CareServiceRepository.class), mock(AuditLogService.class)));
+                    mock(CareServiceRepository.class), mock(AuditLogService.class), mock(com.petcare.platform.servicecatalog.service.CatalogService.class)));
             context.refresh();
             var ready = new ApplicationReadyEvent(new SpringApplication(ScheduleService.class), new String[0], context, Duration.ZERO);
             context.publishEvent(ready);
@@ -90,17 +90,17 @@ class StandardScheduleStartupTest {
             assertThat(dayOff.isAvailable()).isFalse();
             assertThat(savedSlots.getFirst()).isSameAs(booked);
             assertThat(booked.isBooked()).isTrue();
-            assertThat(savedSlots).hasSize(1 + 12 * 17);
+            assertThat(savedSlots).hasSize(1 + 12 * 34);
             var generated = savedSlots.stream().filter(slot -> slot != booked).toList();
             assertThat(generated).allSatisfy(slot -> {
                 assertThat(slot.isBooked()).isFalse();
-                assertThat(Duration.between(slot.getStartTime(), slot.getEndTime())).isEqualTo(Duration.ofMinutes(30));
-                assertThat(slot.getStartTime().atZone(zone).toLocalTime()).isBetween(LocalTime.of(8, 0), LocalTime.of(16, 0));
+                assertThat(Duration.between(slot.getStartTime(), slot.getEndTime())).isEqualTo(Duration.ofMinutes(15));
+                assertThat(slot.getStartTime().atZone(zone).toLocalTime()).isBetween(LocalTime.of(8, 0), LocalTime.of(16, 15));
             });
 
             context.publishEvent(ready);
             assertThat(saved).hasSize(14);
-            assertThat(savedSlots).hasSize(1 + 12 * 17);
+            assertThat(savedSlots).hasSize(1 + 12 * 34);
         }
     }
 }

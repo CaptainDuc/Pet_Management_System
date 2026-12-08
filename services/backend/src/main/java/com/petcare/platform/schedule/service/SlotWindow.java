@@ -11,6 +11,18 @@ import java.util.Objects;
 public final class SlotWindow {
     private SlotWindow() {}
 
+    public static boolean supportsDurations(List<TimeSlot> window, List<Integer> durations) {
+        if (durations.isEmpty()) return true;
+        int cursor = 0;
+        for (int minutes : durations) {
+            if (cursor >= window.size()) return false;
+            var portion = covering(window, window.get(cursor), minutes);
+            if (portion.isEmpty()) return false;
+            cursor += portion.size();
+        }
+        return cursor == window.size();
+    }
+
     // ponytail: schedules cap at 200 slots; index start times if that limit grows.
     public static List<TimeSlot> covering(List<TimeSlot> ordered, TimeSlot first, int minutes) {
         if (minutes <= 0) return List.of();

@@ -64,7 +64,8 @@ for port in (80, 3000):
 for port in (8080, 8000):
     base = f"http://localhost:{port}"
     check(f"{base}/api/v1/services", field="success", value=True)
-    check(f"{base}/api/v1/branches", field="success", value=True)
+    # Multi-branch removed in V34; single-location only
+    # check(f"{base}/api/v1/branches", field="success", value=True)
     check(f"{base}/api-docs", field="openapi", value="3.0.1")
     check(f"{base}/api-docs/swagger-config", field="url", value="/api-docs")
     # A protected endpoint must reject a request without a bearer token.

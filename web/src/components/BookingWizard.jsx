@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CalendarDays, AlertCircle, RefreshCw, UserCheck, Stethoscope } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CalendarDays, AlertCircle, RefreshCw, UserCheck, Stethoscope, X } from 'lucide-react';
 import { Modal } from '../design-system/components';
 import { clinicApi, promotionApi } from '../api/clinic';
+import { groupServices, groupSlotTimes, slotGroupKey, toggleService } from './bookingSelection';
 import { speciesLabel } from '../utils/petSpecies';
 
 export const formatMoney = value => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(value || 0));
@@ -11,7 +12,11 @@ export const formatTime = value => new Date(value).toLocaleTimeString('vi-VN', {
 export default function BookingWizard({ pets, services, initialPetId, suggestion, token, onClose, onBooked, walkInCustomerId, visitDate }) {
   const [step, setStep] = useState(0);
   const [petId, setPetId] = useState(initialPetId || pets[0]?.id || '');
-  const [serviceId, setServiceId] = useState(services.some(item => item.id === suggestion?.serviceId) ? suggestion.serviceId : '');
+  const [selectedIds, setSelectedIds] = useState(services.some(item => item.id === suggestion?.serviceId) ? [suggestion.serviceId] : []);
+  const [search, setSearch] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [categories, setCategories] = useState([]);
+  const [selectionNotice, setSelectionNotice] = useState('');
   const [date, setDate] = useState(visitDate || (/^\d{4}-\d{2}-\d{2}$/.test(suggestion?.date || '') && suggestion.date >= localDate() ? suggestion.date : localDate()));
   const [slots, setSlots] = useState([]);
   const [preference, setPreference] = useState('');
@@ -30,11 +35,34 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
   const [saving, setSaving] = useState(false);
   const [member, setMember] = useState(null);
   const [memberError, setMemberError] = useState('');
-  const service = services.find(item => item.id === serviceId);
-  const sameTime = (a, b) => a && b && a.startTime === b.startTime;
+  const selectedServices = selectedIds.map(id => services.find(item => item.id === id)).filter(Boolean);
+  const serviceId = selectedServices.map(item => item.id).join(',');
+  const service = selectedServices.length ? {
+    name: selectedServices.map(item => item.name).join(' + '),
+    durationMinutes: selectedServices.reduce((sum, item) => sum + item.durationMinutes, 0),
+    basePrice: selectedServices.reduce((sum, item) => sum + Number(item.basePrice), 0),
+  } : null;
+  const includedIds = new Set(selectedServices.flatMap(item => item.includedServiceIds || []));
+  const visibleServices = services.filter(item => (!categoryId || item.categoryId === categoryId)
+    && item.name.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi')));
+  function selectService(item) {
+    const next = toggleService(selectedIds, item, services, Boolean(walkInCustomerId));
+    const removed = selectedServices.filter(selected => selected.id !== item.id && !next.includes(selected.id));
+    setSelectionNotice(removed.length ? `Đã bỏ ${removed.map(selected => selected.name).join(', ')} vì đã gồm trong gói vừa chọn.` : '');
+    setSelectedIds(next);
+    setPromotion(null);
+    setSlot(null);
+    setPreference('');
+  }
+  useEffect(() => {
+    let alive = true;
+    clinicApi.serviceCategories(token).then(rows => { if (alive) setCategories(rows || []); })
+      .catch(() => { if (alive) setCategories([]); });
+    return () => { alive = false; };
+  }, [token]);
+  const sameTime = (a, b) => a && b && slotGroupKey(a) === slotGroupKey(b);
   const doctors = slot ? slots.filter(s => sameTime(s, slot)) : [];
-  const times = walkInCustomerId ? slots : [...new Map(slots.map(s => [s.startTime, s])).values()]
-    .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
+  const times = walkInCustomerId ? slots : groupSlotTimes(slots);
   const pet = pets.find(item => item.id === petId);
   const discount = promotion?.checkedCode === code.trim() && promotion.checkedServiceId === serviceId && promotion.valid ? promotion : null;
   const afterVoucher = Number(discount ? discount.finalAmount : service?.basePrice || 0);
@@ -66,10 +94,10 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
     if (!serviceId || !date) return;
     let alive = true;
     setLoading(true);
-    clinicApi.availableSlots({ date, serviceId }, token).then(data => {
+    clinicApi.availableSlots({ date, serviceIds: serviceId }, token).then(data => {
       if (alive) setSlots((data?.staff || []).flatMap(group => (group.slots || [])
         .filter(item => item.available && new Date(item.startTime) > new Date())
-        .map(item => ({ ...item, staffId: group.staffId, staffName: group.staffName }))));
+        .map(item => ({ ...item, branchId: item.branchId || group.branchId, branchName: item.branchName || group.branchName, staffId: group.staffId, staffName: group.staffName }))));
     }).catch(err => { if (alive) setError(err.message); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
@@ -84,12 +112,12 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
     setDoctorsLoading(true);
     const slotStart = new Date(slot.startTime).toISOString();
     const slotEnd = new Date(slot.endTime).toISOString();
-    clinicApi.availableDoctors({ date, slotStart, slotEnd, serviceId }, token).then(data => {
+    clinicApi.availableDoctors({ date, slotStart, slotEnd, serviceIds: serviceId }, token).then(data => {
       if (alive) setAvailableDoctors(data || []);
     }).catch(err => { if (alive) setError(err.message); })
       .finally(() => { if (alive) setDoctorsLoading(false); });
     return () => { alive = false; };
-  }, [slot?.startTime, slot?.endTime, serviceId, date, token]);
+  }, [slot && slotGroupKey(slot), serviceId, date, token]);
 
   async function applyPromotion(selectedCode = code) {
     if (!selectedCode.trim() || checking) return;
@@ -116,8 +144,9 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
     try {
       const payload = {
         petId, notes: notes.trim() || null, promotionCode: code.trim() || null,
-        items: [{ serviceId, timeSlotId: slot.slotId, ...(walkInCustomerId
-          ? { staffId: slot.staffId } : { preferredStaffId: preference || null }) }],
+        schedulingMode: 'SEQUENTIAL',
+        items: selectedServices.map(item => ({ serviceId: item.id, timeSlotId: slot.slotId, ...(walkInCustomerId
+          ? { staffId: slot.staffId } : { preferredStaffId: preference || null }) })),
       };
       const booking = walkInCustomerId ? await clinicApi.walkIn(walkInCustomerId, payload, token)
         : await clinicApi.createBooking(payload, token);
@@ -137,7 +166,28 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
     <form onSubmit={submit} className="pc-form">
       {step === 0 && <>
         <label className="pc-field">Bạn muốn đặt lịch cho bé nào?<select name="bookingPet" value={petId} onChange={event => setPetId(event.target.value)} required><option value="">Chọn thú cưng</option>{pets.map(item => <option key={item.id} value={item.id}>{item.name} · {speciesLabel(item.species)}</option>)}</select></label>
-        <div><p className="pc-field mb-3">Chọn dịch vụ</p>{services.length === 0 ? <div className="pc-empty"><CalendarDays /><h3>Chưa có dịch vụ khả dụng</h3><p>Vui lòng thử lại sau hoặc gọi phòng khám để được hỗ trợ.</p></div> : <div className="pc-choice-grid">{services.map(item => <button type="button" className="pc-choice" aria-pressed={serviceId === item.id} key={item.id} onClick={() => { setServiceId(item.id); setPromotion(null); }}><strong>{item.name}</strong><small>{item.durationMinutes} phút · {formatMoney(item.basePrice)}</small></button>)}</div>}</div>
+        <div className="pc-form-grid">
+          <label className="pc-field">Tìm dịch vụ<input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Tên dịch vụ hoặc Combo" /></label>
+          <label className="pc-field">Danh mục<select value={categoryId} onChange={event => setCategoryId(event.target.value)}><option value="">Tất cả danh mục</option>{categories.filter(category => services.some(service => service.categoryId === category.id)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        </div>
+        <div><p className="pc-field mb-3">{walkInCustomerId ? 'Chọn một dịch vụ hoặc Combo' : 'Chọn một hoặc nhiều dịch vụ'}</p>
+          {selectionNotice && <p className="pc-muted mb-3" role="status">{selectionNotice}</p>}
+          {services.length === 0 ? <div className="pc-empty"><CalendarDays /><h3>Chưa có dịch vụ khả dụng</h3><p>Vui lòng thử lại sau hoặc gọi phòng khám để được hỗ trợ.</p></div>
+            : !visibleServices.length ? <p className="pc-muted" role="status">Không tìm thấy dịch vụ phù hợp. Bạn thử đổi từ khóa hoặc danh mục nhé.</p>
+            : groupServices(visibleServices, categories).filter(group => group.items.length > 0).map(group => <section key={group.id} className="mb-6" aria-label={group.title}>
+              <h3 className="mb-3 text-lg font-bold">{group.title}</h3>
+              <div className="pc-choice-grid">{group.items.map(item => {
+              const selected = selectedIds.includes(item.id);
+              const included = includedIds.has(item.id);
+              return <button type="button" className="pc-choice pc-service-choice" aria-pressed={selected} disabled={included} key={item.id} onClick={() => selectService(item)}>
+                <span className="pc-service-choice-title"><strong>{item.name}</strong>{selected && <Check size={20} aria-hidden="true" />}</span>
+                <small>{item.durationMinutes} phút · {formatMoney(item.basePrice)}</small>
+                {included && <small>Đã gồm trong Combo</small>}
+                {item.includedServiceIds?.length > 0 && <small>{item.description}</small>}
+              </button>;
+              })}</div>
+            </section>)}
+        </div>
       </>}
       {step === 1 && <>
         <p className="pc-muted">{pet?.name} · {service?.name} · {service?.durationMinutes} phút</p>
@@ -148,14 +198,14 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
           <div className="mt-4">
             <p className="pc-field mb-3 flex items-center gap-2">
               <Stethoscope size={18} className="text-sky-600" />
-              <strong>Chọn bác sĩ khám (cập nhật theo giờ đã chọn)</strong>
+              <strong>Chọn người phụ trách (theo giờ và dịch vụ)</strong>
             </p>
             {doctorsLoading ? (
-              <p className="pc-muted" role="status">Đang tìm bác sĩ khả dụng...</p>
+              <p className="pc-muted" role="status">Đang tìm người phụ trách khả dụng...</p>
             ) : availableDoctors.length === 0 ? (
               <div className="pc-empty pc-empty--small">
                 <UserCheck size={24} className="text-slate-300" />
-                <h3 className="text-sm">Không có bác sĩ nào trống vào giờ này</h3>
+                <h3 className="text-sm">Không có người phụ trách nào trống vào giờ này</h3>
                 <p className="text-xs text-slate-500">Vui lòng chọn khung giờ khác hoặc để phòng khám sắp xếp.</p>
               </div>
             ) : (
@@ -170,7 +220,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
                     <span className="w-8 h-8 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center"><Stethoscope size={18} aria-hidden="true" /></span>
                     <div>
                       <strong>Để phòng khám sắp xếp</strong>
-                      <div className="text-xs text-slate-500">Phân công tự động bác sĩ còn trống</div>
+                      <div className="text-xs text-slate-500">Phân công người phù hợp còn trống</div>
                     </div>
                   </div>
                 </button>
@@ -205,7 +255,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
         <dl className="pc-summary">
           <div><dt>Thú cưng</dt><dd>{pet?.name}</dd></div><div><dt>Dịch vụ</dt><dd>{service?.name}</dd></div>
           <div><dt>Buổi hẹn</dt><dd>{slot && new Date(slot.startTime).toLocaleDateString('vi-VN')} · {slot && formatTime(slot.startTime)}</dd></div>
-          {!walkInCustomerId && <div><dt>Bác sĩ mong muốn</dt><dd>{preference ? slot?.staffName : 'Để phòng khám sắp xếp'}</dd></div>}
+          {!walkInCustomerId && <div><dt>Người phụ trách mong muốn</dt><dd>{preference ? slot?.staffName : 'Để phòng khám sắp xếp'}</dd></div>}
           <div><dt>Thời lượng</dt><dd>{service?.durationMinutes} phút</dd></div><div><dt>Giá dịch vụ</dt><dd>{formatMoney(service?.basePrice)}</dd></div>
           {discount && <div><dt>Ưu đãi</dt><dd>−{formatMoney(discount.discountAmount)}</dd></div>}
           {memberReduction > 0 && <div><dt>Ưu đãi thành viên {member.tier} ({member.discountPercent}%)</dt><dd>−{formatMoney(memberReduction)}</dd></div>}
@@ -218,9 +268,13 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
         {promotion?.checkedCode === code.trim() && promotion.checkedServiceId === serviceId && <p className="pc-muted" role="status">{promotion.valid ? 'Mã ưu đãi đã được áp dụng.' : promotion.message || promotion.reason || 'Mã ưu đãi không khả dụng.'}</p>}
         {code.trim() && !checking && !discount && <p className="pc-muted">Hãy áp dụng mã ưu đãi trước khi xác nhận, hoặc xóa mã để tiếp tục.</p>}
         <label className="pc-field">Điều gì bạn muốn phòng khám lưu ý?<textarea name="bookingNotes" maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} placeholder="Thói quen, dị ứng hoặc yêu cầu chăm sóc của bé..." /></label>
-        <p className="pc-muted">{walkInCustomerId ? 'Khách sẽ được ghi nhận đã đến và xuất hiện trong lịch của nhân viên phụ trách.' : preference ? 'Lễ tân sẽ ưu tiên bác sĩ bạn chọn. Nếu bác sĩ bận, lễ tân sẽ chọn bác sĩ khác cùng giờ và thông báo cho bạn.' : 'Lễ tân sẽ chọn bác sĩ còn trống và thông báo cho bạn sau khi phân công.'}</p>
+        <p className="pc-muted">{walkInCustomerId ? 'Khách sẽ được ghi nhận đã đến và xuất hiện trong lịch của nhân viên phụ trách.' : preference ? 'Phòng khám sẽ ưu tiên người bạn chọn; lễ tân sẽ trao đổi nếu cần thay đổi.' : 'Lễ tân sẽ chọn người phù hợp còn trống và thông báo cho bạn sau khi phân công.'}</p>
       </>}
-      <div className="pc-form-actions">
+      <div className="pc-form-actions pc-booking-actions">
+        {service && <div className="pc-booking-selection" aria-live="polite">
+          <strong>{selectedServices.length} dịch vụ · {service.durationMinutes} phút · {formatMoney(service.basePrice)}</strong>
+          <div className="pc-booking-chips">{selectedServices.map(item => <button type="button" className="pc-booking-chip" key={item.id} disabled={saving || checking} aria-label={`Bỏ ${item.name}`} onClick={() => { selectService(item); setStep(0); }}>{item.name}<X size={14} aria-hidden="true" /></button>)}</div>
+        </div>}
         <button type="button" className="pc-button pc-button--line" disabled={saving} onClick={step ? () => setStep(step - 1) : onClose}>{step ? <><ArrowLeft />Quay lại</> : 'Để sau'}</button>
         <button className="pc-button" type="submit" disabled={saving || checking || (step === 0 && (!pet || !service)) || (step === 1 && (!slot || loading)) || (step === 2 && (!member || Boolean(code.trim() && !discount)))}>{saving ? 'Đang đặt lịch...' : step === 2 ? <><Check />Xác nhận đặt lịch</> : <>Tiếp tục<ArrowRight /></>}</button>
       </div>

@@ -55,6 +55,7 @@ public class ScheduleService {
     private final StaffRepository staffRepository;
     private final CareServiceRepository careServiceRepository;
     private final AuditLogService auditLogService;
+    private final com.petcare.platform.servicecatalog.service.CatalogService catalogService;
 
     public record Attendance(UUID shiftId, Instant start, Instant end, Instant clockIn, Instant clockOut, boolean open) {}
 
@@ -110,7 +111,7 @@ public class ScheduleService {
             schedule.setEndTime(SHIFT_END);
             schedule.setAvailable(true);
             scheduleRepository.save(schedule);
-            createTimeSlotsForSchedule(schedule, 30);
+            createTimeSlotsForSchedule(schedule, 15);
         }
     }
 
@@ -215,6 +216,20 @@ public class ScheduleService {
 
     public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId,
             UUID serviceId, boolean includeBooked, Integer neededMinutes, Set<UUID> alreadyHeld) {
+        return availableSlotsForServices(date, staffId, serviceId == null ? List.of() : List.of(serviceId),
+                includeBooked, neededMinutes, alreadyHeld, List.of());
+    }
+
+    @Transactional(readOnly = true)
+    public AvailableSlotsResponse availableSlots(LocalDate date, UUID staffId, List<UUID> serviceIds, boolean includeBooked) {
+        var services = catalogService.selection(serviceIds);
+        return availableSlotsForServices(date, staffId, serviceIds, includeBooked,
+                services.stream().mapToInt(com.petcare.platform.servicecatalog.domain.CareService::getDurationMinutes).sum(), Set.of(),
+                services.stream().map(com.petcare.platform.servicecatalog.domain.CareService::getDurationMinutes).toList());
+    }
+
+    private AvailableSlotsResponse availableSlotsForServices(LocalDate date, UUID staffId, List<UUID> requestedServices,
+            boolean includeBooked, Integer neededMinutes, Set<UUID> alreadyHeld, List<Integer> durations) {
         AvailableSlotsResponse empty = new AvailableSlotsResponse(date, ZONE.getId(), List.of());
 
         List<Schedule> schedules = scheduleRepository.findByWorkDateAndAvailableTrue(date).stream()
@@ -239,8 +254,7 @@ public class ScheduleService {
 
         List<Schedule> usable = schedules.stream()
                 .filter(s -> staffById.containsKey(s.getStaffId()))
-                .filter(s -> serviceId == null
-                        || servicesByStaff.getOrDefault(s.getStaffId(), Set.of()).contains(serviceId))
+                .filter(s -> servicesByStaff.getOrDefault(s.getStaffId(), Set.of()).containsAll(requestedServices))
                 .toList();
         if (usable.isEmpty()) {
             return empty;
@@ -268,7 +282,7 @@ public class ScheduleService {
                 if (!first.getStartTime().isAfter(now)) continue;
                 List<TimeSlot> window = neededMinutes == null ? List.of(first)
                         : SlotWindow.covering(ordered, first, neededMinutes);
-                if (window.isEmpty()) continue;
+                if (window.isEmpty() || !SlotWindow.supportsDurations(window, durations)) continue;
                 boolean available = window.stream().noneMatch(s -> s.isBooked() && !alreadyHeld.contains(s.getId()));
                 if (!includeBooked && !available) continue;
                 views.add(new SlotView(first.getId(), first.getStartTime().atZone(ZONE).toOffsetDateTime(),
@@ -291,67 +305,20 @@ public class ScheduleService {
     @Transactional(readOnly = true)
     public List<AvailableDoctor> availableDoctorsForSlot(LocalDate date, Instant slotStart, Instant slotEnd,
                                                           UUID serviceId) {
-        // Lấy tất cả bác sĩ đang trực ca chứa khung giờ này
-        var schedules = scheduleRepository.findByWorkDateAndAvailableTrue(date).stream()
-                .filter(s -> {
-                    var shiftStart = date.atTime(s.getStartTime()).atZone(ZONE).toInstant();
-                    var shiftEnd = date.atTime(s.getEndTime()).atZone(ZONE).toInstant();
-                    return !slotStart.isBefore(shiftStart) && !slotEnd.isAfter(shiftEnd);
-                })
-                .toList();
+        return availableDoctorsForSlot(date, slotStart, slotEnd, serviceId == null ? List.of() : List.of(serviceId));
+    }
 
-        if (schedules.isEmpty()) return List.of();
-
-        var staffIds = schedules.stream().map(Schedule::getStaffId).distinct().toList();
-        var staffById = staffRepository.findByIdInAndActiveTrue(staffIds).stream()
-                .collect(Collectors.toMap(Staff::getId, st -> st));
-
-        // Lọc bác sĩ có kỹ năng dịch vụ
-        if (serviceId != null) {
-            var serviceSkills = staffRepository.availableServices(staffById.keySet()).stream()
-                    .filter(skill -> skill.getServiceId().equals(serviceId))
-                    .collect(Collectors.toMap(
-                            com.petcare.platform.staff.repository.StaffRepository.StaffServiceEntry::getStaffId,
-                            com.petcare.platform.staff.repository.StaffRepository.StaffServiceEntry::getServiceId,
-                            (a, b) -> a
-                    ));
-            staffById.keySet().retainAll(serviceSkills.keySet());
-        }
-
-        // Lấy các slot đã được đặt trong khung giờ này
-        var scheduleIds = schedules.stream().map(Schedule::getId).toList();
-        var bookedSlotIds = timeSlotRepository.findBookedSlotsInRange(scheduleIds, slotStart, slotEnd);
-        var bookedStaffIds = bookedSlotIds.stream()
-                .map(slotId -> {
-                    var slot = timeSlotRepository.findById(slotId).orElse(null);
-                    return slot != null ? slot.getScheduleId() : null;
-                })
-                .filter(Objects::nonNull)
-                .map(scheduleId -> {
-                    var sched = schedules.stream().filter(s -> s.getId().equals(scheduleId)).findFirst().orElse(null);
-                    return sched != null ? sched.getStaffId() : null;
-                })
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-
-        var directory = staffRepository.directoryById(staffById.keySet()).stream()
-                .filter(StaffRepository.DirectoryEntry::getActive)
-                .collect(Collectors.toMap(StaffRepository.DirectoryEntry::getId, entry -> entry));
-
-        return schedules.stream()
-                .filter(s -> staffById.containsKey(s.getStaffId()))
-                .filter(s -> !bookedStaffIds.contains(s.getStaffId()))
-                .map(s -> {
-                    var worker = directory.get(s.getStaffId());
-                    return new AvailableDoctor(
-                            s.getStaffId(),
-                            s.getId(),
-                            worker != null ? worker.getFullName() : "Bác sĩ",
-                            s.getStartTime(),
-                            s.getEndTime()
-                    );
-                })
-                .distinct()
+    @Transactional(readOnly = true)
+    public List<AvailableDoctor> availableDoctorsForSlot(LocalDate date, Instant slotStart, Instant slotEnd,
+                                                        List<UUID> serviceIds) {
+        if (!slotEnd.isAfter(slotStart)) throw new BusinessException("Giờ kết thúc phải sau giờ bắt đầu.");
+        AvailableSlotsResponse available = serviceIds.isEmpty()
+                ? availableSlotsForServices(date, null, List.of(), false, Math.toIntExact(Duration.between(slotStart,slotEnd).toMinutes()), Set.of(), List.of())
+                : availableSlots(date, null, serviceIds, false);
+        return available.staff().stream()
+                .filter(group -> group.slots().stream().anyMatch(slot -> slot.startTime().toInstant().equals(slotStart)
+                        && slot.endTime().toInstant().equals(slotEnd)))
+                .map(group -> new AvailableDoctor(group.staffId(), group.scheduleId(), group.staffName(), group.workStart(), group.workEnd()))
                 .toList();
     }
 

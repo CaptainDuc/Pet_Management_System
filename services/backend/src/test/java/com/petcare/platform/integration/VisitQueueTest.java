@@ -33,8 +33,8 @@ class VisitQueueTest extends IntegrationTestBase {
         TestUser front = newUser("STAFF");
         var slots = List.of(s.slotIds().getFirst(), other.slotIds().get(1));
         var booking = call(HttpMethod.POST, "/api/v1/bookings", s.customer(), Map.of("petId", s.petId(),
-                "items", List.of(Map.of("serviceId", s.serviceId(), "timeSlotId", slots.getFirst()),
-                                 Map.of("serviceId", other.serviceId(), "timeSlotId", slots.getLast()))), HttpStatus.CREATED);
+                "items", List.of(Map.of("serviceId", s.serviceId(), "timeSlotId", slots.getFirst(), "preferredStaffId", s.staffId()),
+                                 Map.of("serviceId", other.serviceId(), "timeSlotId", slots.getLast(), "preferredStaffId", other.staffId()))), HttpStatus.CREATED);
         String id = booking.path("id").asText();
         String date = "?date=" + LocalDate.now(ZONE);
         call(HttpMethod.GET, QUEUE + date, s.customer(), null, HttpStatus.FORBIDDEN);

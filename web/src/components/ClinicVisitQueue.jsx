@@ -22,10 +22,10 @@ function WalkIn({ token, onClose, onSaved }) {
     setError(''); setBusy(true);
     try {
       const [matches, catalog] = await Promise.all([
-        clinicApi.findClientPets(contact.trim(), token), clinicApi.listServices(token),
+        clinicApi.findClientPets(contact.trim(), token), clinicApi.listAllServices(token),
       ]);
       if (!matches.length) { setError('Chưa tìm thấy thú cưng. Kiểm tra thông tin hoặc đề nghị khách đăng ký và thêm hồ sơ thú cưng.'); return; }
-      setServices(catalog.content);
+      setServices(catalog);
       setPets(matches);
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
@@ -126,7 +126,7 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
       { title: 'Hoàn tất', rows: matching.filter(row => row.status === 'COMPLETED') },
     ];
     const visitRow = row => <article key={row.itemId} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-      <div><strong>{time.format(new Date(row.startTime))} · {row.customerName} · {row.petName}</strong>
+      <div><strong>{time.format(new Date(row.startTime))}{row.endTime && ` – ${time.format(new Date(row.endTime))}`} · {row.customerName} · {row.petName}</strong>
         <p>{row.serviceName} · Phụ trách: {row.staffName || 'Chờ phân công'}</p>
         {row.preferredStaffName && !row.staffName && <p className="pc-muted">Khách mong muốn: {row.preferredStaffName}</p>}
       </div>
@@ -179,7 +179,7 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
       const status = done ? 'Đã hoàn tất' : working ? 'Đang thực hiện' : v.checkedInAt ? 'Đã đến · Chờ phục vụ' : v.staffName ? 'Chưa tiếp đón' : 'Chờ phân công';
       const due = Date.parse(v.startTime) <= Date.now();
       return <article key={v.itemId} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div><strong>{pendingAssignments && new Date(v.startTime).toLocaleDateString('vi-VN', { timeZone: zone }) + ' · '}{time.format(new Date(v.startTime))} · {v.petName}</strong><p>{v.serviceName} · {v.customerName}</p>
+        <div><strong>{pendingAssignments && new Date(v.startTime).toLocaleDateString('vi-VN', { timeZone: zone }) + ' · '}{time.format(new Date(v.startTime))}{v.endTime && ` – ${time.format(new Date(v.endTime))}`} · {v.petName}</strong><p>{v.serviceName} · {v.customerName}</p>
           <p className="pc-muted">{v.staffName || ('Mong muốn: ' + (v.preferredStaffName || 'Để phòng khám sắp xếp'))} · BK-{v.bookingId.slice(0, 8).toUpperCase()}</p></div>
         <div className="flex flex-wrap items-center gap-2"><span className="pc-status">{status}</span>
           {care && <button className="pc-text-button" disabled={busy} onClick={() => setDetailBookingId(v.bookingId)}>Chi tiết</button>}

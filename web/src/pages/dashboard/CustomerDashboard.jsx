@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PawPrint, Plus, CalendarDays, ArrowRight, ArrowUpRight, Clock3, Phone, AlertCircle, Check, Pencil, RefreshCw, MessageSquare, HeartPulse, Stethoscope, Headphones, Scissors } from 'lucide-react';
+import { PawPrint, Plus, CalendarDays, ArrowRight, ArrowUpRight, Clock3, Phone, AlertCircle, Check, Pencil, RefreshCw, MessageSquare, HeartPulse, Headphones, Scissors } from 'lucide-react';
 import { clinicApi } from '../../api/clinic';
 import BookingReview from '../../components/BookingReview';
 import { Avatar, Modal } from '../../design-system/components';
 import BookingWizard, { formatMoney, formatTime, localDate } from '../../components/BookingWizard';
+import { groupServices } from '../../components/bookingSelection';
 import VietQrPaymentModal from '../../components/VietQrPaymentModal';
 import RescheduleDialog from '../../components/RescheduleDialog';
 import CustomerExtras from './CustomerExtras';
@@ -26,6 +27,10 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
   const [pets, setPets] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [services, setServices] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [serviceGroupId, setServiceGroupId] = useState('bang-gia');
+  const serviceGroups = groupServices(services, categories);
+  const visibleServices = serviceGroups.find(group => group.id === serviceGroupId).items;
   const [detailBooking, setDetailBooking] = useState(null);
   const [invoiceBookingId, setInvoiceBookingId] = useState('');
   const [loading, setLoading] = useState(true);
@@ -62,7 +67,8 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
     if (loading || openedLandingBooking.current || params.get('book') !== '1') return;
     openedLandingBooking.current = true;
     const name = params.get('service');
-    const service = services.find(item => item.name.toLocaleLowerCase('vi-VN') === name?.toLocaleLowerCase('vi-VN'));
+    const service = services.find(item => item.id === params.get('serviceId'))
+      || services.find(item => item.name.toLocaleLowerCase('vi-VN') === name?.toLocaleLowerCase('vi-VN'));
     book(null, service ? { serviceId: service.id } : null);
     window.history.replaceState(null, '', '/dashboard');
   }, [loading, services]);
@@ -88,11 +94,11 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
     let alive = true;
     setLoading(true);
     setError('');
-    Promise.allSettled([clinicApi.listPets(token), clinicApi.listAllBookings(token), clinicApi.listServices(token)])
+    Promise.allSettled([clinicApi.listPets(token), clinicApi.listAllBookings(token), clinicApi.listAllServices(token), clinicApi.serviceCategories(token)])
       .then(results => {
         if (!alive) return;
-        [setPets, setBookings, setServices].forEach((setter, index) => {
-          if (results[index].status === 'fulfilled') setter(index === 1 ? results[index].value : results[index].value?.content || []);
+        [setPets, setBookings, setServices, setCategories].forEach((setter, index) => {
+          if (results[index].status === 'fulfilled') setter(index === 0 ? results[index].value?.content || [] : results[index].value);
         });
         const failed = results.find(result => result.status === 'rejected');
         if (failed) setError(failed.reason.message || 'Chưa tải được dữ liệu. Bạn vui lòng thử lại.');
@@ -247,7 +253,22 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
       ) : (
         <>
           {activeTab === 'overview' && <section className="pc-welcome"><div className="pc-welcome-copy"><h2>Một buổi hẹn, thêm niềm vui cho bé.</h2><p>Tắm sấy, cắt tỉa và chăm sóc thường ngày. Chọn dịch vụ, xem giá và tìm giờ hẹn phù hợp cho bé.</p><div className="pc-form-actions"><button type="button" className="pc-button" onClick={() => book()}><Plus />Đặt lịch hẹn mới</button><button type="button" className="pc-button pc-button--soft" onClick={() => setActiveTab('services')}><Scissors />Khám phá dịch vụ</button></div></div><img src="/images/customer-clinic.jpg" alt="Không gian chăm sóc thú cưng" /></section>}
-          {activeTab === 'services' && (services.length ? <div className="pc-service-grid">{services.map(service => <article className="pc-service" key={service.id}><Scissors size={25} /><h2>{service.name}</h2><p>{service.description || 'Liên hệ phòng khám để được tư vấn thêm về dịch vụ.'}</p>{service.durationMinutes > 0 && <p><Clock3 size={14} className="inline" /> {service.durationMinutes} phút</p>}<div className="pc-service-footer"><strong>{formatMoney(service.basePrice)}</strong><button type="button" className="pc-button pc-button--small" onClick={() => book(null, { serviceId: service.id })}><CalendarDays />Đặt lịch</button></div></article>)}</div> : <div className="pc-empty"><Stethoscope /><h3>Chưa có dịch vụ để hiển thị</h3><p>Gọi 0898 520 760 để phòng khám tư vấn cho bé nhé.</p></div>)}
+          {activeTab === 'services' && <>
+            <div className="pc-segments" role="group" aria-label="Nhóm dịch vụ chăm sóc">
+              {serviceGroups.map(group => <button type="button" key={group.id} aria-pressed={group.id === serviceGroupId} onClick={() => setServiceGroupId(group.id)}>
+                {group.id === 'combo' ? 'Chăm sóc combo' : 'Chăm sóc cơ bản'} ({group.items.length})
+              </button>)}
+            </div>
+            {visibleServices.length ? <div className="pc-service-grid">{visibleServices.map(service =>
+              <article className="pc-service" key={service.id}>
+                <Scissors size={25} /><h2>{service.name}</h2>
+                <p>{service.description || 'Liên hệ phòng khám để được tư vấn thêm về dịch vụ.'}</p>
+                {service.durationMinutes > 0 && <p><Clock3 size={14} className="inline" /> {service.durationMinutes} phút</p>}
+                <div className="pc-service-footer"><strong>{formatMoney(service.basePrice)}</strong>
+                  <button type="button" className="pc-button pc-button--small" onClick={() => book(null, { serviceId: service.id })}><CalendarDays />Đặt lịch</button>
+                </div>
+              </article>)}</div> : <div className="pc-empty"><Scissors /><h3>Chưa có dịch vụ trong nhóm này</h3></div>}
+          </>}
           {['overview', 'pets'].includes(activeTab) && (
             <div className={activeTab === 'overview' ? 'pc-workspace' : ''}>
               <section><div className="pc-section-title"><h2>Thú cưng của tôi <span className="pc-count">({pets.length})</span></h2>{activeTab === 'overview' && <button className="pc-text-button" onClick={() => setActiveTab('pets')}>Xem tất cả<ArrowRight size={15} /></button>}</div>

@@ -41,7 +41,8 @@ public class ScheduleController {
             @NotNull @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @NotNull Instant slotStart,
             @NotNull Instant slotEnd,
-            UUID serviceId
+            UUID serviceId,
+            List<UUID> serviceIds
     ) {}
 
     @GetMapping("/attendance/me")
@@ -106,9 +107,12 @@ public class ScheduleController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @RequestParam(required = false) UUID staffId,
             @RequestParam(required = false) UUID serviceId,
+            @RequestParam(required = false) List<UUID> serviceIds,
             @RequestParam(defaultValue = "false") boolean includeBooked) {
+        if (serviceIds != null && serviceId != null) throw new com.petcare.platform.common.exception.BusinessException("Chỉ gửi serviceId hoặc serviceIds.");
         return ResponseEntity.ok(ApiResponse.ok(
-                scheduleService.availableSlots(date, staffId, serviceId, includeBooked)));
+                serviceIds == null ? scheduleService.availableSlots(date, staffId, serviceId, includeBooked)
+                        : scheduleService.availableSlots(date, staffId, serviceIds, includeBooked)));
     }
 
     // Lấy bác sĩ khả dụng cho một khung giờ cụ thể (sau khi khách chọn giờ)
@@ -116,12 +120,13 @@ public class ScheduleController {
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<ScheduleService.AvailableDoctor>>> availableDoctors(
             @Valid AvailableDoctorsRequest request) {
+        if (request.serviceIds() != null && request.serviceId() != null) throw new com.petcare.platform.common.exception.BusinessException("Chỉ gửi serviceId hoặc serviceIds.");
         return ResponseEntity.ok(ApiResponse.ok(
                 scheduleService.availableDoctorsForSlot(
                         request.date(),
                         request.slotStart(),
                         request.slotEnd(),
-                        request.serviceId()
+                        request.serviceIds() != null ? request.serviceIds() : request.serviceId() == null ? List.of() : List.of(request.serviceId())
                 )));
     }
 }

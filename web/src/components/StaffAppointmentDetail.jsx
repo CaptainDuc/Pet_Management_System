@@ -49,6 +49,7 @@ export default function StaffAppointmentDetail({ bookingId, token, onClose, onCa
         <div><dt>Trạng thái lịch</dt><dd>{statusText[booking.status] || booking.status}</dd></div>
         {(booking.items || []).map(item => <React.Fragment key={item.id}>
           <div><dt>Dịch vụ</dt><dd>{item.serviceName}</dd></div>
+          <div><dt>Tiến độ dịch vụ</dt><dd>{statusText[item.status] || item.status}</dd></div>
           <div><dt>Giờ hẹn</dt><dd>{dateTime(item.startTime)}{item.endTime && ` – ${hour(item.endTime)}`}</dd></div>
           <div><dt>Người phụ trách</dt><dd>{item.staffName || 'Chờ phân công'}{item.preferredStaffName && ` · Khách mong muốn: ${item.preferredStaffName}`}</dd></div>
         </React.Fragment>)}

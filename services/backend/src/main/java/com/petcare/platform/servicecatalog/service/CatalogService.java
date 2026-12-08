@@ -3,6 +3,7 @@ package com.petcare.platform.servicecatalog.service;
 import com.petcare.platform.audit.service.AuditLogService;
 import com.petcare.platform.common.security.SecurityUtils;
 import com.petcare.platform.common.exception.ResourceNotFoundException;
+import com.petcare.platform.common.exception.BusinessException;
 import com.petcare.platform.servicecatalog.domain.CareService;
 import com.petcare.platform.servicecatalog.domain.ServiceCategory;
 import com.petcare.platform.servicecatalog.dto.CategoryResponse;
@@ -29,6 +30,20 @@ public class CatalogService {
     private final CareServiceRepository serviceRepository;
     private final ServiceCategoryRepository categoryRepository;
     private final AuditLogService auditLogService;
+
+    @Transactional(readOnly = true)
+    public List<CareService> selection(List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) throw new BusinessException("Vui lòng chọn ít nhất một dịch vụ.");
+        var covered = new java.util.HashSet<UUID>();
+        return ids.stream().map(this::findActive).peek(service -> {
+            var coverage = new java.util.HashSet<>(service.getIncludedServiceIds());
+            coverage.add(service.getId());
+            if (coverage.stream().anyMatch(covered::contains)) {
+                throw new BusinessException("Booking services overlap: dịch vụ đã được chọn hoặc đã gồm trong Combo.");
+            }
+            covered.addAll(coverage);
+        }).toList();
+    }
 
     // ─── Dịch vụ ───────────────────────────────────────────────────────────
 
@@ -118,11 +133,13 @@ public class CatalogService {
         service.setDescription(r.description());
         service.setBasePrice(r.basePrice());
         service.setDurationMinutes(r.durationMinutes());
+        if (r.requiresVeterinarian() != null) service.setRequiresVeterinarian(r.requiresVeterinarian());
     }
 
     private ServiceResponse toResponse(CareService s) {
         return new ServiceResponse(s.getId(), s.getCategoryId(), s.getName(),
-                s.getDescription(), s.getBasePrice(), s.getDurationMinutes(), s.isActive());
+                s.getDescription(), s.getBasePrice(), s.getDurationMinutes(), s.isActive(),
+                java.util.Set.copyOf(s.getIncludedServiceIds()), s.isRequiresVeterinarian());
     }
 
     private CategoryResponse toResponse(ServiceCategory c) {

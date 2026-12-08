@@ -8,6 +8,26 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
+// sessionStorage shim for test harness - app uses sessionStorage for BookingChat
+// Polyfill sessionStorage in the browser context via CDP
+async function installSessionStorageShim() {
+  await cdp('Page.addScriptToEvaluateOnNewDocument', {
+    source: `
+      if (typeof window.sessionStorage === 'undefined') {
+        const sessionStore = {};
+        window.sessionStorage = {
+          getItem: (key) => sessionStore[key] ?? null,
+          setItem: (key, value) => { sessionStore[key] = String(value); },
+          removeItem: (key) => { delete sessionStore[key]; },
+          clear: () => { Object.keys(sessionStore).forEach(k => delete sessionStore[k]); },
+          get length() { return Object.keys(sessionStore).length; },
+          key: (index) => Object.keys(sessionStore)[index] ?? null,
+        };
+      }
+    `
+  });
+}
+
 const base = process.argv.find(arg => /^https?:/.test(arg)) || 'http://localhost:3000';
 const testEmail = process.env.PETCARE_TEST_EMAIL?.trim().toLowerCase();
 if (process.argv.includes('--register')) {
@@ -22,6 +42,7 @@ await new Promise((resolve, reject) => {
   socket.onerror = reject;
 });
 let sequence = 0;
+await installSessionStorageShim();
 const pending = new Map();
 const requests = new Map();
 const runtimeErrors = [];
@@ -150,11 +171,12 @@ async function enterDashboard() {
 }
 
 async function checkLiveCareServices() {
-  const names = ['Tắm vệ sinh', 'Cắt tỉa tạo kiểu', 'Vệ sinh tai', 'Cắt móng', 'Cạo lông vệ sinh', 'Combo cơ bản', 'Combo đầy đủ', 'Combo cao cấp'];
+  const names = ['Tắm vệ sinh', 'Cắt tỉa tạo kiểu', 'Vệ sinh & nhổ lông tai', 'Cắt móng', 'Cạo lông vệ sinh', 'Combo cơ bản', 'Combo đầy đủ', 'Combo cao cấp'];
   await evaluate("document.querySelector('.pc-heading .pc-button').click()");
   await waitFor("document.querySelectorAll('.pc-choice-grid button').length >= 8");
   const choices = await evaluate("[...document.querySelectorAll('.pc-choice-grid strong')].map(node => node.textContent)");
   for (const name of names) assert.ok(choices.includes(name), 'Live catalogue missing '+name);
+  assert.ok(!choices.includes('Vệ sinh tai'));
   await capture('care-services-desktop');
   await capture('care-services-mobile', 390, 844);
   await cdp('Emulation.setDeviceMetricsOverride', {width:1440,height:900,deviceScaleFactor:1,mobile:false});

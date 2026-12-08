@@ -59,7 +59,7 @@ class BookingDurationTest extends IntegrationTestBase {
         jdbc.execute(script);
         assertThat(jdbc.queryForList("select id from time_slots where schedule_id=? order by start_time", UUID.class, scheduleId)).isEqualTo(before);
         assertThat(jdbc.queryForObject("select count(*) from schedules where staff_id=?", Integer.class, staffId)).isEqualTo(14);
-        assertThat(jdbc.queryForObject("select count(*) from staff_skills where staff_id=?", Integer.class, staffId)).isEqualTo(8);
+        assertThat(jdbc.queryForObject("select count(*) from staff_skills where staff_id=?", Integer.class, staffId)).isEqualTo(15);
     }
     private ResponseEntity<String> book(Scenario s, UUID slot) {
         return send(HttpMethod.POST, "/api/v1/bookings", s.customer().token(),
@@ -285,12 +285,20 @@ class BookingDurationTest extends IntegrationTestBase {
     }
 
     @Test
-    void approvedCatalogueKeepsAllEightPricesAndDurations() {
+    void originalCatalogueKeepsPricesAndDurationsAndRetiresStandaloneEarCleaning() {
         int[] durations = {60, 60, 30, 30, 30, 90, 120, 150};
         int[] prices = {200000, 250000, 50000, 50000, 100000, 200000, 300000, 450000};
         for (int index=0; index<8; index++) {
             String id = "ca4e1000-0000-4000-8000-" + String.format("%012d", index+1);
             ResponseEntity<String> response = send(HttpMethod.GET, "/api/v1/services/" + id, null, null);
+            if (id.endsWith("000000000003")) {
+                assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+                assertThat(jdbc.queryForObject("""
+                        select count(*) from services where id=? and is_active=false
+                        and base_price=50000 and duration_minutes=30
+                        """, Integer.class, UUID.fromString(id))).isOne();
+                continue;
+            }
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
             JsonNode service = json(response).path("data");
             assertThat(service.path("basePrice").decimalValue()).isEqualByComparingTo(String.valueOf(prices[index]));

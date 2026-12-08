@@ -101,6 +101,44 @@ public abstract class IntegrationTestBase {
         rest.getRestTemplate().setRequestFactory(new JdkClientHttpRequestFactory());
     }
 
+    @BeforeEach
+    void cleanDatabase() {
+        // Reset test-modifiable tables using DELETE (safer than TRUNCATE for tables that may not exist)
+        // Order matters due to FK constraints - children first
+        String[] tables = {
+            "booking_status_history",
+            "booking_item_slots",
+            "booking_items",
+            "bookings",
+            "invoices",
+            "payments",
+            "time_slots",
+            "schedules",
+            "staff_skills",
+            "staff",
+            "pets",
+            "medical_records",
+            "vaccinations",
+            "outbox_events",
+            "notifications",
+            "promotion_usages",
+            "loyalty_transactions",
+            "users",
+            "user_roles"
+        };
+        for (String table : tables) {
+            try {
+                jdbc.update("DELETE FROM " + table);
+            } catch (Exception ignored) {
+                // Table may not exist in test schema - ignore
+            }
+        }
+        // Flyway init-test.sql already seeds roles and services - just reset service durations modified by tests
+        try {
+            jdbc.update("UPDATE services SET duration_minutes = 30 WHERE name = 'Kham tong quat' AND duration_minutes != 30");
+        } catch (Exception ignored) {}
+    }
+
     // ─── HTTP ──────────────────────────────────────────────────────────────
 
     protected ResponseEntity<String> send(HttpMethod method, String path, String token, Object body) {

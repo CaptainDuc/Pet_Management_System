@@ -2,6 +2,7 @@ package com.petcare.platform.servicecatalog.dto;
 
 import java.math.BigDecimal;
 import java.util.UUID;
+import java.util.Set;
 
 public record ServiceResponse(
         UUID id,
@@ -10,5 +11,7 @@ public record ServiceResponse(
         String description,
         BigDecimal basePrice,
         int durationMinutes,
-        boolean isActive
+        boolean isActive,
+        Set<UUID> includedServiceIds,
+        boolean requiresVeterinarian
 ) {}

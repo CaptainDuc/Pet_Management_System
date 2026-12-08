@@ -18,6 +18,16 @@ global.localStorage = {
   setItem: () => {},
   removeItem: () => {},
 };
+// sessionStorage shim - app uses sessionStorage for BookingChat
+const sessionStore = {};
+global.sessionStorage = {
+  getItem: (key) => sessionStore[key] ?? null,
+  setItem: (key, value) => { sessionStore[key] = String(value); },
+  removeItem: (key) => { delete sessionStore[key]; },
+  clear: () => { Object.keys(sessionStore).forEach(k => delete sessionStore[k]); },
+  get length() { return Object.keys(sessionStore).length; },
+  key: (index) => Object.keys(sessionStore)[index] ?? null,
+};
 global.document = {
   body: { style: {}, setAttribute: () => {}, removeAttribute: () => {} },
   createElement: () => ({ setAttribute: () => {} }),
@@ -55,7 +65,7 @@ async function test() {
       React.createElement(CustomerDashboard, { user, activeTab: 'overview', setActiveTab: () => {} })));
     assert.ok(dashboard.includes('pc-nav'));
     assert.ok(dashboard.includes('<main'));
-    assert.ok(dashboard.includes('Chào User'));
+    assert.ok(dashboard.includes('Xin chào'));
     const { default: App, LandingPage } = await vite.ssrLoadModule('/src/App.jsx');
     window.location.pathname = '/';
     assert.ok(renderToString(React.createElement(App)).includes('Đang khôi phục phiên đăng nhập'));

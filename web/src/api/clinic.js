@@ -165,8 +165,12 @@ export const clinicApi = {
     return request(`/pets/${id}`, { method: "DELETE", token });
   },
 
-  listServices(token) {
-    return request(`/services${query({ page: 0, size: 50 })}`, { token });
+  listAllServices(token) {
+    return listAll('/services', token);
+  },
+
+  serviceCategories(token) {
+    return request('/services/categories', { token });
   },
 
   listBookings(token, params = {}) {

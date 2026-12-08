@@ -111,7 +111,7 @@ export default function ShiftManager({ token, rosterVersion }) {
       <div className="flex flex-wrap gap-3">
         <label className="pc-field">Bắt đầu<input type="time" name="start" required autoFocus={Boolean(editing)} defaultValue={editing?.startTime.slice(0, 5) || '08:00'} /></label>
         <label className="pc-field">Kết thúc<input type="time" name="end" required defaultValue={editing?.endTime.slice(0, 5) || '16:30'} /></label>
-        <label className="pc-field">Mỗi khung giờ (phút)<input type="number" name="duration" min="5" max="480" step="1" required defaultValue="30" /></label>
+        <label className="pc-field">Mỗi khung giờ (phút)<input type="number" name="duration" min="5" max="480" step="1" required defaultValue="15" /></label>
       </div>
       <p className="pc-muted">{editing ? 'Chỉ sửa được ca chưa có lịch hẹn và chưa chấm công. ' : ''}Thời lượng ca cần chia hết cho mỗi khung giờ. Thời gian tính theo giờ Việt Nam.</p>
       <div className="flex flex-wrap gap-3"><button disabled={busy} className="pc-button">{busy ? 'Đang lưu…' : 'Lưu ca làm'}</button>
