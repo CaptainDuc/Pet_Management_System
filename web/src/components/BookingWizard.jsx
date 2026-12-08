@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CalendarDays, AlertCircle, RefreshCw, UserCheck, Stethoscope, X } from 'lucide-react';
 import { Modal } from '../design-system/components';
 import { clinicApi, promotionApi } from '../api/clinic';
-import { groupServices, groupSlotTimes, slotGroupKey, toggleService } from './bookingSelection';
+import { componentLabel, groupServices, groupSlotTimes, slotGroupKey, toggleService } from './bookingSelection';
 import { speciesLabel } from '../utils/petSpecies';
 
 export const formatMoney = value => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(value || 0));
@@ -46,7 +46,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
   const visibleServices = services.filter(item => (!categoryId || item.categoryId === categoryId)
     && item.name.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi')));
   function selectService(item) {
-    const next = toggleService(selectedIds, item, services, Boolean(walkInCustomerId));
+    const next = toggleService(selectedIds, item, services);
     const removed = selectedServices.filter(selected => selected.id !== item.id && !next.includes(selected.id));
     setSelectionNotice(removed.length ? `Đã bỏ ${removed.map(selected => selected.name).join(', ')} vì đã gồm trong gói vừa chọn.` : '');
     setSelectedIds(next);
@@ -170,7 +170,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
           <label className="pc-field">Tìm dịch vụ<input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Tên dịch vụ hoặc Combo" /></label>
           <label className="pc-field">Danh mục<select value={categoryId} onChange={event => setCategoryId(event.target.value)}><option value="">Tất cả danh mục</option>{categories.filter(category => services.some(service => service.categoryId === category.id)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         </div>
-        <div><p className="pc-field mb-3">{walkInCustomerId ? 'Chọn một dịch vụ hoặc Combo' : 'Chọn một hoặc nhiều dịch vụ'}</p>
+        <div><p className="pc-field mb-3">Chọn một hoặc nhiều dịch vụ</p>
           {selectionNotice && <p className="pc-muted mb-3" role="status">{selectionNotice}</p>}
           {services.length === 0 ? <div className="pc-empty"><CalendarDays /><h3>Chưa có dịch vụ khả dụng</h3><p>Vui lòng thử lại sau hoặc gọi phòng khám để được hỗ trợ.</p></div>
             : !visibleServices.length ? <p className="pc-muted" role="status">Không tìm thấy dịch vụ phù hợp. Bạn thử đổi từ khóa hoặc danh mục nhé.</p>
@@ -183,7 +183,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
                 <span className="pc-service-choice-title"><strong>{item.name}</strong>{selected && <Check size={20} aria-hidden="true" />}</span>
                 <small>{item.durationMinutes} phút · {formatMoney(item.basePrice)}</small>
                 {included && <small>Đã gồm trong Combo</small>}
-                {item.includedServiceIds?.length > 0 && <small>{item.description}</small>}
+                {item.includedServiceIds?.length > 0 && <small>{componentLabel(item, services)}</small>}
               </button>;
               })}</div>
             </section>)}
@@ -192,7 +192,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
       {step === 1 && <>
         <p className="pc-muted">{pet?.name} · {service?.name} · {service?.durationMinutes} phút</p>
         <label className="pc-field">Ngày bạn muốn đến<input type="date" name="bookingDate" disabled={Boolean(walkInCustomerId)} min={localDate()} required value={date} onChange={event => { setError(''); setDate(event.target.value); }} /></label>
-        <div><p className="pc-field mb-3">Chọn giờ phù hợp</p>{loading ? <p className="pc-muted" role="status">Đang tìm khung giờ trống...</p> : times.length === 0 ? <div className="pc-empty"><CalendarDays /><h3>Ngày này chưa có giờ trống</h3><p>{suggestion?.triageUrgency === 'same_day' ? 'Bot khuyên khám trong ngày: hãy gọi PetCare 0898 520 760 để được hỗ trợ. Lịch sáng mai chỉ là phương án dự phòng; nếu bé nặng hơn, hãy đến cơ sở thú y đang tiếp nhận ngay.' : 'Bạn thử chọn một ngày khác hoặc gọi phòng khám nhé.'}</p>{!walkInCustomerId && date === localDate() && <button type="button" className="pc-text-button" onClick={() => { const next = new Date(); next.setDate(next.getDate() + 1); setDate(localDate(next)); }}>Xem giờ sáng mai</button>}<button type="button" className="pc-text-button" onClick={() => setRetry(value => value + 1)}><RefreshCw size={15} />Tải lại khung giờ</button></div> : <div className="pc-slot-grid">{times.map(item => <button type="button" key={item.slotId} className="pc-choice" aria-pressed={walkInCustomerId ? slot?.slotId === item.slotId : Boolean(sameTime(slot, item))} onClick={() => { setPreference(''); setSlot(item); }}>{formatTime(item.startTime)} – {formatTime(item.endTime)}{item.branchName && <small>{item.branchName}</small>}{walkInCustomerId && item.staffName && <small>{item.staffName}</small>}</button>)}</div>}</div>
+        <div><p className="pc-field mb-3">Chọn giờ phù hợp · 08:00–11:30, 13:00–16:30</p>{loading ? <p className="pc-muted" role="status">Đang tìm khung giờ trống...</p> : times.length === 0 ? <div className="pc-empty"><CalendarDays /><h3>Ngày này chưa có giờ trống</h3><p>{suggestion?.triageUrgency === 'same_day' ? 'Bot khuyên khám trong ngày: hãy gọi PetCare 0898 520 760 để được hỗ trợ. Lịch sáng mai chỉ là phương án dự phòng; nếu bé nặng hơn, hãy đến cơ sở thú y đang tiếp nhận ngay.' : 'Bạn thử chọn một ngày khác hoặc gọi phòng khám nhé.'}</p>{!walkInCustomerId && date === localDate() && <button type="button" className="pc-text-button" onClick={() => { const next = new Date(); next.setDate(next.getDate() + 1); setDate(localDate(next)); }}>Xem giờ sáng mai</button>}<button type="button" className="pc-text-button" onClick={() => setRetry(value => value + 1)}><RefreshCw size={15} />Tải lại khung giờ</button></div> : <div className="pc-slot-grid">{times.map(item => <button type="button" key={item.slotId} className="pc-choice" aria-pressed={walkInCustomerId ? slot?.slotId === item.slotId : Boolean(sameTime(slot, item))} onClick={() => { setPreference(''); setSlot(item); }}>{formatTime(item.startTime)} – {formatTime(item.endTime)}{item.branchName && <small>{item.branchName}</small>}{walkInCustomerId && item.staffName && <small>{item.staffName}</small>}</button>)}</div>}</div>
 
         {!walkInCustomerId && slot && (
           <div className="mt-4">
@@ -241,7 +241,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
                       </span>
                       <div>
                         <strong>{doc.staffName}</strong>
-                        <div className="text-xs text-slate-400">Ca: {formatTime(`${date}T${doc.shiftStart}:00`)} – {formatTime(`${date}T${doc.shiftEnd}:00`)}</div>
+                        <div className="text-xs text-slate-400">Ca: {doc.shiftStart?.slice(0, 5)} – {doc.shiftEnd?.slice(0, 5)}</div>
                       </div>
                     </div>
                   </button>

@@ -35,7 +35,7 @@ public final class ClinicFaq {
                     DEMO_OPERATIONS, "clinic-vaccination-demo-v1.md"));
         }
         if (q.matches(".*(gio mo cua|gio lam viec|may gio|dong cua|mo cua|lam viec).*")) {
-            return Optional.of(result("PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+            return Optional.of(result("PetCare mở cửa 08:00–11:30 và 13:00–16:30 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
                     "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"));
         }
         if (q.matches(".*(lich|hen|gio|phieu|chon ngay|chon gio|dat xong).*")) {

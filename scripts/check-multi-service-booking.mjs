@@ -16,6 +16,7 @@ for (const [, combo, component] of coverage.matchAll(/\((\d+),(\d+)\)/g)) {
   if (services.some(service => service.id === id(component))) services.find(s => s.id === id(combo)).includedServiceIds.push(id(component));
 }
 assert.equal(services.length, 15);
+services.find(s => s.id === id(16)).durationMinutes = 75; // V39
 const day = new Date(); day.setDate(day.getDate() + 1);
 const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(day);
 const page = await (await fetch('http://localhost:9224/json/new?about:blank', { method: 'PUT' })).json();
@@ -77,6 +78,8 @@ async function input(selector, value) {
 }
 try {
   await cdp('Page.enable'); await cdp('Runtime.enable');
+  await cdp('Network.enable');
+  await cdp('Network.setBlockedURLs', { urls: ['*://fonts.googleapis.com/*', '*://fonts.gstatic.com/*'] });
   await cdp('Fetch.enable', { patterns: [{ urlPattern: '*localhost:8000/api/*' }] });
   await cdp('Page.navigate', { url: base }); await waitFor('document.readyState === "complete"');
   await evaluate(`(async()=>{const {default:React}=await import('/node_modules/.vite/deps/react.js');const {default:client}=await import('/node_modules/.vite/deps/react-dom_client.js');const {default:Wizard}=await import('/src/components/BookingWizard.jsx');const root=document.createElement('div');document.body.replaceChildren(root);client.createRoot(root).render(React.createElement(Wizard,{pets:[{id:'pet',name:'Mimi',species:'CAT'}],services:${JSON.stringify(services)},visitDate:${JSON.stringify(date)},token:'browser-fixture',onClose:()=>{},onBooked:()=>{window.bookingSaved=true;}}));})()`);

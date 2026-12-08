@@ -55,7 +55,13 @@ public class StaffController {
     @GetMapping("/doctors")
     @PreAuthorize("hasAnyRole('OWNER','ADMIN') and hasAuthority('staff:read')")
     public ApiResponse<List<StaffRepository.DoctorEntry>> doctors() {
-        return ApiResponse.ok(staffService.doctors());
+        return ApiResponse.ok(staffService.roster(false));
+    }
+
+    @GetMapping("/roster")
+    @PreAuthorize("hasAnyRole('OWNER','ADMIN') and hasAuthority('staff:read')")
+    public ApiResponse<List<StaffRepository.DoctorEntry>> roster() {
+        return ApiResponse.ok(staffService.roster(true));
     }
 
     @GetMapping("/{id}")

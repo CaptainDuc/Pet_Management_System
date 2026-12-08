@@ -61,14 +61,14 @@ Người duyệt thông tin phòng khám: **chưa xác nhận**. Ngày duyệt: 
 - Điều kiện dự kiến cho mức theo dõi tại nhà: chỉ ngứa nhẹ hoặc ho nhẹ mới
   bắt đầu hay kéo dài tối đa sáu giờ, đủ loài/tuổi/thời gian và không có
   dấu hiệu khác. Bác sĩ có thể sửa hoặc loại bỏ toàn bộ quy tắc này.
-- Câu trả lời khẩn cấp trong và ngoài giờ 08:00–20:00, số 0898 520 760,
+- Câu trả lời khẩn cấp trong và ngoài giờ 08:00–11:30 và 13:00–16:30, số 0898 520 760,
   tuyến cơ sở đang tiếp nhận và cảnh báo không chờ lịch hẹn.
 - Tài liệu lịch tiêm tham khảo theo loài. Không đưa lịch cá thể khi chưa có
   đánh giá trực tiếp của bác sĩ.
 
 ## Nạp tài liệu FAQ đã duyệt vào RAG
 
-Giá dịch vụ lấy từ bảng `services`, giờ mở cửa 08:00–20:00 đã được xác nhận
+Giá dịch vụ lấy từ bảng `services`, giờ mở cửa 08:00–11:30 và 13:00–16:30 đã được xác nhận
 trong yêu cầu tính năng. Lịch tiêm hiện trả lời rằng chưa có tài liệu duyệt.
 Sau khi bác sĩ duyệt, tạo JSON chunk theo cùng cấu trúc với
 `ai/rag/processed_pet_chunks.json`, đặt `metadata.category` là `clinic_faq`,

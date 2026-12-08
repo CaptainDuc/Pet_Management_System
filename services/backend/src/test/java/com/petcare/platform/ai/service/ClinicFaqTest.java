@@ -23,7 +23,7 @@ class ClinicFaqTest {
 
     @Test void hoursAreNotConfusedWithBookableSlots() {
         var answer = faq.answer("Giờ mở cửa của phòng khám?", List.of()).orElseThrow();
-        assertThat(answer.get("answer").toString()).contains("08:00–20:00");
+        assertThat(answer.get("answer").toString()).contains("08:00–11:30 và 13:00–16:30");
     }
 
     @Test void vaccinationScheduleWaitsForApprovedClinicSource() {

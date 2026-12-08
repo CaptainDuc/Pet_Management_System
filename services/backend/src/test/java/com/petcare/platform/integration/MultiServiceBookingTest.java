@@ -45,6 +45,67 @@ class MultiServiceBookingTest extends IntegrationTestBase {
         return jdbc.queryForObject("select count(*) from booking_item_slots r join booking_items i on i.id=r.booking_item_id where i.booking_id=?", Integer.class, booking);
     }
 
+    @Test void legacySlotsAcrossLunchAreFilteredAndCannotBeBookedDirectly() {
+        Scenario s = newScenario("VETERINARIAN");
+        UUID schedule = jdbc.queryForObject("select schedule_id from time_slots where id=?", UUID.class, s.slotIds().getFirst());
+        jdbc.update("update schedules set end_time='17:00' where id=?", schedule);
+        jdbc.update("delete from time_slots where schedule_id=?", schedule);
+        jdbc.update("""
+                insert into time_slots(schedule_id, start_time, end_time)
+                select ?, start_at, start_at + interval '15 minutes' from generate_series(
+                    (?::date + time '08:00') at time zone 'Asia/Ho_Chi_Minh',
+                    (?::date + time '16:45') at time zone 'Asia/Ho_Chi_Minh', interval '15 minutes') start_at
+                """, schedule, s.date(), s.date());
+        String url = "/api/v1/schedules/slots/available?date=" + s.date() + "&staffId=" + s.staffId();
+        var slots = json(send(HttpMethod.GET, url + "&serviceIds=" + service(15), s.customer().token(), null))
+                .at("/data/staff/0/slots");
+        var zone = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+        var starts = slots.findValuesAsText("startTime").stream()
+                .map(t -> OffsetDateTime.parse(t).atZoneSameInstant(zone).toLocalTime().toString()).toList();
+        assertThat(starts).hasSize(24).contains("08:00", "10:45", "13:00", "15:45")
+                .doesNotContain("11:00", "11:30", "12:45", "16:00", "16:30");
+        assertThat(json(send(HttpMethod.GET, url, s.customer().token(), null)).at("/data/staff/0/slots")).hasSize(28);
+        var anchors = jdbc.queryForList("select id from time_slots where schedule_id=? order by start_time", UUID.class, schedule);
+        var items = List.of(service(9), service(14));
+        for (int index : List.of(12, 16, 32)) {
+            var rejected = send(HttpMethod.POST, "/api/v1/bookings", s.customer().token(), sequential(s, anchors.get(index), items));
+            assertThat(rejected.getStatusCode()).as(rejected.getBody()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+        for (int index : List.of(11, 31)) {
+            assertThat(held(idOf(send(HttpMethod.POST, "/api/v1/bookings", s.customer().token(),
+                    sequential(s, anchors.get(index), items))))).isEqualTo(3);
+        }
+    }
+
+    @Test void ownerCanChangeComboCoverageAndTheNewCoverageAppliesToBookings() {
+        Scenario s = newScenario("VETERINARIAN");
+        var owner = newUser("OWNER");
+        UUID first = service(9), second = service(13);
+        var form = new java.util.HashMap<String, Object>(Map.of("categoryId", "ca4e0000-0000-4000-8000-000000000002",
+                "name", "Combo test", "durationMinutes", 45, "basePrice", 150000, "includedServiceIds", List.of(first)));
+        String endpoint = "/api/v1/services";
+        UUID combo = idOf(send(HttpMethod.POST, endpoint, owner.token(), form));
+        endpoint += "/" + combo;
+        form.put("includedServiceIds", List.of(second));
+        var updated = send(HttpMethod.PUT, endpoint, owner.token(), form);
+        assertThat(updated.getStatusCode()).as(updated.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(json(send(HttpMethod.GET, endpoint, s.customer().token(), null))
+                .at("/data/includedServiceIds/0").asText()).isEqualTo(second.toString());
+        var anchors = fifteenMinuteSlots(s);
+        var duplicate = send(HttpMethod.POST, "/api/v1/bookings", s.customer().token(),
+                sequential(s, anchors.getFirst(), List.of(combo, second)));
+        assertThat(duplicate.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        for (var invalid : List.of(List.of(combo), List.of(service(15)), List.of(first, first))) {
+            form.put("includedServiceIds", invalid);
+            assertThat(send(HttpMethod.PUT, endpoint, owner.token(), form).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        }
+        form.put("includedServiceIds", List.of(second));
+        form.put("durationMinutes", 20);
+        assertThat(send(HttpMethod.PUT, endpoint, owner.token(), form).getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(held(idOf(send(HttpMethod.POST, "/api/v1/bookings", s.customer().token(),
+                sequential(s, anchors.getFirst(), List.of(combo, first)))))).isEqualTo(4);
+    }
+
     @Test void consecutiveAddonsArePricedOnceAndCancellationReleasesAllSlots() {
         Scenario s = newScenario("VETERINARIAN");
         var slots = fifteenMinuteSlots(s);

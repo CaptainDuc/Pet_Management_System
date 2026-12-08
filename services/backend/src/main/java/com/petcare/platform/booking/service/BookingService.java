@@ -32,6 +32,7 @@ import com.petcare.platform.promotion.service.PromotionService;
 import com.petcare.platform.schedule.domain.Schedule;
 import com.petcare.platform.schedule.domain.TimeSlot;
 import com.petcare.platform.schedule.service.SlotWindow;
+import com.petcare.platform.schedule.service.ServiceHours;
 import com.petcare.platform.schedule.repository.ScheduleRepository;
 import com.petcare.platform.schedule.repository.TimeSlotRepository;
 import com.petcare.platform.servicecatalog.domain.CareService;
@@ -80,6 +81,7 @@ public class BookingService {
             BookingStatus.CONFIRMED, Set.of(BookingStatus.IN_PROGRESS, BookingStatus.CANCELLED),
             BookingStatus.IN_PROGRESS, Set.of(BookingStatus.COMPLETED, BookingStatus.CANCELLED));
 
+    private final java.time.Clock clock;
     private final InvoiceRepository invoiceRepository;
     private final BookingRepository bookingRepository;
     private final BookingItemRepository itemRepository;
@@ -191,13 +193,15 @@ public class BookingService {
     private TimeSlot bookingAnchor(UUID id) {
         TimeSlot slot = timeSlotRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Time slot", id));
-        if (!slot.getStartTime().isAfter(Instant.now())) throw new BusinessException("Slot is in the past");
+        if (!slot.getStartTime().isAfter(clock.instant())) throw new BusinessException("Slot is in the past");
         if (slot.getScheduleId() == null) throw new BusinessException("Slot does not belong to a schedule");
         return slot;
     }
 
     private Window chooseWindow(TimeSlot anchor, List<UUID> services, List<Integer> durations, UUID preferred, boolean walkIn) {
         int minutes = durations.stream().mapToInt(Integer::intValue).sum();
+        if (!ServiceHours.contains(anchor.getStartTime(), anchor.getStartTime().plusSeconds(minutes * 60L)))
+            throw new BusinessException("Dịch vụ phải hoàn tất trong 08:00–11:30 hoặc 13:00–16:30.");
         if (!walkIn && preferred == null) {
             // The anchor supplies the hour only. Its shift/worker may have closed since the page loaded.
             var candidates = windowsAt(anchor, services, minutes, Set.of(), true).stream()
@@ -343,7 +347,7 @@ public class BookingService {
         List<UUID> slotIds = items.stream().map(BookingItem::getTimeSlotId).distinct().toList();
         Instant earliest = timeSlotRepository.findAllById(slotIds).stream()
                 .map(TimeSlot::getStartTime).min(Comparator.naturalOrder()).orElse(null);
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         if (!BookingNoShowPolicy.canMarkNoShow(booking.getStatus(), earliest, now)) {
             throw new ConflictException("BOOKING_NOT_ELIGIBLE_FOR_NO_SHOW");
         }
@@ -381,7 +385,7 @@ public class BookingService {
             throw new ConflictException("Đã có giao dịch chuyển khoản hoặc khoản cần đối soát. Không thu lại toàn bộ bằng tiền mặt.");
         }
         paymentLedger.receive(booking, "CASH:" + id, booking.getTotalAmount());
-        boolean autoConfirm = applyPayment(booking, userId, "CASH", null, Instant.now());
+        boolean autoConfirm = applyPayment(booking, userId, "CASH", null, clock.instant());
         BookingResponse response = toResponses(List.of(booking)).get(0);
         if (autoConfirm) {
             recordEvent(response, RabbitMQQueues.BOOKING_CONFIRMED, null);
@@ -433,7 +437,7 @@ public class BookingService {
             return false;
         }
 
-        Instant paidTime = paidAt != null ? paidAt : Instant.now();
+        Instant paidTime = paidAt != null ? paidAt : clock.instant();
         boolean autoConfirm = applyPayment(
                 booking, booking.getCustomerId(), "ONLINE", orderCode, paidTime);
         BookingResponse response = toResponses(List.of(booking)).get(0);
@@ -478,7 +482,7 @@ public class BookingService {
         Booking booking = bookingRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", id));
         booking.setStaffNote(message.trim());
-        booking.setStaffNoteAt(Instant.now());
+        booking.setStaffNoteAt(clock.instant());
         bookingRepository.save(booking);
         BookingResponse response = toResponses(List.of(booking)).get(0);
         recordEvent(response, RabbitMQQueues.BOOKING_ISSUE, message.trim());
@@ -515,10 +519,10 @@ public class BookingService {
 
     @Transactional
     public BookingResponse walkIn(UUID receptionist, UUID customer, CreateBookingRequest request) {
-        if (request.items().size() != 1) throw new BusinessException("Mỗi lượt tiếp nhận tại quầy cần chọn một dịch vụ.");
+        if (request.items().size() > 1 && request.schedulingMode() != CreateBookingRequest.SchedulingMode.SEQUENTIAL)
+            throw new BusinessException("Các dịch vụ tại quầy phải được thực hiện liên tiếp.");
         BookingResponse created = create(customer, request, true);
-        ItemResponse item = created.items().getFirst();
-        checkIn(receptionist, created.id(), item.id(), item.timeSlotId());
+        for (ItemResponse item : created.items()) checkIn(receptionist, created.id(), item.id(), item.timeSlotId());
         return get(receptionist, created.id());
     }
 
@@ -545,13 +549,13 @@ public class BookingService {
         }
         TimeSlot slot = timeSlotRepository.findById(expectedSlot)
                 .orElseThrow(() -> new ResourceNotFoundException("Time slot", expectedSlot));
-        if (!slot.getStartTime().atZone(ZONE).toLocalDate().equals(LocalDate.now(ZONE))) {
+        if (!slot.getStartTime().atZone(ZONE).toLocalDate().equals(LocalDate.ofInstant(clock.instant(), ZONE))) {
             throw new BusinessException("Chỉ tiếp đón vào ngày đã hẹn.");
         }
         if (booking.getStatus() == BookingStatus.PENDING) {
             transition(userId, id, BookingStatus.CONFIRMED, null);
         }
-        item.setCheckedInAt(Instant.now());
+        item.setCheckedInAt(clock.instant());
         item.setCheckedInBy(userId);
     }
 
@@ -568,15 +572,15 @@ public class BookingService {
         if (item.getStatus() == next) return;
         if (complete) {
             if (item.getStatus() != BookingStatus.IN_PROGRESS) throw new ConflictException("Dịch vụ chưa bắt đầu.");
-            item.setCompletedAt(Instant.now());
+            item.setCompletedAt(clock.instant());
         } else {
             if (item.getStatus() != BookingStatus.CONFIRMED || item.getCheckedInAt() == null) {
                 throw new ConflictException("Lễ tân cần xác nhận khách đã đến trước khi bắt đầu.");
             }
             TimeSlot slot = timeSlotRepository.findById(item.getTimeSlotId())
                     .orElseThrow(() -> new ResourceNotFoundException("Time slot", item.getTimeSlotId()));
-            if (slot.getStartTime().isAfter(Instant.now())) throw new BusinessException("Chưa đến giờ hẹn.");
-            item.setStartedAt(Instant.now());
+            if (slot.getStartTime().isAfter(clock.instant())) throw new BusinessException("Chưa đến giờ hẹn.");
+            item.setStartedAt(clock.instant());
         }
         item.setStatus(next);
         BookingStatus from = booking.getStatus();
@@ -629,7 +633,7 @@ public class BookingService {
                 .min(Comparator.naturalOrder())
                 .orElse(null);
 
-        if (to == BookingStatus.IN_PROGRESS && earliest != null && earliest.isAfter(Instant.now())) {
+        if (to == BookingStatus.IN_PROGRESS && earliest != null && earliest.isAfter(clock.instant())) {
             throw new BusinessException("Cannot start before the appointment time");
         }
 
@@ -637,7 +641,7 @@ public class BookingService {
             if (from == BookingStatus.IN_PROGRESS && !SecurityUtils.hasRole("ADMIN")) {
                 throw new AccessDeniedException("Access denied");
             }
-            if (!clinic && !BookingCancellationPolicy.canCustomerCancel(earliest, Instant.now())) {
+            if (!clinic && !BookingCancellationPolicy.canCustomerCancel(earliest, clock.instant())) {
                 throw new BusinessException("Cancellation is only allowed at least 30 minutes before the appointment");
             }
             if (!clinic && items.stream().anyMatch(item -> item.getCheckedInAt() != null)) {
@@ -671,7 +675,7 @@ public class BookingService {
             throw new ConflictException("BOOKING_INVALID_TRANSITION");
         var ready = mine.stream().filter(item -> complete ? item.getStatus() == BookingStatus.IN_PROGRESS
                 : item.getStatus() == BookingStatus.CONFIRMED && item.getCheckedInAt() != null
-                    && !timeSlotRepository.findById(item.getTimeSlotId()).orElseThrow().getStartTime().isAfter(Instant.now())).toList();
+                    && !timeSlotRepository.findById(item.getTimeSlotId()).orElseThrow().getStartTime().isAfter(clock.instant())).toList();
         if (ready.isEmpty()) {
             boolean alreadyApplied = complete ? mine.stream().allMatch(i -> i.getStatus() == BookingStatus.COMPLETED)
                     : mine.stream().anyMatch(i -> i.getStatus() == BookingStatus.IN_PROGRESS);
@@ -716,7 +720,7 @@ public class BookingService {
         List<TimeSlot> original = timeSlotRepository.findAllById(held);
         Instant start = original.stream().map(TimeSlot::getStartTime).min(Instant::compareTo)
                 .orElseThrow(() -> new BusinessException("Lịch hẹn thiếu khung giờ gốc."));
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         if (!start.isAfter(now)) throw new BusinessException("Dịch vụ này đã đến giờ hẹn.");
         if (!operator && !BookingCancellationPolicy.canCustomerCancel(start, now)) {
             throw new BusinessException("Vui lòng liên hệ lễ tân để đổi lịch trong vòng 30 phút trước buổi hẹn.");
@@ -844,7 +848,7 @@ public class BookingService {
         }
         if (item.getTimeSlotId() == null) throw new BusinessException("Dịch vụ chưa có khung giờ để phân công.");
         var start = timeSlotRepository.findById(item.getTimeSlotId()).orElseThrow();
-        if (start.getStartTime().atZone(ZONE).toLocalDate().isBefore(LocalDate.now(ZONE))) {
+        if (start.getStartTime().atZone(ZONE).toLocalDate().isBefore(LocalDate.ofInstant(clock.instant(), ZONE))) {
             throw new BusinessException("Ngày hẹn đã qua.");
         }
         var held = reservedSlots(item);

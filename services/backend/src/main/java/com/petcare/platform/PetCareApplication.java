@@ -14,6 +14,11 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 @EnableJpaAuditing
 public class PetCareApplication {
+    @org.springframework.context.annotation.Bean
+    java.time.Clock clinicClock() {
+        return java.time.Clock.system(com.petcare.platform.schedule.service.ServiceHours.ZONE);
+    }
+
 
     @PostConstruct
     public void init() {

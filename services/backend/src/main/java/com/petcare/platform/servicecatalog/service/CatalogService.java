@@ -21,6 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -69,9 +72,8 @@ public class CatalogService {
 
     @Transactional
     public ServiceResponse createService(CreateServiceRequest request) {
-        requireCategory(request.categoryId());
         CareService service = new CareService();
-        apply(service, request);
+        apply(service, request, lockSelection(null, request.includedServiceIds()));
         ServiceResponse created = toResponse(serviceRepository.save(service));
         auditLogService.logChange("SERVICE_CREATED", "Service", created.id(), SecurityUtils.getCurrentUserId().orElse(null), null, created);
         return created;
@@ -79,10 +81,10 @@ public class CatalogService {
 
     @Transactional
     public ServiceResponse updateService(UUID id, CreateServiceRequest request) {
-        requireCategory(request.categoryId());
-        CareService service = findActive(id);
+        var locked = lockSelection(id, request.includedServiceIds());
+        CareService service = activeService(id, locked);
         ServiceResponse before = toResponse(service);
-        apply(service, request);
+        apply(service, request, locked);
         ServiceResponse updated = toResponse(serviceRepository.save(service));
         auditLogService.logChange("SERVICE_UPDATED", "Service", id, SecurityUtils.getCurrentUserId().orElse(null), before, updated);
         return updated;
@@ -90,7 +92,9 @@ public class CatalogService {
 
     @Transactional
     public void deactivateService(UUID id) {
-        CareService service = findActive(id);
+        CareService service = activeService(id, serviceRepository.lockServices(List.of(id)));
+        if (serviceRepository.existsByActiveTrueAndIncludedServiceIdsContaining(id))
+            throw new BusinessException("Hãy gỡ dịch vụ khỏi các combo đang mở bán trước khi ngừng cung cấp.");
         ServiceResponse before = toResponse(service);
         service.setActive(false);
         serviceRepository.save(service);
@@ -121,19 +125,52 @@ public class CatalogService {
                 .orElseThrow(() -> new ResourceNotFoundException("Service", id));
     }
 
-    private void requireCategory(UUID categoryId) {
-        if (categoryId != null && !categoryRepository.existsById(categoryId)) {
-            throw new ResourceNotFoundException("ServiceCategory", categoryId);
-        }
+    private List<CareService> lockSelection(UUID id, List<UUID> components) {
+        var ids = new HashSet<UUID>();
+        if (components != null) ids.addAll(components);
+        if (id != null) ids.add(id);
+        return ids.isEmpty() ? List.of() : serviceRepository.lockServices(ids);
     }
 
-    private void apply(CareService service, CreateServiceRequest r) {
+    private CareService activeService(UUID id, List<CareService> locked) {
+        return locked.stream().filter(s -> id.equals(s.getId()) && s.isActive()).findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Service", id));
+    }
+
+    private void apply(CareService service, CreateServiceRequest r, List<CareService> locked) {
+        if (r.durationMinutes() % 15 != 0 || r.durationMinutes() > 210)
+            throw new BusinessException("Thời lượng phải là bội số của 15 phút, tối đa 210 phút mỗi buổi.");
+        boolean combo = r.categoryId() != null && categoryRepository.findById(r.categoryId())
+                .orElseThrow(() -> new ResourceNotFoundException("ServiceCategory", r.categoryId()))
+                .getName().toLowerCase(Locale.ROOT).contains("combo");
+        boolean needsVet = r.requiresVeterinarian() == null ? service.isRequiresVeterinarian() : r.requiresVeterinarian();
+        var supplied = r.includedServiceIds();
+        var components = supplied == null ? Set.copyOf(service.getIncludedServiceIds()) : new HashSet<>(supplied);
+        if (combo == components.isEmpty() || (supplied != null && components.size() != supplied.size())
+                || (service.getId() != null && components.contains(service.getId())))
+            throw new BusinessException("Chọn các dịch vụ lẻ khác nhau cho combo. Dịch vụ cơ bản không có thành phần.");
+        if (combo) {
+            var children = supplied == null ? serviceRepository.findAllById(components)
+                    : locked.stream().filter(c -> components.contains(c.getId())).toList();
+            if (children.size() != components.size() || children.stream().anyMatch(c ->
+                    !c.isActive() || !c.getIncludedServiceIds().isEmpty() || (c.isRequiresVeterinarian() && !needsVet)))
+                throw new BusinessException("Thành phần phải là dịch vụ lẻ đang hoạt động, với yêu cầu nhân sự phù hợp.");
+            if (service.getId() != null && serviceRepository.existsByActiveTrueAndIncludedServiceIdsContaining(service.getId()))
+                throw new BusinessException("Dịch vụ đang nằm trong combo khác.");
+        }
+        if (needsVet && !service.isRequiresVeterinarian() && service.getId() != null
+                && serviceRepository.existsByActiveTrueAndRequiresVeterinarianFalseAndIncludedServiceIdsContaining(service.getId()))
+            throw new BusinessException("Hãy cập nhật yêu cầu bác sĩ cho combo chứa dịch vụ này trước.");
+        if (supplied != null) {
+            service.getIncludedServiceIds().clear();
+            service.getIncludedServiceIds().addAll(components);
+        }
         service.setName(r.name().trim());
         service.setCategoryId(r.categoryId());
         service.setDescription(r.description());
         service.setBasePrice(r.basePrice());
         service.setDurationMinutes(r.durationMinutes());
-        if (r.requiresVeterinarian() != null) service.setRequiresVeterinarian(r.requiresVeterinarian());
+        service.setRequiresVeterinarian(needsVet);
     }
 
     private ServiceResponse toResponse(CareService s) {

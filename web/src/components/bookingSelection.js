@@ -1,5 +1,11 @@
 export const serviceCoverage = service => new Set([service.id, ...(service.includedServiceIds || [])]);
 
+export function componentLabel(service, catalog) {
+  if (!service.includedServiceIds?.length) return '';
+  const names = catalog.filter(item => service.includedServiceIds.includes(item.id)).map(item => item.name);
+  return names.length ? 'Bao gồm: ' + names.join(', ') : '';
+}
+
 export function groupServices(services, categories = []) {
   const comboCategories = new Set(categories.filter(category => /\bcombo\b/i.test(category.name)).map(category => category.id));
   const basics = [], combos = [];
@@ -13,9 +19,9 @@ export function groupServices(services, categories = []) {
   ];
 }
 
-export function toggleService(ids, service, services, single = false) {
+export function toggleService(ids, service, services) {
   if (ids.includes(service.id)) return ids.filter(id => id !== service.id);
-  if (single) return [service.id];
+  if (services.some(item => ids.includes(item.id) && item.includedServiceIds?.includes(service.id))) return ids;
   const coverage = serviceCoverage(service);
   return [...ids.filter(id => {
     const selected = services.find(item => item.id === id);

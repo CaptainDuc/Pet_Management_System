@@ -51,8 +51,8 @@ public class StaffService {
     }
 
     @Transactional(readOnly = true)
-    public List<StaffRepository.DoctorEntry> doctors() {
-        return staffRepository.doctors();
+    public List<StaffRepository.DoctorEntry> roster(boolean includeStaff) {
+        return staffRepository.roster(includeStaff);
     }
 
     @Transactional(readOnly = true)

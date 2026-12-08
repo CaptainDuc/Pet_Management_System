@@ -1,5 +1,5 @@
 id|category|species|question|answer|source
-clinic_01|clinic_faq|both|PetCare mở cửa lúc mấy giờ?|Giờ mở cửa dùng trong demo là 08:00–20:00 hằng ngày; giờ còn lịch phụ thuộc ca làm việc thực tế.|clinic
+clinic_01|clinic_faq|both|PetCare mở cửa lúc mấy giờ?|Giờ mở cửa dùng trong demo là 08:00–11:30 và 13:00–16:30 hằng ngày; giờ còn lịch phụ thuộc ca làm việc thực tế.|clinic
 clinic_02|clinic_faq|both|Liên hệ PetCare bằng số nào?|Số điện thoại hiển thị trong demo là 0898 520 760.|clinic
 clinic_03|clinic_faq|both|Tôi cần gì trước khi đặt lịch khám?|Bạn cần đăng nhập và có hồ sơ thú cưng; sau đó chọn dịch vụ, ngày và giờ còn trống.|clinic
 clinic_04|clinic_faq|both|Bot đã đặt lịch xong cho tôi chưa?|Gợi ý của bot chưa phải lịch hẹn đã xác nhận. Bạn cần chọn giờ và xác nhận trong màn hình đặt lịch.|clinic

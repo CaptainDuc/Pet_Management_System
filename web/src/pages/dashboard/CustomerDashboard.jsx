@@ -4,7 +4,7 @@ import { clinicApi } from '../../api/clinic';
 import BookingReview from '../../components/BookingReview';
 import { Avatar, Modal } from '../../design-system/components';
 import BookingWizard, { formatMoney, formatTime, localDate } from '../../components/BookingWizard';
-import { groupServices } from '../../components/bookingSelection';
+import { componentLabel, groupServices } from '../../components/bookingSelection';
 import VietQrPaymentModal from '../../components/VietQrPaymentModal';
 import RescheduleDialog from '../../components/RescheduleDialog';
 import CustomerExtras from './CustomerExtras';
@@ -262,7 +262,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
             {visibleServices.length ? <div className="pc-service-grid">{visibleServices.map(service =>
               <article className="pc-service" key={service.id}>
                 <Scissors size={25} /><h2>{service.name}</h2>
-                <p>{service.description || 'Liên hệ phòng khám để được tư vấn thêm về dịch vụ.'}</p>
+                <p>{componentLabel(service, services) || service.description || 'Liên hệ phòng khám để được tư vấn thêm về dịch vụ.'}</p>
                 {service.durationMinutes > 0 && <p><Clock3 size={14} className="inline" /> {service.durationMinutes} phút</p>}
                 <div className="pc-service-footer"><strong>{formatMoney(service.basePrice)}</strong>
                   <button type="button" className="pc-button pc-button--small" onClick={() => book(null, { serviceId: service.id })}><CalendarDays />Đặt lịch</button>
@@ -332,7 +332,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
         <div className="pc-form-actions"><button type="button" className="pc-button pc-button--line" disabled={deletingPet} onClick={() => setConfirmPetDelete(false)}>Quay lại</button><button type="button" className="pc-button" disabled={deletingPet} onClick={deletePetProfile}>{deletingPet ? 'Đang xóa...' : 'Xóa hồ sơ'}</button></div>
       </div>
     </Modal>
-    {bookingPet && <BookingWizard pets={pets} services={services} initialPetId={bookingPet} suggestion={bookingSuggestion} token={token} onClose={() => setBookingPet(null)} onBooked={booking => { setBookingPet(null); setActiveTab('bookings'); setSuccess(`Đã giữ giờ hẹn. Tổng tiền được hệ thống xác nhận: ${formatMoney(booking.totalAmount)}. Phòng khám sẽ thông báo khi phân công bác sĩ.`); setReload(value => value + 1); }} />}
+    {bookingPet && <BookingWizard pets={pets} services={services} initialPetId={bookingPet} suggestion={bookingSuggestion} token={token} onClose={() => setBookingPet(null)} onBooked={booking => { setBookingPet(null); setActiveTab('bookings'); setSuccess(`Đã giữ giờ hẹn. Tổng tiền được hệ thống xác nhận: ${formatMoney(booking.totalAmount)}. Phòng khám sẽ thông báo khi phân công người phụ trách.`); setReload(value => value + 1); }} />}
     {moveBooking && <RescheduleDialog booking={moveBooking} token={token} customer onClose={() => setMoveBooking(null)} onSaved={() => {
       setMoveBooking(null); setSuccess('Đã cập nhật lịch hẹn.'); setReload(n => n + 1);
     }} />}

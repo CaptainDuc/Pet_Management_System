@@ -89,9 +89,10 @@ export const clinicApi = {
   clockShift(token, body) {
     return request('/schedules/attendance/me', { method: 'PUT', token, body });
   },
-  doctorRoster(token) {
-    return request('/staff/doctors', { token });
-  },
+  staffRoster: token => request('/staff/roster', { token }),
+  staffSkills: (id, token) => request('/staff/' + id + '/skills', { token }),
+  addStaffSkill: (id, serviceId, token) => request('/staff/' + id + '/skills', { method: 'POST', token, body: { serviceIds: [serviceId] } }),
+  removeStaffSkill: (id, skillId, token) => request('/staff/' + id + '/skills/' + skillId, { method: 'DELETE', token }),
 
   createStaffProfile(body, token) {
     return request('/staff', { method: 'POST', body, token });

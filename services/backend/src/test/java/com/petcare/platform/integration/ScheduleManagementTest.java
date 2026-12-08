@@ -19,7 +19,7 @@ class ScheduleManagementTest extends IntegrationTestBase {
         Scenario s = newScenario("STAFF");
         UUID id = shift(s);
         String path = "/api/v1/schedules/" + id;
-        var hours = Map.of("startTime", "09:00", "endTime", "12:00", "slotDurationMinutes", 30);
+        var hours = Map.of("startTime", "09:00", "endTime", "11:30", "slotDurationMinutes", 15);
         assertThat(send(HttpMethod.PUT, path, s.customer().token(), hours).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(send(HttpMethod.PUT, path, s.staffUser().token(), hours).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(send(HttpMethod.PATCH, path + "/availability", s.admin().token(), Map.of("available", false))
@@ -27,23 +27,23 @@ class ScheduleManagementTest extends IntegrationTestBase {
         var edited = send(HttpMethod.PUT, path, s.admin().token(), hours);
         assertThat(edited.getStatusCode()).as(edited.getBody()).isEqualTo(HttpStatus.OK);
         assertThat(json(edited).at("/data/isAvailable").asBoolean()).isFalse();
-        assertThat(jdbc.queryForObject("select count(*) from time_slots where schedule_id=?", Integer.class, id)).isEqualTo(6);
+        assertThat(jdbc.queryForObject("select count(*) from time_slots where schedule_id=?", Integer.class, id)).isEqualTo(10);
         assertThat(jdbc.queryForObject("select min(start_time) at time zone 'Asia/Ho_Chi_Minh' from time_slots where schedule_id=?",
                 java.sql.Timestamp.class, id).toLocalDateTime().toLocalTime()).isEqualTo(java.time.LocalTime.of(9, 0));
         var before = jdbc.queryForList("select id from time_slots where schedule_id=? order by id", UUID.class, id);
         for (var invalid : java.util.List.of(
-                Map.of("startTime", "12:00", "endTime", "09:00", "slotDurationMinutes", 30),
+                Map.of("startTime", "11:30", "endTime", "09:00", "slotDurationMinutes", 15),
                 Map.of("startTime", "09:00", "endTime", "09:45", "slotDurationMinutes", 30))) {
             assertThat(send(HttpMethod.PUT, path, s.admin().token(), invalid).getStatusCode())
                     .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         }
         assertThat(send(HttpMethod.PUT, path, s.admin().token(),
-                Map.of("startTime", "09:00", "endTime", "12:00", "slotDurationMinutes", 0)).getStatusCode())
+                Map.of("startTime", "09:00", "endTime", "11:30", "slotDurationMinutes", 0)).getStatusCode())
                 .isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(jdbc.queryForList("select id from time_slots where schedule_id=? order by id", UUID.class, id)).isEqualTo(before);
         assertThat(send(HttpMethod.PATCH, path + "/availability", s.admin().token(), Map.of("available", true))
                 .getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(availableSlotIds(s)).hasSize(6);
+        assertThat(availableSlotIds(s)).hasSize(9);
         assertThat(send(HttpMethod.DELETE, path, s.admin().token(), null).getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(availableSlotIds(s)).isEmpty();
     }
@@ -61,7 +61,7 @@ class ScheduleManagementTest extends IntegrationTestBase {
         assertThat(json(send(HttpMethod.GET, "/api/v1/bookings/by-shift/" + id, s.admin().token(), null)).path("data")).hasSize(1);
         for (int attempt = 0; attempt < 2; attempt++) {
             assertThat(send(HttpMethod.PUT, path, s.admin().token(),
-                    Map.of("startTime", "09:00", "endTime", "12:00", "slotDurationMinutes", 30)).getStatusCode())
+                    Map.of("startTime", "09:00", "endTime", "11:30", "slotDurationMinutes", 15)).getStatusCode())
                     .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
             assertThat(send(HttpMethod.DELETE, path, s.admin().token(), null).getStatusCode())
                     .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
@@ -77,7 +77,7 @@ class ScheduleManagementTest extends IntegrationTestBase {
         Scenario s = newScenario("STAFF");
         UUID id = shift(s);
         String path = "/api/v1/schedules/" + id;
-        var hours = Map.of("startTime", "09:00", "endTime", "12:00", "slotDurationMinutes", 30);
+        var hours = Map.of("startTime", "09:00", "endTime", "11:30", "slotDurationMinutes", 15);
         var listed = send(HttpMethod.GET, "/api/v1/schedules?dateFrom=" + s.date() + "&dateTo=" + s.date(), s.admin().token(), null);
         assertThat(listed.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(json(listed).path("data").findValuesAsText("id")).contains(id.toString());

@@ -16,5 +16,6 @@ public record CreateServiceRequest(
         String description,
         @NotNull @DecimalMin(value = "0", message = "basePrice must not be negative") BigDecimal basePrice,
         @NotNull @Min(value = 5, message = "durationMinutes must be at least 5") Integer durationMinutes,
-        Boolean requiresVeterinarian
+        Boolean requiresVeterinarian,
+        java.util.List<@NotNull UUID> includedServiceIds
 ) {}

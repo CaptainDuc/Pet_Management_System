@@ -230,10 +230,16 @@ public abstract class IntegrationTestBase {
         }
 
         LocalDate date = LocalDate.now().plusDays(1);
-        ResponseEntity<String> schedule = send(HttpMethod.POST, "/api/v1/schedules", admin.token(),
-                Map.of("staffId", staffId.toString(), "workDate", date.toString(),
-                        "startTime", "08:00:00", "endTime", "10:00:00", "slotDurationMinutes", 30));
-        assertThat(schedule.getStatusCode().is2xxSuccessful()).as(schedule.getBody()).isTrue();
+        // Existing installations may still contain 30-minute reservations. Keep this fixture for legacy workflows.
+        UUID scheduleId = UUID.randomUUID();
+        jdbc.update("insert into schedules(id, staff_id, work_date, start_time, end_time) values (?,?,?,'08:00','10:00')",
+                scheduleId, staffId, date);
+        jdbc.update("""
+                insert into time_slots(schedule_id, start_time, end_time)
+                select ?, start_at, start_at + interval '30 minutes'
+                from generate_series((?::date + time '08:00') at time zone 'Asia/Ho_Chi_Minh',
+                    (?::date + time '09:30') at time zone 'Asia/Ho_Chi_Minh', interval '30 minutes') start_at
+                """, scheduleId, date, date);
 
         Scenario partial = new Scenario(admin, customer, staffUser, petId, serviceId, staffId, date, List.of());
         List<UUID> slotIds = availableSlotIds(partial);

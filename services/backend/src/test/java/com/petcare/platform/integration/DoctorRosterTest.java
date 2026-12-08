@@ -44,7 +44,7 @@ class DoctorRosterTest extends IntegrationTestBase {
         String staff = doctor(owner, vet.id()).path("staffId").asText();
         idOf(send(HttpMethod.POST, "/api/v1/schedules", owner.token(), Map.of(
                 "staffId", staff, "workDate", s.date(), "startTime", "08:00",
-                "endTime", "09:00", "slotDurationMinutes", 30)));
+                "endTime", "09:00", "slotDurationMinutes", 15)));
         String slots = "/api/v1/schedules/slots/available?date=" + s.date() + "&staffId=" + staff
                 + "&serviceId=" + s.serviceId();
         var available = json(send(HttpMethod.GET, slots, s.customer().token(), null)).at("/data/staff");

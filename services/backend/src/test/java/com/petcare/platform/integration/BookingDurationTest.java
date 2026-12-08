@@ -52,7 +52,7 @@ class BookingDurationTest extends IntegrationTestBase {
         UUID staffId = idOf(send(HttpMethod.POST, "/api/v1/staff", admin.token(), Map.of("userId", userId)));
         var date = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1);
         UUID scheduleId = idOf(send(HttpMethod.POST, "/api/v1/schedules", admin.token(), Map.of(
-                "staffId", staffId, "workDate", date.toString(), "startTime", "10:00:00", "endTime", "12:00:00", "slotDurationMinutes", 30)));
+                "staffId", staffId, "workDate", date.toString(), "startTime", "10:00:00", "endTime", "11:30:00", "slotDurationMinutes", 15)));
         List<UUID> before = jdbc.queryForList("select id from time_slots where schedule_id=? order by start_time", UUID.class, scheduleId);
         String script = Files.readString(Path.of("..", "..", "infrastructure", "postgres", "seed_care_test_schedule.sql"), StandardCharsets.UTF_8);
         jdbc.execute(script);
@@ -175,13 +175,13 @@ class BookingDurationTest extends IntegrationTestBase {
         var date = original.date().plusDays(1);
         idOf(send(HttpMethod.POST, "/api/v1/schedules", original.admin().token(), Map.of(
                 "staffId", original.staffId(), "workDate", date.toString(), "startTime", "08:00:00",
-                "endTime", "12:00:00", "slotDurationMinutes", 30)));
+                "endTime", "11:30:00", "slotDurationMinutes", 15)));
         Scenario s = new Scenario(original.admin(), original.customer(), original.staffUser(), original.petId(),
                 original.serviceId(), original.staffId(), date, List.of());
         List<UUID> nativeSlots = availableSlotIds(s);
-        assertThat(nativeSlots).hasSize(8);
+        assertThat(nativeSlots).hasSize(13);
         jdbc.update("update services set duration_minutes=? where id=?", minutes, s.serviceId());
-        int candidates = 9 - minutes / 30;
+        int candidates = 15 - minutes / 15;
         assertThat(availableSlotIds(s)).hasSize(candidates);
 
         ResponseEntity<String> created = book(s, nativeSlots.getFirst());
@@ -193,9 +193,9 @@ class BookingDurationTest extends IntegrationTestBase {
         assertThat(item.path("unitPrice").decimalValue()).isEqualByComparingTo("150000");
         assertThat(Duration.between(OffsetDateTime.parse(item.path("startTime").asText()),
                 OffsetDateTime.parse(item.path("endTime").asText())).toMinutes()).isEqualTo(minutes);
-        assertThat(heldSlots(s)).isEqualTo(minutes / 30);
+        assertThat(heldSlots(s)).isEqualTo(minutes / 15);
         assertThat(jdbc.queryForObject("select count(*) from booking_item_slots r join booking_items i "
-                + "on i.id=r.booking_item_id where i.booking_id=?", Integer.class, id)).isEqualTo(minutes / 30);
+                + "on i.id=r.booking_item_id where i.booking_id=?", Integer.class, id)).isEqualTo(minutes / 15);
 
         // A catalogue edit must not change the already booked price or time interval.
         jdbc.update("update services set duration_minutes=180, base_price=999999 where id=?", s.serviceId());

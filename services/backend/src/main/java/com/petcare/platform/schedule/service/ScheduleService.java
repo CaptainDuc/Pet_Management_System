@@ -47,8 +47,8 @@ public class ScheduleService {
     private static final int MAX_SLOTS_PER_SCHEDULE = 200;
 
     // Ca làm việc chuẩn hóa cho tất cả bác sĩ
-    private static final LocalTime SHIFT_START = LocalTime.of(8, 0);
-    private static final LocalTime SHIFT_END = LocalTime.of(16, 30);
+    private static final LocalTime SHIFT_START = ServiceHours.OPEN;
+    private static final LocalTime SHIFT_END = ServiceHours.CLOSE;
 
     private final ScheduleRepository scheduleRepository;
     private final TimeSlotRepository timeSlotRepository;
@@ -111,21 +111,21 @@ public class ScheduleService {
             schedule.setEndTime(SHIFT_END);
             schedule.setAvailable(true);
             scheduleRepository.save(schedule);
-            createTimeSlotsForSchedule(schedule, 15);
+            createTimeSlotsForSchedule(schedule);
         }
     }
 
-    private void createTimeSlotsForSchedule(Schedule schedule, int slotDurationMinutes) {
+    private void createTimeSlotsForSchedule(Schedule schedule) {
         List<TimeSlot> slots = new ArrayList<>();
-        LocalDateTime cursor = LocalDateTime.of(schedule.getWorkDate(), schedule.getStartTime());
-        LocalDateTime end = LocalDateTime.of(schedule.getWorkDate(), schedule.getEndTime());
-        while (!cursor.plusMinutes(slotDurationMinutes).isAfter(end)) {
+        for (LocalTime start = schedule.getStartTime(); start.isBefore(schedule.getEndTime());
+             start = start.plusMinutes(ServiceHours.SLOT_MINUTES)) {
+            LocalTime end = start.plusMinutes(ServiceHours.SLOT_MINUTES);
+            if (!ServiceHours.contains(start, end)) continue;
             TimeSlot slot = new TimeSlot();
             slot.setScheduleId(schedule.getId());
-            slot.setStartTime(cursor.atZone(ZONE).toInstant());
-            slot.setEndTime(cursor.plusMinutes(slotDurationMinutes).atZone(ZONE).toInstant());
+            slot.setStartTime(schedule.getWorkDate().atTime(start).atZone(ZONE).toInstant());
+            slot.setEndTime(schedule.getWorkDate().atTime(end).atZone(ZONE).toInstant());
             slots.add(slot);
-            cursor = cursor.plusMinutes(slotDurationMinutes);
         }
         timeSlotRepository.saveAll(slots);
     }
@@ -173,18 +173,7 @@ public class ScheduleService {
         schedule.setAvailable(r.isAvailable() == null || r.isAvailable());
         schedule = scheduleRepository.save(schedule);
 
-        List<TimeSlot> slots = new ArrayList<>();
-        LocalDateTime cursor = LocalDateTime.of(r.workDate(), r.startTime());
-        LocalDateTime end = LocalDateTime.of(r.workDate(), r.endTime());
-        while (!cursor.plusMinutes(duration).isAfter(end)) {
-            TimeSlot slot = new TimeSlot();
-            slot.setScheduleId(schedule.getId());
-            slot.setStartTime(cursor.atZone(ZONE).toInstant());
-            slot.setEndTime(cursor.plusMinutes(duration).atZone(ZONE).toInstant());
-            slots.add(slot);
-            cursor = cursor.plusMinutes(duration);
-        }
-        timeSlotRepository.saveAll(slots);
+        createTimeSlotsForSchedule(schedule);
         ScheduleResponse created = toResponse(schedule);
         auditLogService.logChange("SCHEDULE_CREATED", "Schedule", schedule.getId(), SecurityUtils.getCurrentUserId().orElse(null), null, created);
         return created;
@@ -282,7 +271,8 @@ public class ScheduleService {
                 if (!first.getStartTime().isAfter(now)) continue;
                 List<TimeSlot> window = neededMinutes == null ? List.of(first)
                         : SlotWindow.covering(ordered, first, neededMinutes);
-                if (window.isEmpty() || !SlotWindow.supportsDurations(window, durations)) continue;
+                if (window.isEmpty() || !ServiceHours.contains(first.getStartTime(), window.getLast().getEndTime())
+                        || !SlotWindow.supportsDurations(window, durations)) continue;
                 boolean available = window.stream().noneMatch(s -> s.isBooked() && !alreadyHeld.contains(s.getId()));
                 if (!includeBooked && !available) continue;
                 views.add(new SlotView(first.getId(), first.getStartTime().atZone(ZONE).toOffsetDateTime(),
@@ -346,20 +336,20 @@ public class ScheduleService {
         timeSlotRepository.deleteByScheduleId(id);
         shift.setStartTime(request.startTime());
         shift.setEndTime(request.endTime());
-        createTimeSlotsForSchedule(shift, request.slotDurationMinutes());
+        createTimeSlotsForSchedule(shift);
         ScheduleResponse updated = toResponse(shift);
         auditLogService.logChange("SCHEDULE_UPDATED", "Schedule", id, SecurityUtils.getCurrentUserId().orElse(null), before, updated);
         return updated;
     }
 
     private void validateHours(LocalTime start, LocalTime end, int duration) {
-        if (!start.isBefore(end)) throw new BusinessException("Giờ kết thúc phải sau giờ bắt đầu.");
-        long minutes = Duration.between(start, end).toMinutes();
-        if (minutes < duration) throw new BusinessException("Ca làm phải đủ ít nhất một khung giờ.");
-        if (minutes / duration > MAX_SLOTS_PER_SCHEDULE) throw new BusinessException("Ca làm có quá nhiều khung giờ.");
-        if (minutes % duration != 0 || start.getSecond() != 0 || end.getSecond() != 0
-                || start.getNano() != 0 || end.getNano() != 0) {
-            throw new BusinessException("Thời lượng ca phải chia hết cho độ dài mỗi khung giờ, không nhập giây.");
+        if (duration != ServiceHours.SLOT_MINUTES || !ServiceHours.onGrid(start) || !ServiceHours.onGrid(end)) {
+            throw new BusinessException("Ca làm sử dụng khung 15 phút và giờ bắt đầu, kết thúc trên mốc 15 phút.");
+        }
+        if (!start.isBefore(end) || start.isBefore(ServiceHours.OPEN) || end.isAfter(ServiceHours.CLOSE)
+                || (!start.isBefore(ServiceHours.BREAK) && start.isBefore(ServiceHours.RESUME))
+                || (end.isAfter(ServiceHours.BREAK) && !end.isAfter(ServiceHours.RESUME))) {
+            throw new BusinessException("Chọn ca trong 08:00–11:30, 13:00–16:30 hoặc ca cả ngày có nghỉ trưa.");
         }
     }
 

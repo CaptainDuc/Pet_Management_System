@@ -52,16 +52,26 @@ public interface StaffRepository extends JpaRepository<Staff, UUID> {
         String getPosition();
         Boolean getStaffActive();
         long getServiceCount();
+        boolean getVeterinarian();
     }
 
     @org.springframework.data.jpa.repository.Query("""
             select u.id as userId, u.fullName as fullName, u.email as email, u.status as accountStatus,
                    s.id as staffId, s.position as position, s.active as staffActive,
-                   (select count(c.id) from CareService c where c.active = true and s.id is not null) as serviceCount
+            """ + IS_DOCTOR + """
+             as veterinarian,
+                   (select count(c.id) from CareService c where c.active = true and s.id is not null and (
+            """ + IS_DOCTOR + """
+                    or (c.requiresVeterinarian = false and exists
+                       (select 1 from StaffSkill skill where skill.staffId = s.id and skill.serviceId = c.id)))) as serviceCount
             from User u left join Staff s on s.userId = u.id
             where
-            """ + IS_DOCTOR + " order by u.fullName, u.email")
-    List<DoctorEntry> doctors();
+            """ + IS_DOCTOR + " or (:includeStaff = true and (u.role = 'STAFF' or exists "
+            + "(select 1 from User employee join employee.roles r where employee.id = u.id and r.name = 'STAFF'))) "
+            + "order by u.fullName, u.email")
+    List<DoctorEntry> roster(@org.springframework.data.repository.query.Param("includeStaff") boolean includeStaff);
+
+    default List<DoctorEntry> doctors() { return roster(false); }
 
     boolean existsByUserId(UUID userId);
 

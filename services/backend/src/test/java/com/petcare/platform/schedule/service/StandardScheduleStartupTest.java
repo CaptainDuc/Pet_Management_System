@@ -90,17 +90,18 @@ class StandardScheduleStartupTest {
             assertThat(dayOff.isAvailable()).isFalse();
             assertThat(savedSlots.getFirst()).isSameAs(booked);
             assertThat(booked.isBooked()).isTrue();
-            assertThat(savedSlots).hasSize(1 + 12 * 34);
+            assertThat(savedSlots).hasSize(1 + 12 * 28);
             var generated = savedSlots.stream().filter(slot -> slot != booked).toList();
             assertThat(generated).allSatisfy(slot -> {
                 assertThat(slot.isBooked()).isFalse();
+                assertThat(ServiceHours.contains(slot.getStartTime(), slot.getEndTime())).isTrue();
                 assertThat(Duration.between(slot.getStartTime(), slot.getEndTime())).isEqualTo(Duration.ofMinutes(15));
                 assertThat(slot.getStartTime().atZone(zone).toLocalTime()).isBetween(LocalTime.of(8, 0), LocalTime.of(16, 15));
             });
 
             context.publishEvent(ready);
             assertThat(saved).hasSize(14);
-            assertThat(savedSlots).hasSize(1 + 12 * 34);
+            assertThat(savedSlots).hasSize(1 + 12 * 28);
         }
     }
 }

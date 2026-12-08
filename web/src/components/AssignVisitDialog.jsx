@@ -53,7 +53,7 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
     setError('');
     try {
       await clinicApi.assignVisit(visit, slot, Boolean(different && agreed), token);
-      onSaved(`Đã phân công ${selected?.name || 'Bác sĩ'}. Khách sẽ nhận được thông báo.`);
+      onSaved(`Đã phân công ${selected?.name || 'Nhân viên'}. Khách sẽ nhận được thông báo.`);
     } catch (err) {
       setError(err.message);
       setReload(n => n + 1);
@@ -81,7 +81,7 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
         booking={move}
         token={token}
         onClose={() => setMove(null)}
-        onSaved={() => onSaved('Đã đổi giờ hẹn. Vui lòng phân công bác sĩ cho giờ mới.')}
+        onSaved={() => onSaved('Đã đổi giờ hẹn. Vui lòng phân công nhân viên cho giờ mới.')}
       />
     );
   }
@@ -90,7 +90,7 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
     <Modal
       isOpen
       onClose={busy ? undefined : onClose}
-      title="Phân công Bác sĩ phụ trách"
+      title="Phân công nhân viên phụ trách"
       size="md"
       className="pc-light pc-dialog"
     >
@@ -119,7 +119,7 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
           </div>
         </div>
 
-        {/* Khối hiển thị Nguyện vọng Bác sĩ của Khách hàng */}
+        {/* Khối hiển thị Nguyện vọng Nhân viên của Khách hàng */}
         {!loading && !error && (hasPreference ? (
           isPreferredAvailable ? (
             <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-1 text-emerald-900">
@@ -128,7 +128,7 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
                 <span>Nguyện vọng của khách: {visit.preferredStaffName}</span>
               </div>
               <p className="text-[11px] text-emerald-700">
-                Bác sĩ khách yêu cầu <strong>đang có lịch trực và sẵn sàng</strong> trong khung giờ này. Hệ thống đã chọn sẵn bên dưới.
+                Nhân viên khách yêu cầu <strong>đang có lịch trực và sẵn sàng</strong> trong khung giờ này. Hệ thống đã chọn sẵn bên dưới.
               </p>
             </div>
           ) : (
@@ -138,25 +138,25 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
                 <span>Nguyện vọng của khách: {visit.preferredStaffName}</span>
               </div>
               <p className="text-[11px] text-amber-800">
-                Bác sĩ khách yêu cầu <strong>không có ca trực hoặc đã kín lịch</strong> vào giờ này. Lễ tân có thể chọn một trong các Bác sĩ thú y khác đang khả dụng bên dưới, hoặc đổi giờ hẹn theo yêu cầu khách.
+                Nhân viên khách yêu cầu <strong>không có ca trực hoặc đã kín lịch</strong> vào giờ này. Lễ tân có thể chọn nhân viên khác còn trống hoặc đổi giờ hẹn theo yêu cầu của khách.
               </p>
             </div>
           )
         ) : (
           <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-600 text-[11px]">
-            <span>Nguyện vọng của khách: <strong>Để phòng khám sắp xếp</strong> (Khách không chỉ định bác sĩ cụ thể).</span>
+            <span>Nguyện vọng của khách: <strong>Để phòng khám sắp xếp</strong> (Khách không chỉ định nhân viên cụ thể).</span>
           </div>
         ))}
 
-        {/* Chọn bác sĩ phụ trách */}
+        {/* Chọn nhân viên phụ trách */}
         {loading ? (
           <p className="text-slate-500 py-3 text-center" role="status">
-            Đang kiểm tra danh sách bác sĩ thú y khả dụng…
+            Đang kiểm tra danh sách nhân viên khả dụng…
           </p>
         ) : options.length > 0 ? (
           <div className="space-y-2">
             <label htmlFor="assigned-doctor" className="block font-semibold text-slate-700">
-              Chọn Bác sĩ thú y thực hiện ca khám <span className="text-rose-500">*</span>
+              Chọn nhân viên phụ trách dịch vụ <span className="text-rose-500">*</span>
             </label>
             <select
               id="assigned-doctor"
@@ -169,7 +169,7 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
                 setAgreed(false);
               }}
             >
-              <option value="">-- Chọn bác sĩ thú y khả dụng --</option>
+              <option value="">-- Chọn nhân viên khả dụng --</option>
               {options.map(o => {
                 const isPreferred = o.staffId === visit.preferredStaffId;
                 return (
@@ -182,12 +182,12 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
           </div>
         ) : (
           <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 space-y-1">
-            <strong>Không có bác sĩ thú y nào còn trống trong khung giờ này.</strong>
-            <p className="text-[11px]">Vui lòng bấm nút "Đổi giờ hẹn" bên dưới để chuyển ca khám sang khung giờ bác sĩ còn trống.</p>
+            <strong>Không có nhân viên nào còn trống trong khung giờ này.</strong>
+            <p className="text-[11px]">Vui lòng bấm nút "Đổi giờ hẹn" bên dưới để chuyển ca dịch vụ sang khung giờ nhân viên còn trống.</p>
           </div>
         )}
 
-        {/* Trường hợp đổi bác sĩ khác nguyện vọng của khách */}
+        {/* Trường hợp đổi nhân viên khác nguyện vọng của khách */}
         {different && (
           <div className="p-2.5 bg-amber-50/70 border border-amber-200 rounded-xl">
             <label className="flex items-start gap-2 text-xs text-amber-900 cursor-pointer">
@@ -199,7 +199,7 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
                 onChange={e => setAgreed(e.target.checked)}
               />
               <span>
-                Tôi xác nhận <strong>khách đã đồng ý</strong> đổi bác sĩ phụ trách sang <strong>{selected?.name}</strong> (giữ nguyên giờ hẹn).
+                Tôi xác nhận <strong>khách đã đồng ý</strong> đổi nhân viên phụ trách sang <strong>{selected?.name}</strong> (giữ nguyên giờ hẹn).
               </span>
             </label>
           </div>

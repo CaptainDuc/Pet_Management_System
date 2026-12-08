@@ -25,7 +25,7 @@ try{
  assert.equal(counts[0]+counts[1],catalog.totalElements);
  const chosenName=await js('document.querySelector("#combo article h4").textContent');
  const chosenId=await js('new URL(document.querySelector("#combo article a").href).searchParams.get("serviceId")');
- await js('document.querySelector("#combo article a").click()');await wait('document.querySelector("#login-email")');
+ await js('document.querySelector("#combo article a").click()');await wait('location.pathname === "/login" && document.querySelector("#login-email")');
  assert.ok(await js(`new URLSearchParams(location.search).get("next")?.includes(${JSON.stringify(chosenId)})`),'guest booking preserves combo through login');
  const creds=(await readFile('TAI_KHOAN_KIEM_THU.local.txt','utf8')).match(/Email:\s*(customer\.test@[^\s]+)\s*\r?\nMat khau:\s*([^\r\n]+)/i);assert.ok(creds);
  await set('input[name=email]',creds[1]);await set('input[name=password]',creds[2].trim());await js('document.querySelector("input[name=email]").form.requestSubmit()');

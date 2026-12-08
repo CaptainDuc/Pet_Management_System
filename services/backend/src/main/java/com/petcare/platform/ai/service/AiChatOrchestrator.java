@@ -1,5 +1,6 @@
 package com.petcare.platform.ai.service;
 
+import com.petcare.platform.schedule.service.ServiceHours;
 import com.petcare.platform.pet.domain.Pet;
 import com.petcare.platform.pet.repository.PetRepository;
 import com.petcare.platform.servicecatalog.domain.CareService;
@@ -181,7 +182,7 @@ public class AiChatOrchestrator {
         result.put("followUpQuestions", questions);
         if ("same_day".equals(urgency) && !ownedPets.isEmpty()) {
             Pet bookingPet = selected == null ? ownedPets.get(0) : selected;
-            LocalDate suggestedDate = LocalTime.now(ZONE).isBefore(LocalTime.of(20, 0))
+            LocalDate suggestedDate = LocalTime.now(ZONE).isBefore(ServiceHours.CLOSE)
                     ? LocalDate.now(ZONE) : LocalDate.now(ZONE).plusDays(1);
             result.put("bookingForm", Map.of("petId", bookingPet.getId(), "date", suggestedDate.toString(),
                     "note", details, "triageUrgency", "same_day"));
@@ -190,18 +191,21 @@ public class AiChatOrchestrator {
     }
 
     static String emergencyAnswer(LocalTime now) {
-        if (now.isBefore(LocalTime.of(8, 0)) || !now.isBefore(LocalTime.of(20, 0))) {
+        if (now.isBefore(ServiceHours.OPEN) || !now.isBefore(ServiceHours.CLOSE)
+                || (!now.isBefore(ServiceHours.BREAK) && now.isBefore(ServiceHours.RESUME))) {
             return "Có thể là tình huống khẩn cấp. PetCare đã đóng cửa; gọi 0898 520 760 khi chuẩn bị đi và đưa thú cưng ngay đến cơ sở thú y đang tiếp nhận gần nhất. Không chờ tổng đài phản hồi.";
         }
         return "Có thể là tình huống khẩn cấp. Gọi PetCare 0898 520 760 khi chuẩn bị đi khám. Nếu không liên lạc được hoặc phòng khám không tiếp nhận, đến cơ sở thú y đang tiếp nhận gần nhất; không chờ lịch hẹn.";
     }
 
     static String sameDayAnswer(LocalTime now) {
-        if (now.isBefore(LocalTime.of(8, 0))) {
+        if (now.isBefore(ServiceHours.OPEN)) {
             return "Nên để bác sĩ thú y khám trong ngày. PetCare chưa mở cửa; bạn có thể xem lịch sáng nay hoặc gọi 0898 520 760 khi phòng khám mở. Nếu tình trạng nặng hơn hoặc xuất hiện dấu hiệu nguy hiểm, đến cơ sở thú y đang tiếp nhận ngay.";
         }
-        if (!now.isBefore(LocalTime.of(20, 0))) {
-            return "Nên để bác sĩ thú y khám sớm. PetCare đang ngoài giờ 08:00–20:00; bạn có thể xem lịch sáng mai. Nếu tình trạng nặng hơn hoặc xuất hiện dấu hiệu nguy hiểm, đến cơ sở thú y đang tiếp nhận ngay.";
+        if (!now.isBefore(ServiceHours.BREAK) && now.isBefore(ServiceHours.RESUME))
+            return "PetCare đang nghỉ trưa. Có thể xem lịch từ 13:00 hôm nay. Nếu tình trạng nặng, hãy đến cơ sở thú y đang tiếp nhận ngay.";
+        if (!now.isBefore(ServiceHours.CLOSE)) {
+            return "Nên để bác sĩ thú y khám sớm. PetCare đang ngoài giờ 08:00–11:30 và 13:00–16:30; bạn có thể xem lịch sáng mai. Nếu tình trạng nặng hơn hoặc xuất hiện dấu hiệu nguy hiểm, đến cơ sở thú y đang tiếp nhận ngay.";
         }
         return "Nên đưa thú cưng đi khám trong ngày. Xem giờ trống hoặc gọi PetCare 0898 520 760 nếu hết slot; lịch sáng mai chỉ là phương án dự phòng. Nếu tình trạng nặng hơn, hãy đi cấp cứu ngay.";
     }

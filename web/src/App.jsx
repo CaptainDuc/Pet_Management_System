@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { clinicApi } from './api/clinic';
-import { groupServices } from './components/bookingSelection';
+import { componentLabel, groupServices } from './components/bookingSelection';
 import { formatMoney } from './components/BookingWizard';
 import AdminConsole from './AdminConsole';
 import StaffPortal from './StaffPortal';
@@ -71,7 +71,7 @@ export function LandingPage() {
           <div className="flex items-center gap-5">
             <span className="flex items-center gap-2 text-white/60">
               <Clock className="h-3.5 w-3.5" />
-              Mở cửa 8:00 – 20:00 hằng ngày
+              08:00–11:30 và 13:00–16:30 hằng ngày
             </span>
             <a href={isAuthenticated ? '/dashboard' : '/login'} className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 font-semibold text-white/80 transition hover:border-brand-peach hover:text-brand-peach">
               <Users className="h-3.5 w-3.5" />
@@ -248,7 +248,7 @@ export function LandingPage() {
                       <div className="min-w-0">
                         <h4 className="font-bold text-brand-navy">{item.name}</h4>
                         <p className="mt-1 text-sm text-slate-600">{item.durationMinutes} phút · {formatMoney(item.basePrice)}</p>
-                        {item.description && <p className="mt-2 text-sm leading-6 text-slate-600">{item.description}</p>}
+                        {(item.includedServiceIds?.length > 0 || item.description) && <p className="mt-2 text-sm leading-6 text-slate-600">{componentLabel(item, catalog[0].items) || item.description}</p>}
                       </div>
                       <a href={bookingHref(item.id)} aria-label={'Đặt lịch ' + item.name} className="shrink-0 rounded-full border border-slate-300 px-4 py-2 text-sm font-bold text-brand-navy hover:border-brand-blue">Đặt lịch</a>
                     </article>

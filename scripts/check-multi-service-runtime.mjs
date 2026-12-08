@@ -20,11 +20,19 @@ assert.ok(pet, 'Local test customer needs a pet');
 const catalog = (await request('/services?size=50')).content;
 const id = number => `ca4e1000-0000-4000-8000-${String(number).padStart(12, '0')}`;
 for (let number = 1; number <= 16; number++) assert.equal(catalog.some(s => s.id === id(number)), number !== 3, `service ${number}`);
+assert.equal(catalog.find(s => s.id === id(16)).durationMinutes, 75);
+const localTime = instant => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh',
+  hour: '2-digit', minute: '2-digit' }).format(new Date(instant));
 const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
 const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(tomorrow);
 for (const [numbers, preferred] of [[[9], false], [[9, 10], false], [[15, 13], false], [[16], false], [[1], true]]) {
   const chosen = numbers.map(number => catalog.find(s => s.id === id(number)));
   const result = await request(`/schedules/slots/available?date=${date}&serviceIds=${chosen.map(s => s.id).join(',')}`);
+  for (const group of result.staff) for (const candidate of group.slots) {
+    const start = localTime(candidate.startTime), end = localTime(candidate.endTime);
+    assert.ok((start >= '08:00' && end <= '11:30') || (start >= '13:00' && end <= '16:30'),
+      `window outside operating hours: ${start}–${end}`);
+  }
   const worker = result.staff.find(group => group.slots.length);
   assert.ok(worker, `available worker for ${numbers}`);
   const slot = worker.slots[0];

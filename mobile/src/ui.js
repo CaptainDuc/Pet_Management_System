@@ -111,8 +111,8 @@ export const Field = forwardRef(function Field({ label, secureTextEntry, error, 
     {error ? <Text accessibilityRole="alert" style={S.error}>{error}</Text> : null}
   </View>;
 });
-export function Choice({ title, detail, selected, onPress, disabled = false, style }) {
-  return <Pressable accessibilityRole="radio" aria-checked={selected} aria-disabled={disabled} disabled={disabled} onPress={onPress} style={({ pressed }) => [S.card, { borderRadius: 13, minHeight: 60, padding: selected ? 19 : 20, borderWidth: selected ? 2 : 1 }, selected && { borderColor: C.sky, backgroundColor: C.selected }, pressed && { backgroundColor: C.selected }, disabled && { opacity: .5 }, style]}>
+export function Choice({ title, detail, selected, onPress, disabled = false, style, role = "radio" }) {
+  return <Pressable accessibilityRole={role} aria-checked={selected} aria-disabled={disabled} disabled={disabled} onPress={onPress} style={({ pressed }) => [S.card, { borderRadius: 13, minHeight: 60, padding: selected ? 19 : 20, borderWidth: selected ? 2 : 1 }, selected && { borderColor: C.sky, backgroundColor: C.selected }, pressed && { backgroundColor: C.selected }, disabled && { opacity: .5 }, style]}>
     <View style={S.row}><Text style={[S.label, { flex: 1 }]}>{title}</Text><View style={{ width: 22 }}>{selected && <Ionicons name="checkmark-circle" size={22} color={C.navy} />}</View></View>{detail ? <Text style={S.body}>{detail}</Text> : null}
   </Pressable>;
 }

@@ -50,7 +50,7 @@ export default function ShiftManager({ token, rosterVersion }) {
     setError('');
     setNotice('');
     try {
-      const hours = { startTime: form.get('start'), endTime: form.get('end'), slotDurationMinutes: Number(form.get('duration')) };
+      const hours = { startTime: form.get('start'), endTime: form.get('end'), slotDurationMinutes: 15 };
       if (editing) await clinicApi.updateShift(editing.id, hours, token);
       else await clinicApi.createShift({ staffId: form.get('staff'), workDate: date, ...hours }, token);
       setCreating(false); setEditing(null); setNotice(editing ? 'Đã cập nhật giờ làm và các khung giờ trống.' : 'Đã tạo ca làm việc.'); setReload(n => n + 1);
@@ -104,16 +104,15 @@ export default function ShiftManager({ token, rosterVersion }) {
     {(creating || editing) && (editing || freeStaff.length ? <form key={editing?.id || 'new'} className="pc-form" onSubmit={create}>
       <h3 className="font-bold">{editing ? `Chỉnh giờ ca · ${staff.find(person => person.id === editing.staffId)?.fullName || 'Nhân viên'}` : 'Thêm ca làm việc'}</h3>
       <fieldset disabled={busy} className="space-y-3">
-      {!editing && <label className="pc-field">Nhân viên<select name="staff" required defaultValue="">
+      {!editing && <label className="pc-field">Nhân viên<select name="staff" required defaultValue={freeStaff.some(person => person.id === staffFilter) ? staffFilter : ''}>
         <option disabled value="">Chọn nhân viên</option>
         {freeStaff.map(person => <option key={person.id} value={person.id}>{person.fullName}</option>)}
       </select></label>}
       <div className="flex flex-wrap gap-3">
-        <label className="pc-field">Bắt đầu<input type="time" name="start" required autoFocus={Boolean(editing)} defaultValue={editing?.startTime.slice(0, 5) || '08:00'} /></label>
-        <label className="pc-field">Kết thúc<input type="time" name="end" required defaultValue={editing?.endTime.slice(0, 5) || '16:30'} /></label>
-        <label className="pc-field">Mỗi khung giờ (phút)<input type="number" name="duration" min="5" max="480" step="1" required defaultValue="15" /></label>
+        <label className="pc-field">Bắt đầu<input type="time" name="start" min="08:00" max="16:15" step="900" required autoFocus={Boolean(editing)} defaultValue={editing?.startTime.slice(0, 5) || '08:00'} /></label>
+        <label className="pc-field">Kết thúc<input type="time" name="end" min="08:15" max="16:30" step="900" required defaultValue={editing?.endTime.slice(0, 5) || '16:30'} /></label>
       </div>
-      <p className="pc-muted">{editing ? 'Chỉ sửa được ca chưa có lịch hẹn và chưa chấm công. ' : ''}Thời lượng ca cần chia hết cho mỗi khung giờ. Thời gian tính theo giờ Việt Nam.</p>
+      <p className="pc-muted">{editing ? 'Chỉ sửa được ca chưa có lịch hẹn và chưa chấm công. ' : ''}Ca cả ngày tự nghỉ trưa. Nhận lịch mỗi 15 phút trong 08:00–11:30 và 13:00–16:30 (giờ Việt Nam).</p>
       <div className="flex flex-wrap gap-3"><button disabled={busy} className="pc-button">{busy ? 'Đang lưu…' : 'Lưu ca làm'}</button>
         <button type="button" className="pc-button pc-button--line" onClick={() => { setCreating(false); setEditing(null); }}>Hủy chỉnh sửa</button></div>
       </fieldset>

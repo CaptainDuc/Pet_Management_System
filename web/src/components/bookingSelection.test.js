@@ -13,9 +13,9 @@ test('a combo replaces included items and overlapping combos, retaining unrelate
   assert.deepEqual(toggleService(['hygiene', 'teeth'], hygiene, catalog), ['teeth']);
 });
 
-test('walk-ins keep a single service while customers can choose several', () => {
+test('sequential selection retains independent items and ignores included services', () => {
   assert.deepEqual(toggleService(['ear'], teeth, catalog), ['ear', 'teeth']);
-  assert.deepEqual(toggleService(['ear'], teeth, catalog, true), ['teeth']);
+  assert.deepEqual(toggleService(['hygiene'], ear, catalog), ['hygiene']);
 });
 
 test('time groups retain location, resource and duration, and preserve the first representative', () => {

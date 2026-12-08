@@ -1,3 +1,4 @@
+import { clinicApi } from '../../api/clinic';
 import React, { useState, useEffect } from "react";
 import { Activity, RefreshCw, Plus, Pencil, Archive, Tag } from "lucide-react";
 import { Card, Button, Badge, Table, Input, Select, Modal } from '../../design-system/components';
@@ -29,7 +30,7 @@ export default function OwnerDashboard({
   const [serviceModalOpen, setServiceModalOpen] = useState(false);
   const [editingService, setEditingService] = useState(null);
   const [serviceForm, setServiceForm] = useState({
-    name: '', categoryId: '', description: '', basePrice: '', durationMinutes: 30
+    name: '', categoryId: '', description: '', basePrice: '', durationMinutes: 30, includedServiceIds: []
   });
 
   const request = async (path, options = {}) => {
@@ -53,10 +54,10 @@ export default function OwnerDashboard({
     setServiceError('');
     try {
       const [serviceData, categoryData] = await Promise.all([
-        request('/services?page=0&size=50'),
+        clinicApi.listAllServices(token),
         request('/services/categories')
       ]);
-      setServices(serviceData?.content || []);
+      setServices(serviceData || []);
       setCategories(Array.isArray(categoryData) ? categoryData : []);
     } catch (err) {
       setServiceError(err.message || 'Không thể tải danh mục dịch vụ.');
@@ -73,19 +74,23 @@ export default function OwnerDashboard({
       description: service.description || '',
       basePrice: service.basePrice ?? '',
       durationMinutes: service.durationMinutes || 30,
+      includedServiceIds: service.includedServiceIds || [],
       requiresVeterinarian: Boolean(service.requiresVeterinarian)
-    } : { name: '', categoryId: '', description: '', basePrice: '', durationMinutes: 30 });
+    } : { name: '', categoryId: '', description: '', basePrice: '', durationMinutes: 30, includedServiceIds: [] });
     setServiceError('');
     setServiceModalOpen(true);
   };
 
+  const comboCategory = id => categories.find(category => category.id === id)?.name.toLowerCase().includes('combo');
+  const basicServices = services.filter(item => item.id !== editingService?.id && !item.includedServiceIds?.length && !comboCategory(item.categoryId));
   const saveService = async (event) => {
     event.preventDefault();
     const basePrice = Number(serviceForm.basePrice);
     const durationMinutes = Number(serviceForm.durationMinutes);
     if (!serviceForm.name.trim()) return setServiceError('Vui lòng nhập tên dịch vụ.');
     if (serviceForm.basePrice === '' || !Number.isFinite(basePrice) || basePrice < 0) return setServiceError('Giá dịch vụ không hợp lệ.');
-    if (serviceForm.durationMinutes === '' || !Number.isInteger(durationMinutes) || durationMinutes < 5) return setServiceError('Thời lượng tối thiểu là 5 phút.');
+    if (serviceForm.durationMinutes === '' || !Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 210 || durationMinutes % 15) return setServiceError('Chọn bội số của 15 phút, tối đa 210 phút.');
+    if (comboCategory(serviceForm.categoryId) && !serviceForm.includedServiceIds.length) return setServiceError('Chọn ít nhất một dịch vụ trong combo.');
 
     setServiceSaving(true);
     setServiceError('');
@@ -96,6 +101,7 @@ export default function OwnerDashboard({
         description: serviceForm.description.trim() || null,
         basePrice,
         durationMinutes,
+        includedServiceIds: comboCategory(serviceForm.categoryId) ? serviceForm.includedServiceIds : [],
         requiresVeterinarian: Boolean(serviceForm.requiresVeterinarian)
       };
       await request(editingService ? `/services/${editingService.id}` : '/services', {
@@ -243,11 +249,19 @@ export default function OwnerDashboard({
               <Input label="Tên dịch vụ" value={serviceForm.name} onChange={e => setServiceForm({ ...serviceForm, name: e.target.value })} required maxLength={255} fullWidth />
               <Select label="Danh mục" value={serviceForm.categoryId} onChange={value => setServiceForm({ ...serviceForm, categoryId: value })}
                 options={[{ value: '', label: 'Chưa phân loại' }, ...categories.map(category => ({ value: category.id, label: category.name }))]} fullWidth />
+              {comboCategory(serviceForm.categoryId) && <fieldset className="space-y-2">
+                <legend className="font-semibold">Dịch vụ có trong combo</legend>
+                {basicServices.map(item => <label className="flex items-center gap-2" key={item.id}>
+                  <input type="checkbox" checked={serviceForm.includedServiceIds.includes(item.id)}
+                    onChange={e => setServiceForm({ ...serviceForm, includedServiceIds: e.target.checked
+                      ? [...serviceForm.includedServiceIds, item.id] : serviceForm.includedServiceIds.filter(id => id !== item.id) })} />{item.name}
+                </label>)}
+              </fieldset>}
               <Input label="Mô tả" value={serviceForm.description} onChange={e => setServiceForm({ ...serviceForm, description: e.target.value })} fullWidth />
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(serviceForm.requiresVeterinarian)} onChange={e => setServiceForm({ ...serviceForm, requiresVeterinarian: e.target.checked })} />Dịch vụ cần bác sĩ thú y thực hiện</label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input label="Giá (VNĐ)" type="number" min="0" step="1000" value={serviceForm.basePrice} onChange={e => setServiceForm({ ...serviceForm, basePrice: e.target.value })} required fullWidth />
-                <Input label="Thời lượng (phút)" type="number" min="5" step="5" value={serviceForm.durationMinutes} onChange={e => setServiceForm({ ...serviceForm, durationMinutes: e.target.value })} required fullWidth />
+                <Input label="Thời lượng (phút)" type="number" min="15" max="210" step="15" value={serviceForm.durationMinutes} onChange={e => setServiceForm({ ...serviceForm, durationMinutes: e.target.value })} required fullWidth />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <Button type="button" variant="ghost" onClick={closeServiceModal} disabled={serviceSaving}>Hủy</Button>
