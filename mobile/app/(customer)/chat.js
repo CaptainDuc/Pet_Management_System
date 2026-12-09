@@ -91,11 +91,17 @@ export default function Chat() {
         </View>;
       })}
       <View style={{ gap: 12 }}>
-        {!busy && (reply?.choices || []).map(choice => <Choice key={choice.id} title={choice.label} detail={choice.action === 'PET' ? speciesLabel(choice.detail) : choice.detail.replace(/^(\d+(?:\.\d+)?) đ/, (_, amount) => money(amount))} onPress={() => submit(choice.action, choice.label, choice.id)} />)}
+        {!busy && (reply?.choices || []).map(choice => <Choice key={choice.id} title={choice.label}
+          role={choice.action === 'SERVICE' ? 'checkbox' : 'radio'} selected={choice.selected} disabled={choice.included}
+          detail={choice.included ? 'Đã gồm trong combo' : choice.action === 'PET' ? speciesLabel(choice.detail) : choice.detail.replace(/^(\d+(?:\.\d+)?) đ/, (_, amount) => money(amount))}
+          onPress={() => submit(choice.action === 'SERVICE' ? 'TOGGLE_SERVICE' : choice.action, choice.selected ? 'Bỏ ' + choice.label : choice.label, choice.id)} />)}
+        {!busy && reply?.choices?.some(choice => choice.selected) && <Button title="Tiếp tục" onPress={() => submit('DONE_SERVICES', 'Tiếp tục với các dịch vụ đã chọn')} />}
+        {!busy && ['DATE','TIME','SLOT','CONFIRM','CLARIFY'].includes(reply?.stage) && <Button secondary title="Chỉnh dịch vụ" onPress={() => submit('EDIT_SERVICES', 'Chỉnh dịch vụ')} />}
         {!busy && (reply?.slots || []).map((slot, index) => <Choice key={slot.id} title={`${index + 1}. ${dateLabel(slot.startTime)}`} detail={`Đến ${dateLabel(slot.endTime)} · ${slot.staffName}`} onPress={() => submit('SLOT', `Chọn giờ ${dateLabel(slot.startTime)} · ${slot.staffName}`, slot.id)} />)}
         {draft && <View style={[S.card, { gap: 12 }]}>
           <Text accessibilityRole="header" style={S.heading}>Kiểm tra bản nháp</Text>
-          <Text style={S.label}>{draft.petName} · {draft.serviceName}</Text>
+          <Text style={S.label}>{draft.petName} · {draft.durationMinutes} phút</Text>
+          {draft.items?.length ? draft.items.map(item => <Text key={item.serviceId} style={S.body}>{item.name} · {item.minutes} phút · {money(item.price)}</Text>) : <Text style={S.body}>{draft.serviceName}</Text>}
           <Text style={S.body}>{dateLabel(draft.slot.startTime)} – {dateLabel(draft.slot.endTime)}</Text>
           <Text style={S.body}>Nhân viên ưu tiên: {draft.slot.staffName}</Text>
           {[['Tiền dịch vụ', draft.subtotal], ['Ưu đãi thành viên', -Number(draft.discount)], ['Tổng thanh toán', draft.total]].map(([label, amount]) => <View key={label} style={S.row}><Text style={[S.body, { flex: 1 }]}>{label}</Text><Text style={S.label}>{money(amount)}</Text></View>)}
@@ -112,7 +118,7 @@ export default function Chat() {
     </ScrollView>
     <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.white }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', width: '100%', maxWidth: 760, alignSelf: 'center' }}>
-        <TextInput accessibilityLabel="Tin nhắn cho trợ lý AI" placeholder="Ví dụ: tắm cho Milo chiều thứ Bảy…" placeholderTextColor={C.mutedLight} selectionColor={C.sky} value={input} onChangeText={setInput} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} multiline maxLength={1000} style={[S.input, { flex: 1, minHeight: 50, maxHeight: 120, paddingTop: 13, borderColor: focused ? C.sky : C.border }]} />
+        <TextInput accessibilityLabel="Tin nhắn cho trợ lý AI" placeholder="Ví dụ: tắm và cắt móng cho Milo sáng mai…" placeholderTextColor={C.mutedLight} selectionColor={C.sky} value={input} onChangeText={setInput} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} multiline maxLength={1000} style={[S.input, { flex: 1, minHeight: 50, maxHeight: 120, paddingTop: 13, borderColor: focused ? C.sky : C.border }]} />
         <Pressable accessibilityRole="button" accessibilityLabel="Gửi tin nhắn" accessibilityState={{ disabled: busy || !input.trim() }} disabled={busy || !input.trim()} onPress={() => submit()} style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, justifyContent: 'center', alignItems: 'center', backgroundColor: pressed ? C.navyPressed : C.navy, opacity: busy || !input.trim() ? .4 : 1 })}><Ionicons name="arrow-up" color={C.white} size={24} /></Pressable>
       </View>
     </View>
