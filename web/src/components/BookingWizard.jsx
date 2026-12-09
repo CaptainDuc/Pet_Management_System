@@ -174,7 +174,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
         </div>
         <div><p className="pc-field mb-3">Chọn một hoặc nhiều dịch vụ</p>
           {selectionNotice && <p className="pc-muted mb-3" role="status">{selectionNotice}</p>}
-          {services.length === 0 ? <div className="pc-empty"><CalendarDays /><h3>Chưa có dịch vụ khả dụng</h3><p>Vui lòng thử lại sau hoặc gọi phòng khám để được hỗ trợ.</p></div>
+          {services.length === 0 ? <div className="pc-empty"><CalendarDays /><h3>Chưa có dịch vụ khả dụng</h3><p>Vui lòng thử lại sau hoặc gọi studio để được hỗ trợ.</p></div>
             : !visibleServices.length ? <p className="pc-muted" role="status">Không tìm thấy dịch vụ phù hợp. Bạn thử đổi từ khóa hoặc danh mục nhé.</p>
             : groupServices(visibleServices, categories).filter(group => group.items.length > 0).map(group => <section key={group.id} className="mb-6" aria-label={group.title}>
               <h3 className="mb-3 text-lg font-bold">{group.title}</h3>
@@ -208,7 +208,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
               <div className="pc-empty pc-empty--small">
                 <UserCheck size={24} className="text-slate-300" />
                 <h3 className="text-sm">Không có người phụ trách nào trống vào giờ này</h3>
-                <p className="text-xs text-slate-500">Vui lòng chọn khung giờ khác hoặc để phòng khám sắp xếp.</p>
+                <p className="text-xs text-slate-500">Vui lòng chọn khung giờ khác hoặc để studio sắp xếp.</p>
               </div>
             ) : (
               <div className="pc-choice-grid">
@@ -221,7 +221,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
                   <div className="flex items-center gap-2">
                     <span className="w-8 h-8 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center"><Stethoscope size={18} aria-hidden="true" /></span>
                     <div>
-                      <strong>Để phòng khám sắp xếp</strong>
+                      <strong>Để studio sắp xếp</strong>
                       <div className="text-xs text-slate-500">Phân công người phù hợp còn trống</div>
                     </div>
                   </div>
@@ -257,7 +257,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
         <dl className="pc-summary">
           <div><dt>Thú cưng</dt><dd>{pet?.name}</dd></div><div><dt>Dịch vụ</dt><dd>{service?.name}</dd></div>
           <div><dt>Buổi hẹn</dt><dd>{slot && new Date(slot.startTime).toLocaleDateString('vi-VN')} · {slot && formatTime(slot.startTime)}</dd></div>
-          {!walkInCustomerId && <div><dt>Người phụ trách mong muốn</dt><dd>{preference ? slot?.staffName : 'Để phòng khám sắp xếp'}</dd></div>}
+          {!walkInCustomerId && <div><dt>Người phụ trách mong muốn</dt><dd>{preference ? slot?.staffName : 'Để studio sắp xếp'}</dd></div>}
           <div><dt>Thời lượng</dt><dd>{service?.durationMinutes} phút</dd></div><div><dt>Giá dịch vụ</dt><dd>{formatMoney(service?.basePrice)}</dd></div>
           {discount && <div><dt>Ưu đãi</dt><dd>−{formatMoney(discount.discountAmount)}</dd></div>}
           {memberReduction > 0 && <div><dt>Ưu đãi thành viên {member.tier} ({member.discountPercent}%)</dt><dd>−{formatMoney(memberReduction)}</dd></div>}
@@ -269,8 +269,8 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
         <div className="pc-promo"><label className="pc-field">Mã ưu đãi (nếu có)<input name="promotionCode" placeholder="Nhập mã của bạn" value={code} onChange={event => { setCode(event.target.value); setPromotion(null); }} /></label><button type="button" className="pc-button pc-button--soft" disabled={checking || !code.trim()} onClick={() => applyPromotion()}>{checking ? 'Đang kiểm tra...' : 'Áp dụng'}</button></div>
         {promotion?.checkedCode === code.trim() && promotion.checkedServiceId === serviceId && <p className="pc-muted" role="status">{promotion.valid ? 'Mã ưu đãi đã được áp dụng.' : promotion.message || promotion.reason || 'Mã ưu đãi không khả dụng.'}</p>}
         {code.trim() && !checking && !discount && <p className="pc-muted">Hãy áp dụng mã ưu đãi trước khi xác nhận, hoặc xóa mã để tiếp tục.</p>}
-        <label className="pc-field">Điều gì bạn muốn phòng khám lưu ý?<textarea name="bookingNotes" maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} placeholder="Thói quen, dị ứng hoặc yêu cầu chăm sóc của bé..." /></label>
-        <p className="pc-muted">{walkInCustomerId ? 'Khách sẽ được ghi nhận đã đến và xuất hiện trong lịch của nhân viên phụ trách.' : preference ? 'Phòng khám sẽ ưu tiên người bạn chọn; lễ tân sẽ trao đổi nếu cần thay đổi.' : 'Lễ tân sẽ chọn người phù hợp còn trống và thông báo cho bạn sau khi phân công.'}</p>
+        <label className="pc-field">Điều gì bạn muốn studio lưu ý?<textarea name="bookingNotes" maxLength={2000} value={notes} onChange={event => setNotes(event.target.value)} placeholder="Thói quen, dị ứng hoặc yêu cầu chăm sóc của bé..." /></label>
+        <p className="pc-muted">{walkInCustomerId ? 'Khách sẽ được ghi nhận đã đến và xuất hiện trong lịch của nhân viên phụ trách.' : preference ? 'Studio sẽ ưu tiên người bạn chọn; lễ tân sẽ trao đổi nếu cần thay đổi.' : 'Lễ tân sẽ chọn người phù hợp còn trống và thông báo cho bạn sau khi phân công.'}</p>
       </>}
       <div className="pc-form-actions pc-booking-actions">
         {service && <div className="pc-booking-selection" aria-live="polite">

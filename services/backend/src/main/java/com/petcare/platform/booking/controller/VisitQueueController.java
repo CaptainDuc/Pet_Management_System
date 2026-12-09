@@ -23,7 +23,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class VisitQueueController {
     private static final String RECEPTION = "hasAnyRole('STAFF','OWNER','ADMIN') and hasAuthority('booking:update')";
-    private static final String CLINICIAN = "hasAnyRole('VETERINARIAN','STAFF') and hasAuthority('booking:update')";
+    private static final String PERFORMER = "hasAnyRole('VETERINARIAN','STAFF') and hasAnyAuthority('booking:perform','booking:update')";
     private final VisitQueue queue;
     private final BookingService bookings;
 
@@ -60,7 +60,7 @@ public class VisitQueueController {
     }
 
     @GetMapping("/mine")
-    @PreAuthorize(CLINICIAN)
+    @PreAuthorize(PERFORMER)
     public ApiResponse<List<VisitQueue.Visit>> assigned(@AuthenticationPrincipal UserPrincipal user,
                                                         @RequestParam LocalDate date) {
         return ApiResponse.ok(queue.list(date, user.getId(), false));
@@ -100,7 +100,7 @@ public class VisitQueueController {
     }
 
     @PostMapping("/{id}/{itemId}/start")
-    @PreAuthorize(CLINICIAN)
+    @PreAuthorize(PERFORMER)
     public ApiResponse<Void> start(@AuthenticationPrincipal UserPrincipal user, @PathVariable UUID id,
                                    @PathVariable UUID itemId) {
         bookings.attend(user.getId(), id, itemId, false, null);
@@ -108,7 +108,7 @@ public class VisitQueueController {
     }
 
     @PostMapping("/{id}/{itemId}/complete")
-    @PreAuthorize(CLINICIAN)
+    @PreAuthorize(PERFORMER)
     public ApiResponse<Void> complete(@AuthenticationPrincipal UserPrincipal user, @PathVariable UUID id,
                                       @PathVariable UUID itemId, @Valid @RequestBody(required = false) Completion body) {
         bookings.attend(user.getId(), id, itemId, true, body == null ? null : body.careResult());

@@ -54,7 +54,7 @@ export default function StaffAppointmentDetail({ bookingId, token, onClose, onCa
           <div><dt>Người phụ trách</dt><dd>{item.staffName || 'Chờ phân công'}{item.preferredStaffName && ` · Khách mong muốn: ${item.preferredStaffName}`}</dd></div>
         </React.Fragment>)}
         {booking.notes && <div><dt>Ghi chú của khách</dt><dd>{booking.notes}</dd></div>}
-        {booking.staffNote && <div><dt>Ghi chú phòng khám</dt><dd>{booking.staffNote}</dd></div>}
+        {booking.staffNote && <div><dt>Ghi chú studio</dt><dd>{booking.staffNote}</dd></div>}
         <div className="pc-summary-total"><dt>Số tiền lịch hẹn</dt><dd>{formatMoney(booking.totalAmount)}</dd></div>
         <div><dt>Thanh toán</dt><dd>{paymentText[booking.paymentStatus] || booking.paymentStatus}{booking.paymentMethod && ` · ${booking.paymentMethod === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'}`}</dd></div>
         <div><dt>Hóa đơn</dt><dd>{invoice ? `${invoice.invoiceNumber} · ${invoiceText[invoice.status] || invoice.status}` : 'Chưa phát hành'}</dd></div>

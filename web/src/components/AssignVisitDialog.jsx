@@ -144,7 +144,7 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
           )
         ) : (
           <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-600 text-[11px]">
-            <span>Nguyện vọng của khách: <strong>Để phòng khám sắp xếp</strong> (Khách không chỉ định nhân viên cụ thể).</span>
+            <span>Nguyện vọng của khách: <strong>Để studio sắp xếp</strong> (Khách không chỉ định nhân viên cụ thể).</span>
           </div>
         ))}
 

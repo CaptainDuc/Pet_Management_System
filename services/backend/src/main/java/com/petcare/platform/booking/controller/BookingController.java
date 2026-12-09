@@ -117,14 +117,14 @@ public class BookingController {
     }
 
     @PostMapping("/{id}/start")
-    @PreAuthorize("hasAuthority('booking:update')")
+    @PreAuthorize("hasAnyAuthority('booking:update','booking:perform')")
     public ResponseEntity<ApiResponse<BookingResponse>> start(
             @AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID id) {
         return ResponseEntity.ok(ApiResponse.ok(bookingService.start(principal.getId(), id)));
     }
 
     @PostMapping("/{id}/complete")
-    @PreAuthorize("hasAuthority('booking:update')")
+    @PreAuthorize("hasAnyAuthority('booking:update','booking:perform')")
     public ResponseEntity<ApiResponse<BookingResponse>> complete(
             @AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID id) {
         return ResponseEntity.ok(ApiResponse.ok(bookingService.complete(principal.getId(), id)));

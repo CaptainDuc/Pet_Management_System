@@ -112,7 +112,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
       petId: booking.petId,
       petName: booking.petName || 'Thú cưng',
       customerName: booking.customerName || 'Khách hàng',
-      service: items.map(i => i.serviceName).filter(Boolean).join(', ') || 'Dịch vụ khám',
+      service: items.map(i => i.serviceName).filter(Boolean).join(', ') || 'Dịch vụ chăm sóc',
       dateTime: startTime
         ? startTime.toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' })
           + (range.end !== null ? ' – ' + new Date(range.end).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }) : '')
@@ -348,7 +348,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
           {(invoicesLoading || completedLoading) && <p role="status">Đang cập nhật tình trạng thu ngân…</p>}
 
           {!invoicesLoading && !completedLoading && !invoicesError && !completedError && <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" aria-label="Tình trạng thu ngân">
-            <div className="pc-light pc-panel"><strong>{missingInvoices.length}</strong><p>Đã khám · Chưa có hóa đơn</p></div>
+            <div className="pc-light pc-panel"><strong>{missingInvoices.length}</strong><p>Đã hoàn tất · Chưa có hóa đơn</p></div>
             <div className="pc-light pc-panel"><strong>{invoices.filter(invoice => !['PAID', 'CANCELLED', 'REFUNDED'].includes(invoice.status)).length}</strong><p>Hóa đơn chờ thanh toán</p></div>
             <div className="pc-light pc-panel"><strong>{invoices.filter(invoice => invoice.status === 'PAID').length}</strong><p>Hóa đơn đã thanh toán</p></div>
           </div>}
@@ -358,7 +358,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
             {focusedBooking && <p>Giá lịch: {focusedBooking.amount.toLocaleString('vi-VN')} đ · {focusedBooking.paymentStatus === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán'} · {BOOKING_STATUS[focusedBooking.status]?.label || focusedBooking.status}</p>}
             {focusedInvoice ? <p>Hóa đơn {focusedInvoice.number}: {INVOICE_STATUS[focusedInvoice.status]?.label || focusedInvoice.status}.</p>
               : focusedBooking?.status === 'COMPLETED' ? <button className="pc-button pc-button--small" onClick={() => { setNewInvoice({ bookingId: cashierBookingId }); setShowAddInvoiceModal(true); }}>Phát hành hóa đơn</button>
-                : <p className="pc-muted">Hóa đơn được phát hành sau khi bác sĩ hoàn tất dịch vụ.</p>}
+                : <p className="pc-muted">Hóa đơn được phát hành sau khi nhân viên hoàn tất dịch vụ.</p>}
             {focusedBooking && focusedBooking.paymentStatus === 'UNPAID' && !focusedBooking.payment?.reviewRequired && !['CANCELLED', 'NO_SHOW'].includes(focusedBooking.status) && <button className="pc-button pc-button--soft pc-button--small" disabled={bookingActionId === focusedBooking.id} onClick={() => handleCounterPay(focusedBooking)}>Xác nhận thu tiền mặt · {focusedBooking.amount.toLocaleString('vi-VN')} đ</button>}
           </div>}
           {!cashierBookingId && missingInvoices.length > 0 && <section className="pc-light pc-panel space-y-3"><h3 className="pc-section-title">Cần phát hành hóa đơn</h3>{missingInvoices.map(booking => <div key={booking.id} className="flex flex-wrap justify-between items-center gap-2 border-t border-slate-200 pt-2"><span>{booking.customerName} · {booking.petName} · {Number(booking.totalAmount).toLocaleString('vi-VN')} đ</span><button className="pc-button pc-button--small" onClick={() => { setNewInvoice({ bookingId: booking.id }); setShowAddInvoiceModal(true); }}>Tạo hóa đơn</button></div>)}</section>}

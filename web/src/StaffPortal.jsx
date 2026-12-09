@@ -7,7 +7,7 @@ import RegisterPage from './pages/auth/RegisterPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import CustomerDashboard from './pages/dashboard/CustomerDashboard';
 import AdminDashboard from './pages/dashboard/AdminDashboard';
-import VetDashboard from './pages/dashboard/VetDashboard';
+import CareDashboard from './pages/dashboard/CareDashboard';
 import StaffDashboard from './pages/dashboard/StaffDashboard';
 import OwnerDashboard from './pages/dashboard/OwnerDashboard';
 import ProfileTab from './pages/dashboard/ProfileTab';
@@ -27,22 +27,21 @@ const ROLE_CONFIGS = {
       { id: 'pets', label: 'Thú cưng của tôi' },
       { id: 'bookings', label: 'Đặt lịch hẹn' },
       { id: 'loyalty', label: 'Điểm thưởng & Hạng thẻ' },
-      { id: 'ai-chat', label: 'Trợ lý AI Thú y' },
+      { id: 'ai-chat', label: 'Trợ lý chăm sóc thú cưng' },
       { id: 'profile', label: 'Hồ sơ cá nhân' }
     ]
   },
   VETERINARIAN: {
-    name: 'Bác sĩ thú y',
-    title: 'PetCare Clinical EMR',
-    subtitle: 'Lịch được phân công, kết luận ngắn & Tiêm chủng',
+    name: 'Nhân viên chăm sóc',
+    title: 'PetCare Studio',
+    subtitle: 'Lịch dịch vụ và chấm công',
     badgeVariant: 'success',
     accentToken: 'var(--color-brand-secondary)',
     defaultTab: 'schedule',
     tabs: [
-      { id: 'medical', label: 'Kết luận buổi hẹn' },
-      { id: 'schedule', label: 'Lịch khám' },
-      { id: 'prescriptions', label: 'Vaccine đến hạn' },
-      { id: 'profile', label: 'Hồ sơ Bác sĩ' }
+      { id: 'schedule', label: 'Lịch được giao' },
+      { id: 'attendance', label: 'Chấm công' },
+      { id: 'profile', label: 'Hồ sơ cá nhân' }
     ]
   },
   STAFF: {
@@ -63,7 +62,7 @@ const ROLE_CONFIGS = {
     ]
   },
   OWNER: {
-    name: 'Chủ phòng khám',
+    name: 'Chủ studio',
     title: 'PetCare Executive Suite',
     subtitle: 'Doanh thu, Nhân sự & KPI',
     badgeVariant: 'primary',
@@ -76,7 +75,7 @@ const ROLE_CONFIGS = {
       { id: 'staff-mgmt', label: 'Nhân sự' },
       { id: 'services', label: 'Dịch vụ & bảng giá' },
       { id: 'audit', label: 'Nhật ký giám sát' },
-      { id: 'profile', label: 'Hồ sơ Chủ phòng khám' }
+      { id: 'profile', label: 'Hồ sơ Chủ studio' }
     ]
   },
   ADMIN: {
@@ -97,7 +96,7 @@ const ROLE_CONFIGS = {
   }
 };
 
-const dashboards = { ADMIN: AdminDashboard, OWNER: OwnerDashboard, STAFF: StaffDashboard, VETERINARIAN: VetDashboard, CUSTOMER: CustomerDashboard };
+const dashboards = { ADMIN: AdminDashboard, OWNER: OwnerDashboard, STAFF: StaffDashboard, VETERINARIAN: CareDashboard, CUSTOMER: CustomerDashboard };
 
 function AppContent({ initialScreen = 'login' }) {
   const { user, token, isAuthenticated, isInitializing, logout } = useAuth();

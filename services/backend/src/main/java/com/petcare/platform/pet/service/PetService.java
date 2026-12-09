@@ -97,7 +97,7 @@ public class PetService {
     }
 
     private boolean isClinicSide() {
-        return SecurityUtils.hasAnyRole("ADMIN", "OWNER", "STAFF", "VETERINARIAN");
+        return SecurityUtils.hasAnyRole("ADMIN", "OWNER", "STAFF");
     }
 
     private void apply(Pet pet, CreatePetRequest r) {

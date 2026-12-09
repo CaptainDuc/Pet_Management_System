@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Activity, CalendarDays, BarChart2, ClipboardList, FileClock, FileText, Gift, LayoutDashboard, LogOut, Menu, MessageCircle, PawPrint, Pill, Scissors, ShieldCheck, Stethoscope, UserRound, Users, X } from 'lucide-react';
+import { Activity, CalendarDays, BarChart2, ClipboardList, FileClock, FileText, Gift, LayoutDashboard, LogOut, Menu, MessageCircle, PawPrint, Scissors, ShieldCheck, UserRound, Users, X } from 'lucide-react';
 import { CustomerBrand } from './CustomerPortal';
 import NotificationBell from './NotificationBell';
 import { Avatar, Modal } from '../design-system/components';
 import '../workspace.css';
 
-const icons = { overview: LayoutDashboard, pets: PawPrint, bookings: CalendarDays, loyalty: Gift, 'ai-chat': MessageCircle, profile: UserRound, users: Users, roles: ShieldCheck, rbac: ShieldCheck, audit: FileClock, system: Activity, promotions: Gift, analytics: BarChart2, 'staff-mgmt': Users, services: Scissors, reception: ClipboardList, assigned: CalendarDays, invoices: FileText, 'payment-reviews': FileText, customers: Users, medical: Stethoscope, schedule: CalendarDays, prescriptions: Pill, 'ai-diagnostics': MessageCircle };
+const icons = { overview: LayoutDashboard, pets: PawPrint, bookings: CalendarDays, loyalty: Gift, 'ai-chat': MessageCircle, profile: UserRound, users: Users, roles: ShieldCheck, rbac: ShieldCheck, audit: FileClock, system: Activity, promotions: Gift, analytics: BarChart2, 'staff-mgmt': Users, services: Scissors, reception: ClipboardList, assigned: CalendarDays, invoices: FileText, 'payment-reviews': FileText, customers: Users, schedule: CalendarDays, attendance: FileClock, 'ai-diagnostics': MessageCircle };
 
 export default function WorkPortal({ user, token, role, config, roleOptions, activeTab, onTabChange, onRoleChange, onLogout, children }) {
   const [menuOpen, setMenuOpen] = useState(false);

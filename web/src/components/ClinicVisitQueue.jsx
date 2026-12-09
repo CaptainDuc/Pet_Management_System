@@ -149,7 +149,7 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
       {(error || actionError) && <p className="pc-notice" role="alert">{error || actionError}</p>}
       {loading && <p role="status">Đang tải lịch hẹn…</p>}
       {!loading && !error && groups.map(group => <section key={group.title} className="space-y-2"><h3 className="pc-section-title">{group.title} <span className="pc-count">({group.rows.length})</span></h3>{group.rows.length ? group.rows.map(visitRow) : <p className="pc-muted">Chưa có lịch trong nhóm này.</p>}</section>)}
-      {!loading && !error && futurePending.length > 0 && <section className="space-y-2"><h3 className="pc-section-title">Sắp tới cần phân công <span className="pc-count">({futurePending.length})</span></h3>{futurePending.map(row => <article key={row.itemId} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3"><div><strong>{new Date(row.startTime).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: zone })} · {row.customerName} · {row.petName}</strong><p>{row.serviceName} · Mong muốn: {row.preferredStaffName || 'Phòng khám sắp xếp'}</p></div><button className="pc-button pc-button--small" disabled={busy} onClick={() => setAssignment(row)}>Phân công</button></article>)}</section>}
+      {!loading && !error && futurePending.length > 0 && <section className="space-y-2"><h3 className="pc-section-title">Sắp tới cần phân công <span className="pc-count">({futurePending.length})</span></h3>{futurePending.map(row => <article key={row.itemId} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3"><div><strong>{new Date(row.startTime).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: zone })} · {row.customerName} · {row.petName}</strong><p>{row.serviceName} · Mong muốn: {row.preferredStaffName || 'Studio sắp xếp'}</p></div><button className="pc-button pc-button--small" disabled={busy} onClick={() => setAssignment(row)}>Phân công</button></article>)}</section>}
       {assignment && <AssignVisitDialog visit={assignment} token={token} onClose={() => setAssignment(null)} onSaved={message => { setAssignment(null); setFeedback(message); refresh(); }} />}
       {walkIn && <WalkIn token={token} onClose={() => setWalkIn(false)} onSaved={() => { setWalkIn(false); setDate(clinicDate()); setFeedback('Đã tiếp đón khách tại quầy.'); refresh(); }} />}
       {detailBookingId && <StaffAppointmentDetail bookingId={detailBookingId} token={token} onClose={() => setDetailBookingId(null)} onCashier={id => { setDetailBookingId(null); onCashier(id); }} />}
@@ -181,10 +181,12 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
       const working = v.status === 'IN_PROGRESS';
       const done = v.status === 'COMPLETED';
       const status = done ? 'Đã hoàn tất' : working ? 'Đang thực hiện' : v.checkedInAt ? 'Đã đến · Chờ phục vụ' : v.staffName ? 'Chưa tiếp đón' : 'Chờ phân công';
+      const careNotes = [...new Set([v.petNotes, v.bookingNotes, v.itemNotes].map(value => value?.trim()).filter(Boolean))];
       const due = Date.parse(v.startTime) <= Date.now();
       return <article key={v.itemId} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
         <div><strong>{pendingAssignments && new Date(v.startTime).toLocaleDateString('vi-VN', { timeZone: zone }) + ' · '}{time.format(new Date(v.startTime))}{v.endTime && ` – ${time.format(new Date(v.endTime))}`} · {v.petName}</strong><p>{v.serviceName} · {v.customerName}</p>
-          <p className="pc-muted">{v.staffName || ('Mong muốn: ' + (v.preferredStaffName || 'Để phòng khám sắp xếp'))} · BK-{v.bookingId.slice(0, 8).toUpperCase()}</p></div>
+          <p className="pc-muted">{v.staffName || ('Mong muốn: ' + (v.preferredStaffName || 'Để studio sắp xếp'))} · BK-{v.bookingId.slice(0, 8).toUpperCase()}</p>
+          {careNotes.length > 0 && <div className="mt-2"><strong>Lưu ý chăm sóc</strong>{careNotes.map(note => <p key={note} className="whitespace-pre-wrap break-words">{note}</p>)}</div>}</div>
         <div className="flex flex-wrap items-center gap-2"><span className="pc-status">{status}</span>
           {care && <button className="pc-text-button" disabled={busy} onClick={() => setDetailBookingId(v.bookingId)}>Chi tiết</button>}
           {/* Tác vụ của Lễ tân tiếp đón */}

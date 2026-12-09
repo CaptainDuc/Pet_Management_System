@@ -31,7 +31,7 @@ function AddEmployee({ candidates, token, onCreated, onClose }) {
         <button type="button" className="pc-button pc-button--line" disabled={saving} onClick={onClose}>Đóng</button>
         <button className="pc-button" disabled={saving}>{saving ? 'Đang lưu…' : 'Tạo hồ sơ'}</button>
       </div>
-    </form> : <p>Chưa có tài khoản nhân viên nào chờ tạo hồ sơ. Tài khoản cần có vai trò Nhân viên hoặc Bác sĩ.</p>}
+    </form> : <p>Chưa có tài khoản nhân viên nào chờ tạo hồ sơ. Tài khoản cần có vai trò Lễ tân hoặc Nhân viên chăm sóc.</p>}
   </Modal>;
 }
 
@@ -65,7 +65,7 @@ function StaffSkills({ person, token, onClose }) {
   return <Modal isOpen onClose={saving ? undefined : onClose} title={'Dịch vụ phụ trách · ' + person.fullName} className="pc-light pc-dialog">
     {error && <p role="alert" className="pc-notice">{error}</p>}
     {loading ? <p role="status">Đang tải danh mục…</p> : person.veterinarian
-      ? <p>Bác sĩ thú y có thể nhận tất cả dịch vụ trong ca làm việc.</p>
+      ? <p>Vai trò Nhân viên chăm sóc hiện có thể nhận tất cả dịch vụ trong ca làm việc.</p>
       : <fieldset disabled={saving} className="space-y-3"><legend>Chọn dịch vụ nhân viên có thể thực hiện</legend>
         {services.filter(service => !service.requiresVeterinarian).map(service => {
           const skill = skills.find(item => item.serviceId === service.id);

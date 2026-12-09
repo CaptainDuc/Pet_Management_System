@@ -623,7 +623,8 @@ public class BookingService {
         Booking booking = bookingRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", id));
 
-        boolean clinic = isClinicSide();
+        boolean clinic = isClinicSide() || (SecurityUtils.hasRole("VETERINARIAN")
+                && (to == BookingStatus.IN_PROGRESS || to == BookingStatus.COMPLETED));
         if (!clinic && !booking.getCustomerId().equals(userId)) {
             throw new ResourceNotFoundException("Booking", id);
         }
@@ -915,7 +916,7 @@ public class BookingService {
     }
 
     private boolean isClinicSide() {
-        return SecurityUtils.hasAnyRole("ADMIN", "OWNER", "STAFF", "VETERINARIAN");
+        return SecurityUtils.hasAnyRole("ADMIN", "OWNER", "STAFF");
     }
 
     private void recordEvent(BookingResponse r, String routingKey, String reason) {

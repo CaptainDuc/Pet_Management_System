@@ -129,7 +129,8 @@ class VisitQueueTest extends IntegrationTestBase {
         JsonNode created = call(HttpMethod.POST, "/api/v1/bookings", s.customer(),
                 bookingBody(s.petId(), s.serviceId(), slot), HttpStatus.CREATED);
         String id = created.path("id").asText();
-        call(HttpMethod.POST, "/api/v1/bookings/" + id + "/confirm", s.staffUser(), null, HttpStatus.OK);
+        call(HttpMethod.POST, "/api/v1/bookings/" + id + "/confirm", s.staffUser(), null, HttpStatus.FORBIDDEN);
+        call(HttpMethod.POST, "/api/v1/bookings/" + id + "/confirm", front, null, HttpStatus.OK);
         jdbc.update("update time_slots set start_time=now()-interval '1 minute',end_time=now()+interval '29 minutes' where id=?", slot);
 
         call(HttpMethod.POST, QUEUE + "/" + id + "/no-show", s.customer(), null, HttpStatus.FORBIDDEN);

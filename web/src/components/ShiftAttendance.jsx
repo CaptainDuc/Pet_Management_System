@@ -10,6 +10,7 @@ const time = value => new Date(value).toLocaleTimeString('vi-VN', {
 export default function ShiftAttendance({ token }) {
   const [shift, setShift] = useState(undefined);
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [countdown, setCountdown] = useState(null);
@@ -22,8 +23,8 @@ export default function ShiftAttendance({ token }) {
     async function refresh() {
       try {
         const data = await clinicApi.myAttendance(token);
-        if (active) { setShift(data || null); setNow(Date.now()); }
-      } catch (err) { if (active) setError(err.message); }
+        if (active) { setShift(data || null); setNow(Date.now()); setLoadError(''); }
+      } catch (err) { if (active) setLoadError(err.message); }
     }
     refresh();
     const timer = setInterval(refresh, 30000);
@@ -100,7 +101,9 @@ export default function ShiftAttendance({ token }) {
     return <section className="pc-panel" aria-label="Chấm công">
       <div>
         <h2 className="font-bold">Chấm công hôm nay</h2>
-        <p className="text-slate-500">Hôm nay bạn chưa có ca làm việc.</p>
+        {loadError ? <p role="alert">{loadError}</p> : <p className="text-slate-500" role="status">
+          {shift === undefined ? 'Đang tải ca làm việc…' : 'Hôm nay bạn chưa có ca làm việc.'}
+        </p>}
       </div>
     </section>;
   }
@@ -152,7 +155,7 @@ export default function ShiftAttendance({ token }) {
           {working ? 'Tan ca' : ended || shift.clockOut ? 'Đã kết thúc' : canCheckIn ? 'Vào làm' : 'Chưa đến giờ'}
         </span>
       </button>
-      {error && <p role="alert" className="text-rose-600 text-sm">{error}</p>}
+      {(error || loadError) && <p role="alert" className="text-rose-600 text-sm">{error || loadError}</p>}
     </section>
 
     {/* Confirm Early Checkout Modal */}

@@ -58,44 +58,37 @@ class VetAccessTest extends IntegrationTestBase {
     }
 
     @Test
-    void vetAccessFollowsTheBookingLifecycle() {
+    void assignedCareWorkerCanReadCareNotesButCannotAccessMedicalRecordsOrReception() {
         Scenario s = newScenario("VETERINARIAN");
-        TestUser vet = s.staffUser();
-        UUID slot = s.slotIds().get(0);
+        String token = s.staffUser().token();
         insertRecord(s.petId());
-
         UUID bookingId = idOf(send(HttpMethod.POST, "/api/v1/bookings", s.customer().token(),
-                bookingBody(s.petId(), s.serviceId(), slot)));
-
-        // 1. Lịch mới đặt (PENDING): bác sĩ chưa được xem
-        assertThat(readRecords(vet.token(), s.petId()).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-
-        // 2. Lịch đã xác nhận: được xem, nhưng chưa được ghi
+                bookingBody(s.petId(), s.serviceId(), s.slotIds().getFirst())));
         assignReserved(bookingId, s.admin());
-        assertThat(readRecords(vet.token(), s.petId()).getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(writeRecord(vet.token(), s.petId()).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-
-        // 3. Lịch đang thực hiện: được ghi, tên bác sĩ tự điền theo tài khoản
-        jdbc.update("update time_slots set start_time = now() - interval '10 minutes', "
-                + "end_time = now() + interval '20 minutes' where id = ?", slot);
-        ResponseEntity<String> start = send(HttpMethod.POST, "/api/v1/bookings/" + bookingId + "/start",
-                s.admin().token(), null);
-        assertThat(start.getStatusCode()).as(start.getBody()).isEqualTo(HttpStatus.OK);
-
-        ResponseEntity<String> written = writeRecord(vet.token(), s.petId());
-        assertThat(written.getStatusCode()).as(written.getBody()).isEqualTo(HttpStatus.CREATED);
-        assertThat(json(written).path("data").path("vetName").asText()).isEqualTo(vet.fullName());
-
-        ResponseEntity<String> vaccinated = send(HttpMethod.POST, "/api/v1/medical/vaccinations",
-                vet.token(), Map.of("petId", s.petId().toString(), "vaccineName", "Rabies",
-                        "administeredDate", LocalDate.now().toString()));
-        assertThat(vaccinated.getStatusCode()).as(vaccinated.getBody()).isEqualTo(HttpStatus.CREATED);
-        assertThat(json(vaccinated).path("data").path("vetName").asText()).isEqualTo(vet.fullName());
-
-        // 4. Thú cưng khác không thuộc lịch hẹn của bác sĩ: không xem, không ghi
-        TestUser otherOwner = newUser("CUSTOMER");
-        UUID otherPet = createPet(otherOwner.token());
-        assertThat(readRecords(vet.token(), otherPet).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(writeRecord(vet.token(), otherPet).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        jdbc.update("update pets set notes = 'Sensitive paws' where id = ?", s.petId());
+        jdbc.update("update bookings set notes = 'Call after grooming' where id = ?", bookingId);
+        jdbc.update("update booking_items set notes = 'Short trim' where booking_id = ?", bookingId);
+        var queue = send(HttpMethod.GET, "/api/v1/bookings/queue/mine?date=" + s.date(), token, null);
+        assertThat(queue.getStatusCode()).as(queue.getBody()).isEqualTo(HttpStatus.OK);
+        var item = json(queue).at("/data/0");
+        assertThat(item.path("petNotes").asText()).isEqualTo("Sensitive paws");
+        assertThat(item.path("bookingNotes").asText()).isEqualTo("Call after grooming");
+        assertThat(item.path("itemNotes").asText()).isEqualTo("Short trim");
+        assertThat(readRecords(token, s.petId()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(writeRecord(token, s.petId()).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(send(HttpMethod.POST, "/api/v1/medical/vaccinations", token,
+                Map.of("petId", s.petId(), "vaccineName", "Rabies", "administeredDate", LocalDate.now().toString()))
+                .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        for (String path : java.util.List.of("/pets", "/invoices", "/bookings", "/bookings/queue?date=" + s.date())) {
+            assertThat(send(HttpMethod.GET, "/api/v1" + path, token, null).getStatusCode())
+                    .as(path).isEqualTo(HttpStatus.FORBIDDEN);
+        }
+        assertThat(send(HttpMethod.POST, "/api/v1/bookings/" + bookingId + "/mark-paid", token, null)
+                .getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        jdbc.update("insert into user_roles (user_id, role_id) select ?, id from roles where name='CUSTOMER'", s.staffUser().id());
+        assertThat(readRecords(token, s.petId()).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(send(HttpMethod.GET, "/api/v1/pets/" + s.petId(), token, null).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(readRecords(s.customer().token(), s.petId()).getBody()).contains("Viem da");
     }
 }
