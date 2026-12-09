@@ -148,11 +148,11 @@ public class BookingController {
     }
 
     @PostMapping("/{id}/report")
-    @PreAuthorize("hasAuthority('booking:report')")
+    @PreAuthorize("hasRole('CUSTOMER') and hasAuthority('booking:report')")
     public ResponseEntity<ApiResponse<BookingResponse>> report(
             @AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID id,
             @Valid @RequestBody ReportIssueRequest request) {
         return ResponseEntity.ok(ApiResponse.ok(
-                bookingService.reportIssue(id, request.message())));
+                bookingService.reportIssue(principal.getId(), id, request.message())));
     }
 }

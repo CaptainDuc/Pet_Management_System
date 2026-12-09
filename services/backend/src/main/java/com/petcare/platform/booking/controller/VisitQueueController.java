@@ -3,6 +3,7 @@ package com.petcare.platform.booking.controller;
 import com.petcare.platform.booking.dto.BookingResponse;
 import com.petcare.platform.booking.dto.CreateBookingRequest;
 import com.petcare.platform.booking.service.BookingService;
+import com.petcare.platform.booking.service.BookingMessages;
 import com.petcare.platform.booking.service.VisitQueue;
 import com.petcare.platform.common.dto.ApiResponse;
 import com.petcare.platform.common.security.UserPrincipal;
@@ -26,6 +27,26 @@ public class VisitQueueController {
     private static final String PERFORMER = "hasAnyRole('VETERINARIAN','STAFF') and hasAnyAuthority('booking:perform','booking:update')";
     private final VisitQueue queue;
     private final BookingService bookings;
+    private final BookingMessages messages;
+
+    @GetMapping("/messages")
+    @PreAuthorize(RECEPTION)
+    public ApiResponse<List<BookingMessages.ThreadSummary>> inbox(@RequestParam(defaultValue = "true") boolean unreadOnly) {
+        return ApiResponse.ok(messages.inbox(unreadOnly));
+    }
+
+    @GetMapping("/{id}/messages")
+    @PreAuthorize(RECEPTION)
+    public ApiResponse<List<BookingMessages.Message>> messages(@PathVariable UUID id) {
+        return ApiResponse.ok(messages.thread(id));
+    }
+
+    @PostMapping("/{id}/messages/{throughId}/read")
+    @PreAuthorize(RECEPTION)
+    public ApiResponse<Void> markMessagesRead(@PathVariable UUID id, @PathVariable long throughId) {
+        messages.markRead(id, throughId);
+        return ApiResponse.ok(null);
+    }
 
     public record Contact(@NotBlank String contact) {}
     public record Slot(@NotNull UUID slotId) {}
@@ -64,6 +85,13 @@ public class VisitQueueController {
     public ApiResponse<List<VisitQueue.Visit>> assigned(@AuthenticationPrincipal UserPrincipal user,
                                                         @RequestParam LocalDate date) {
         return ApiResponse.ok(queue.list(date, user.getId(), false));
+    }
+
+    @GetMapping("/{id}/{itemId}/previous-care")
+    @PreAuthorize(PERFORMER)
+    public ApiResponse<List<VisitQueue.PreviousService>> previousCare(@AuthenticationPrincipal UserPrincipal user,
+            @PathVariable UUID id, @PathVariable UUID itemId) {
+        return ApiResponse.ok(queue.previousCare(user.getId(), id, itemId));
     }
 
     @PostMapping("/client-pets")

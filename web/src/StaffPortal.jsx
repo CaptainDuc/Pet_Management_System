@@ -90,7 +90,6 @@ const ROLE_CONFIGS = {
       { id: 'promotions', label: 'Khuyến mãi' },
       { id: 'rbac', label: 'Vai trò & quyền' },
       { id: 'audit', label: 'Nhật ký kiểm toán' },
-      { id: 'system', label: 'Hệ thống & AI' },
       { id: 'profile', label: 'Hồ sơ Quản trị' }
     ]
   }

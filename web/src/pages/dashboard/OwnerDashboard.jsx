@@ -74,8 +74,7 @@ export default function OwnerDashboard({
       description: service.description || '',
       basePrice: service.basePrice ?? '',
       durationMinutes: service.durationMinutes || 30,
-      includedServiceIds: service.includedServiceIds || [],
-      requiresVeterinarian: Boolean(service.requiresVeterinarian)
+      includedServiceIds: service.includedServiceIds || []
     } : { name: '', categoryId: '', description: '', basePrice: '', durationMinutes: 30, includedServiceIds: [] });
     setServiceError('');
     setServiceModalOpen(true);
@@ -101,8 +100,7 @@ export default function OwnerDashboard({
         description: serviceForm.description.trim() || null,
         basePrice,
         durationMinutes,
-        includedServiceIds: comboCategory(serviceForm.categoryId) ? serviceForm.includedServiceIds : [],
-        requiresVeterinarian: Boolean(serviceForm.requiresVeterinarian)
+        includedServiceIds: comboCategory(serviceForm.categoryId) ? serviceForm.includedServiceIds : []
       };
       await request(editingService ? `/services/${editingService.id}` : '/services', {
         method: editingService ? 'PUT' : 'POST',
@@ -258,7 +256,6 @@ export default function OwnerDashboard({
                 </label>)}
               </fieldset>}
               <Input label="Mô tả" value={serviceForm.description} onChange={e => setServiceForm({ ...serviceForm, description: e.target.value })} fullWidth />
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(serviceForm.requiresVeterinarian)} onChange={e => setServiceForm({ ...serviceForm, requiresVeterinarian: e.target.checked })} />Dịch vụ cần bác sĩ thú y thực hiện</label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input label="Giá (VNĐ)" type="number" min="0" step="1000" value={serviceForm.basePrice} onChange={e => setServiceForm({ ...serviceForm, basePrice: e.target.value })} required fullWidth />
                 <Input label="Thời lượng (phút)" type="number" min="15" max="210" step="15" value={serviceForm.durationMinutes} onChange={e => setServiceForm({ ...serviceForm, durationMinutes: e.target.value })} required fullWidth />

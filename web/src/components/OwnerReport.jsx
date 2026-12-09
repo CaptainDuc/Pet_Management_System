@@ -26,7 +26,7 @@ export default function OwnerReport({ token }) {
 
   const monthLabel = report && report.month.split('-').reverse().join('/');
   const metrics = report && [
-    ['Doanh thu đã thu', money.format(report.totalRevenue), `${number.format(report.paidBookings)} lịch đã thanh toán trong tháng, tính theo ngày thu tiền.`],
+    ['Giá trị các lịch đã thanh toán đủ', money.format(report.totalRevenue), `${number.format(report.paidBookings)} lịch, tính theo ngày thanh toán đủ trong tháng.`],
     ['Lịch hẹn tạo mới', number.format(report.totalBookings), 'Tính theo ngày tạo, bao gồm cả lịch sau đó đã hủy.'],
     ['Lượt đã hoàn tất', number.format(report.completedBookings), 'Tính theo ngày chuyển lịch sang trạng thái hoàn tất.'],
   ];

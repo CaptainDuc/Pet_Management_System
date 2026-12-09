@@ -76,6 +76,7 @@ async function listAll(endpoint, token) {
 }
 
 export const clinicApi = {
+  auditPage: (page, dateTo, token) => request('/audit' + query({ page, size: 30, dateTo }), { token }),
   bookingChat: (token, body) => request('/ai/booking-chat', { token, method: 'POST', body }),
   getBookingChat: (id, token) => request(`/ai/booking-chat/${id}`, { token }),
   paymentReviews: token => request('/bookings/payment-reviews', { token }),
@@ -106,6 +107,10 @@ export const clinicApi = {
     return request('/bookings/queue/pending', { token });
   },
 
+  receptionInbox: (unreadOnly, token) => request('/bookings/queue/messages' + query({ unreadOnly }), { token }),
+  receptionMessages: (id, token) => request(`/bookings/queue/${id}/messages`, { token }),
+  markMessagesRead: (id, throughId, token) => request(`/bookings/queue/${id}/messages/${throughId}/read`, { method: 'POST', token }),
+
   assignmentOptions(visit, token) {
     return request(`/bookings/queue/${visit.bookingId}/${visit.itemId}/candidates`, { token });
   },
@@ -118,6 +123,10 @@ export const clinicApi = {
 
   visitQueue(date, mine, token) {
     return request(`/bookings/queue${mine ? '/mine' : ''}${query({ date })}`, { token });
+  },
+
+  previousCare(bookingId, itemId, token) {
+    return request(`/bookings/queue/${bookingId}/${itemId}/previous-care`, { token });
   },
 
   findClientPets(contact, token) {

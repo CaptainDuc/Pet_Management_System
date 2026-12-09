@@ -3,13 +3,13 @@ import {
   Users,
   Shield,
   RefreshCw,
-  AlertTriangle,
   Search,
   Plus,
   Activity,
 } from "lucide-react";
 import { Card, Button, Badge, Input, Select, Table } from '../../design-system/components';
 
+import { clinicApi } from '../../api/clinic';
 import PromotionsManager from '../../components/PromotionsManager';
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
@@ -44,11 +44,6 @@ export default function AdminDashboard({
   const [selectedRoleForPerm, setSelectedRoleForPerm] = useState("");
   const [selectedPermsForRole, setSelectedPermsForRole] = useState([]);
   const [newRole, setNewRole] = useState({ name: "", description: "" });
-
-  // Audit state
-  const [auditLogs, setAuditLogs] = useState([]);
-  const [auditLoading, setAuditLoading] = useState(false);
-  const [auditError, setAuditError] = useState('');
 
   const fetchUsers = async () => {
     if (!token) return;
@@ -194,29 +189,6 @@ export default function AdminDashboard({
     }
   };
 
-  const fetchAudit = async () => {
-    if (!token) return;
-    setAuditLoading(true);
-    setAuditError('');
-    try {
-      const res = await fetch(`${API_BASE}/audit?page=0&size=30`, {
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-      const data = await res.json();
-      if (onApiLog) onApiLog({ status: res.status, data });
-      if (!res.ok || !data?.data?.content) throw new Error(data?.message || 'Không tải được nhật ký.');
-      setAuditLogs(data.data.content);
-    } catch (err) {
-      setAuditLogs([]);
-      setAuditError(err.message || 'Không tải được nhật ký.');
-    } finally {
-      setAuditLoading(false);
-    }
-  };
-
   useEffect(() => {
     if (activeTab === "users") {
       fetchUsers();
@@ -224,8 +196,6 @@ export default function AdminDashboard({
     } else if (activeTab === "rbac") {
       fetchRoles();
       fetchPermissions();
-    } else if (activeTab === "audit") {
-      fetchAudit();
     }
   }, [activeTab, token]);
 
@@ -480,73 +450,7 @@ export default function AdminDashboard({
         </div>
       )}
 
-      {/* TAB 3: NHẬT KÝ KIỂM TOÁN AUDIT */}
-      {activeTab === "audit" && (
-        <div className="space-y-6">
-          <Card variant="outlined" padding="md" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <Card.Header className="flex items-center space-x-2">
-              <span className="w-8 h-8 rounded-xl bg-[var(--color-role-admin-bg)] text-[var(--color-role-admin-text)] flex items-center justify-center font-bold">
-                <Activity size={18} />
-              </span>
-              <div>
-                <Card.Title className="text-lg font-bold text-[var(--color-fg-primary)]">
-                  Nhật ký Kiểm toán Toàn diện (Audit Logs)
-                </Card.Title>
-                <Card.Description className="text-xs text-[var(--color-fg-tertiary)] mt-1">
-                  Lịch sử theo dõi mọi hành vi bảo mật, đăng nhập, khóa tài khoản
-                  và phân quyền
-                </Card.Description>
-              </div>
-            </Card.Header>
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${auditLoading ? "animate-spin" : ""}`} />}
-              onClick={fetchAudit}
-            >
-              Tải lại
-            </Button>
-          </Card>
-
-          {auditError && <p role="alert" className="pc-notice">{auditError}<button className="pc-text-button" onClick={fetchAudit}>Thử lại</button></p>}
-
-          <Table
-            columns={[
-              { key: 'createdAt', header: 'Thời gian', width: '180px', render: (_, row) => row.createdAt ? new Date(row.createdAt).toLocaleString("vi-VN") : "Vừa xong" },
-              { key: 'action', header: 'Thao tác', width: '150px', render: (_, row) => <Badge variant="primary" size="xs" className="font-mono">{row.action}</Badge> },
-              { key: 'entityType', header: 'Đối tượng', width: '120px' },
-              { key: 'userId', header: 'Người thực hiện', width: '180px', render: (_, row) => `User: ${row.userId?.slice(0, 8)}...` },
-              { key: 'newValue', header: 'Dữ liệu ghi nhận', render: (_, row) => row.newValue ? <span className="font-mono text-[11px] text-slate-500 max-w-xs truncate block">{JSON.stringify(row.newValue)}</span> : <span className="text-slate-500 font-mono text-[11px]">Thành công</span> },
-            ]}
-            data={auditLogs}
-            keyField="id"
-            striped
-            hoverable
-            loading={auditLoading}
-            emptyMessage={auditLoading ? "Đang tải dữ liệu..." : auditError ? "Không tải được nhật ký." : "Chưa có bản ghi mới."}
-            className="table-wrapper"
-          />
-        </div>
-      )}
-
-      {/* TAB 4: GIÁM SÁT HỆ THỐNG */}
-      {activeTab === "system" && (
-        <Card variant="outlined" padding="lg" className="max-w-3xl">
-          <Card.Header className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
-              <AlertTriangle size={20} />
-            </span>
-            <div>
-              <Card.Title className="text-lg font-bold text-[var(--color-fg-primary)]">Giám sát hệ thống</Card.Title>
-              <Card.Description className="mt-1 text-sm text-[var(--color-fg-tertiary)]">Chưa kết nối nguồn health-check trực tiếp.</Card.Description>
-            </div>
-          </Card.Header>
-          <p className="mt-4 text-sm leading-6 text-slate-600">
-            Màn hình này hiện chưa đọc trạng thái từ backend, payment, notification hay AI services.
-            Vì vậy hệ thống không hiển thị trạng thái ONLINE hoặc số liệu tài nguyên giả lập.
-          </p>
-        </Card>
-      )}
+      {activeTab === "audit" && <AdminAudit key={token} token={token} />}
 
       {/* TAB: QUẢN LÝ MÃ GIẢM GIÁ */}
       {activeTab === 'promotions' && (
@@ -554,4 +458,81 @@ export default function AdminDashboard({
       )}
     </div>
   );
+}
+
+function AdminAudit({ token }) {
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [nextPage, setNextPage] = useState(null);
+  const [auditLoading, setAuditLoading] = useState(true);
+  const [auditError, setAuditError] = useState('');
+  const [request, setRequest] = useState({ page: 0 });
+
+  function load(page) {
+    setAuditLoading(true);
+    setAuditError('');
+    setRequest({ page, dateTo: page > 0 ? auditLogs[0]?.createdAt : undefined });
+  }
+
+  useEffect(() => {
+    let active = true;
+    clinicApi.auditPage(request.page, request.dateTo, token)
+      .then(result => {
+        if (!active) return;
+        if (!Array.isArray(result?.content)) throw new Error('Không tải được nhật ký.');
+        setAuditLogs(rows => request.page === 0 ? result.content : [...rows, ...result.content]);
+        setNextPage(result.last ? null : result.page + 1);
+      })
+      .catch(() => { if (active) setAuditError('Không tải được nhật ký.'); })
+      .finally(() => { if (active) setAuditLoading(false); });
+    return () => { active = false; };
+  }, [token, request]);
+
+  return <div className="space-y-6">
+    <Card variant="outlined" padding="md" className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <Card.Header className="flex items-center space-x-2">
+        <span className="w-8 h-8 rounded-xl bg-[var(--color-role-admin-bg)] text-[var(--color-role-admin-text)] flex items-center justify-center font-bold">
+          <Activity size={18} />
+        </span>
+        <div>
+          <Card.Title className="text-lg font-bold text-[var(--color-fg-primary)]">
+            Nhật ký Kiểm toán Toàn diện (Audit Logs)
+          </Card.Title>
+          <Card.Description className="text-xs text-[var(--color-fg-tertiary)] mt-1">
+            Lịch sử theo dõi mọi hành vi bảo mật, đăng nhập, khóa tài khoản
+            và phân quyền
+          </Card.Description>
+        </div>
+      </Card.Header>
+      <Button
+        variant="ghost"
+        size="sm"
+        leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${auditLoading ? "animate-spin" : ""}`} />}
+        disabled={auditLoading}
+        onClick={() => load(0)}
+      >
+        Tải lại
+      </Button>
+    </Card>
+
+    {auditError && <p role="alert" className="pc-notice">{auditError}<button className="pc-text-button" onClick={() => load(request.page)}>Thử lại</button></p>}
+
+    <Table
+      columns={[
+        { key: 'createdAt', header: 'Thời gian', width: '180px', render: (_, row) => row.createdAt ? new Date(row.createdAt).toLocaleString("vi-VN") : "Vừa xong" },
+        { key: 'action', header: 'Thao tác', width: '150px', render: (_, row) => <Badge variant="primary" size="xs" className="font-mono">{row.action}</Badge> },
+        { key: 'entityType', header: 'Đối tượng', width: '120px' },
+        { key: 'userId', header: 'Người thực hiện', width: '180px', render: (_, row) => `User: ${row.userId?.slice(0, 8)}...` },
+        { key: 'newValue', header: 'Dữ liệu ghi nhận', render: (_, row) => row.newValue ? <span className="font-mono text-[11px] text-slate-500 max-w-xs truncate block">{JSON.stringify(row.newValue)}</span> : <span className="text-slate-500 font-mono text-[11px]">Thành công</span> },
+      ]}
+      data={auditLogs}
+      keyField="id"
+      striped
+      hoverable
+      loading={auditLoading && !auditLogs.length}
+      emptyMessage={auditLoading ? "Đang tải dữ liệu..." : auditError ? "Không tải được nhật ký." : "Chưa có bản ghi mới."}
+      className="table-wrapper"
+    />
+    {nextPage !== null && !auditError && <Button variant="outline" size="sm" disabled={auditLoading}
+      onClick={() => load(nextPage)}>{auditLoading ? 'Đang tải…' : 'Xem thêm'}</Button>}
+  </div>;
 }

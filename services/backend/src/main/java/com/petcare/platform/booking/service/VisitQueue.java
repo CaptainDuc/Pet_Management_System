@@ -1,5 +1,6 @@
 package com.petcare.platform.booking.service;
 
+import com.petcare.platform.common.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,41 @@ public class VisitQueue {
     public record ClientPet(UUID customerId, String customerName, UUID id, String name, String species) {}
     public record Client(UUID id, String fullName, String phone, String email, String tier,
                          java.math.BigDecimal totalSpent, String pets) {}
+
+    public record PreviousService(UUID itemId, String serviceName, Instant visitAt, String careResult) {}
+    private record AssignedVisit(UUID petId, UUID customerId, Instant visitStart) {}
+
+    public List<PreviousService> previousCare(UUID userId, UUID bookingId, UUID itemId) {
+        var visit = jdbc.sql("""
+                select b.pet_id, b.customer_id,
+                    (select min(t.start_time) from booking_items sibling join time_slots t on t.id=sibling.time_slot_id
+                     where sibling.booking_id=b.id) as visit_start
+                from bookings b join booking_items i on i.booking_id=b.id
+                join staff s on s.id=i.staff_id and s.is_active
+                where b.id=? and i.id=? and s.user_id=? and i.time_slot_id is not null
+                  and i.status not in ('CANCELLED','NO_SHOW') and b.status not in ('CANCELLED','NO_SHOW')
+                """).params(bookingId, itemId, userId).query(AssignedVisit.class).optional()
+                .orElseThrow(() -> new ResourceNotFoundException("Assigned visit", itemId));
+
+        return jdbc.sql("""
+                with completed as (
+                    select i.id as item_id, b.id as booking_id, i.service_id,
+                           coalesce(i.completed_at, t.start_time) as visit_at, i.care_result
+                    from bookings b join booking_items i on i.booking_id=b.id
+                    left join time_slots t on t.id=i.time_slot_id
+                    where b.pet_id=? and b.customer_id=? and b.id<>?
+                      and b.status='COMPLETED' and i.status='COMPLETED'
+                ), previous as (
+                    select booking_id from completed group by booking_id
+                    having max(visit_at) <= ? and max(visit_at) <= ?
+                    order by max(visit_at) desc, booking_id limit 1
+                )
+                select c.item_id, svc.name as service_name, c.visit_at, c.care_result
+                from completed c join previous p on p.booking_id=c.booking_id join services svc on svc.id=c.service_id
+                order by c.visit_at, c.item_id
+                """).params(visit.petId(), visit.customerId(), bookingId, Timestamp.from(visit.visitStart()), Timestamp.from(clock.instant()))
+                .query(PreviousService.class).list();
+    }
 
     public List<Client> clients(String search) {
         return jdbc.sql("""

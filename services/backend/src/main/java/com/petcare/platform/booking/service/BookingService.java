@@ -98,6 +98,7 @@ public class BookingService {
     private final PromotionRepository promotionRepository;
     private final LoyaltyService loyaltyService;
     private final BookingPaymentLedger paymentLedger;
+    private final BookingMessages bookingMessages;
     private final com.petcare.platform.servicecatalog.service.CatalogService catalogService;
 
     private record PlannedItem(CareService service, UUID slotId, List<UUID> reservedSlots, UUID staffId, UUID preference, String notes) {}
@@ -496,18 +497,11 @@ public class BookingService {
     }
 
     @Transactional
-    public BookingResponse reportIssue(UUID id, String message) {
-        if (message == null || message.isBlank()) {
-            throw new BusinessException("Vui lòng nhập nội dung cần báo cho khách hàng");
-        }
-        Booking booking = bookingRepository.findByIdForUpdate(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Booking", id));
-        booking.setStaffNote(message.trim());
-        booking.setStaffNoteAt(clock.instant());
-        bookingRepository.save(booking);
-        BookingResponse response = toResponses(List.of(booking)).get(0);
-        recordEvent(response, RabbitMQQueues.BOOKING_ISSUE, message.trim());
-        return response;
+    public BookingResponse reportIssue(UUID customerId, UUID id, String message) {
+        Booking booking = lockVisit(id);
+        if (!booking.getCustomerId().equals(customerId)) throw new AccessDeniedException("Access denied");
+        bookingMessages.append(id, message.strip());
+        return toResponses(List.of(booking)).get(0);
     }
 
     private boolean applyPayment(Booking booking, UUID actorId, String method,

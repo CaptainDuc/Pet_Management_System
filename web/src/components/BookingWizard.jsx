@@ -23,7 +23,10 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
   const [preference, setPreference] = useState('');
   const [slot, setSlot] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [slotLoadFailed, setSlotLoadFailed] = useState(false);
   const [doctorsLoading, setDoctorsLoading] = useState(false);
+  const [doctorsLoadFailed, setDoctorsLoadFailed] = useState(false);
+  const [doctorsRetry, setDoctorsRetry] = useState(0);
   const [availableDoctors, setAvailableDoctors] = useState([]);
   const [retry, setRetry] = useState(0);
   const [error, setError] = useState('');
@@ -91,14 +94,15 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
     setSlots([]);
     setPreference('');
     setAvailableDoctors([]);
+    setSlotLoadFailed(false);
+    setLoading(Boolean(serviceId && date && petId));
     if (!serviceId || !date || !petId) return;
     let alive = true;
-    setLoading(true);
     clinicApi.availableSlots({ date, serviceIds: serviceId, petId }, token).then(data => {
       if (alive) setSlots((data?.staff || []).flatMap(group => (group.slots || [])
         .filter(item => item.available && new Date(item.startTime) > new Date())
         .map(item => ({ ...item, branchId: item.branchId || group.branchId, branchName: item.branchName || group.branchName, staffId: group.staffId, staffName: group.staffName }))));
-    }).catch(err => { if (alive) setError(err.message); })
+    }).catch(() => { if (alive) setSlotLoadFailed(true); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [date, serviceId, petId, token, retry]);
@@ -107,6 +111,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
   useEffect(() => {
     setAvailableDoctors([]);
     setPreference('');
+    setDoctorsLoadFailed(false);
     if (!slot || !serviceId) return;
     let alive = true;
     setDoctorsLoading(true);
@@ -114,10 +119,10 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
     const slotEnd = new Date(slot.endTime).toISOString();
     clinicApi.availableDoctors({ date, slotStart, slotEnd, serviceIds: serviceId, petId }, token).then(data => {
       if (alive) setAvailableDoctors(data || []);
-    }).catch(err => { if (alive) setError(err.message); })
+    }).catch(() => { if (alive) setDoctorsLoadFailed(true); })
       .finally(() => { if (alive) setDoctorsLoading(false); });
     return () => { alive = false; };
-  }, [slot && slotGroupKey(slot), serviceId, petId, date, token]);
+  }, [slot && slotGroupKey(slot), serviceId, petId, date, token, doctorsRetry]);
 
   async function applyPromotion(selectedCode = code) {
     if (!selectedCode.trim() || checking) return;
@@ -195,7 +200,18 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
       {step === 1 && <>
         <p className="pc-muted">{pet?.name} · {service?.name} · {service?.durationMinutes} phút</p>
         <label className="pc-field">Ngày bạn muốn đến<input type="date" name="bookingDate" disabled={Boolean(walkInCustomerId)} min={localDate()} required value={date} onChange={event => { setError(''); setDate(event.target.value); }} /></label>
-        <div><p className="pc-field mb-3">Chọn giờ phù hợp · 08:00–11:30, 13:00–16:30</p>{loading ? <p className="pc-muted" role="status">Đang tìm khung giờ trống...</p> : times.length === 0 ? <div className="pc-empty"><CalendarDays /><h3>Ngày này chưa có giờ trống</h3><p>Bạn thử chọn ngày khác hoặc liên hệ studio để hỏi giờ chăm sóc.</p>{!walkInCustomerId && date === localDate() && <button type="button" className="pc-text-button" onClick={() => { const next = new Date(); next.setDate(next.getDate() + 1); setDate(localDate(next)); }}>Xem giờ sáng mai</button>}<button type="button" className="pc-text-button" onClick={() => setRetry(value => value + 1)}><RefreshCw size={15} />Tải lại khung giờ</button></div> : <div className="pc-slot-grid">{times.map(item => <button type="button" key={item.slotId} className="pc-choice" aria-pressed={walkInCustomerId ? slot?.slotId === item.slotId : Boolean(sameTime(slot, item))} onClick={() => { setPreference(''); setSlot(item); }}>{formatTime(item.startTime)} – {formatTime(item.endTime)}{item.branchName && <small>{item.branchName}</small>}{walkInCustomerId && item.staffName && <small>{item.staffName}</small>}</button>)}</div>}</div>
+        <div>
+          <p className="pc-field mb-3">Chọn giờ phù hợp · 08:00–11:30, 13:00–16:30</p>
+          {!date ? <p className="pc-muted">Chọn ngày để xem giờ trống.</p>
+            : loading ? <p className="pc-muted" role="status">Đang tìm khung giờ trống...</p>
+            : !times.length ? <div className={slotLoadFailed ? 'pc-notice' : 'pc-empty'}>
+              {slotLoadFailed ? <p role="alert">Chưa tải được khung giờ trống.</p> : <>
+                <CalendarDays /><h3>Ngày này chưa có giờ trống</h3><p>Bạn thử chọn ngày khác hoặc liên hệ studio để hỏi giờ chăm sóc.</p>
+                {!walkInCustomerId && date === localDate() && <button type="button" className="pc-text-button" onClick={() => { const next = new Date(); next.setDate(next.getDate() + 1); setDate(localDate(next)); }}>Xem giờ sáng mai</button>}
+              </>}
+              <button type="button" className="pc-text-button" onClick={() => setRetry(value => value + 1)}><RefreshCw size={15} />Tải lại khung giờ</button>
+            </div> : <div className="pc-slot-grid">{times.map(item => <button type="button" key={item.slotId} className="pc-choice" aria-pressed={walkInCustomerId ? slot?.slotId === item.slotId : Boolean(sameTime(slot, item))} onClick={() => { setPreference(''); setSlot(item); }}>{formatTime(item.startTime)} – {formatTime(item.endTime)}{item.branchName && <small>{item.branchName}</small>}{walkInCustomerId && item.staffName && <small>{item.staffName}</small>}</button>)}</div>}
+        </div>
 
         {!walkInCustomerId && slot && (
           <div className="mt-4">
@@ -205,6 +221,11 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
             </p>
             {doctorsLoading ? (
               <p className="pc-muted" role="status">Đang tìm người phụ trách khả dụng...</p>
+            ) : doctorsLoadFailed ? (
+              <div className="pc-notice">
+                <p role="alert">Chưa tải được danh sách người phụ trách. Bạn vẫn có thể tiếp tục để studio sắp xếp.</p>
+                <button type="button" className="pc-text-button" onClick={() => setDoctorsRetry(value => value + 1)}>Tải lại danh sách</button>
+              </div>
             ) : availableDoctors.length === 0 ? (
               <div className="pc-empty pc-empty--small">
                 <UserCheck size={24} className="text-slate-300" />

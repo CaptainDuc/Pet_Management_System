@@ -3,7 +3,7 @@ import { Alert, AppState, BackHandler, Linking, Pressable, RefreshControl, Text,
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import api, { rows } from '../../src/api/client';
 import { C, S, dateLabel, localDate, money } from '../../src/theme';
-import { Badge, Button, Choice, Message, Page } from '../../src/ui';
+import { Badge, Button, Choice, Field, Message, Page } from '../../src/ui';
 import { appointmentProgressLabel } from '../../../web/src/components/appointmentProgress';
 import { studioPhone, studioPhoneUrl } from '../../../web/src/utils/studioContact';
 import { paymentStatusLabel } from '../../src/petPresentation';
@@ -13,6 +13,33 @@ import { appointmentSection, appointmentTimeRange, canChangeAppointment, canChan
 
 const hour = value => new Date(value).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
 const when = (start, end) => `${dateLabel(start)}${end ? ` – ${localDate(new Date(start)) === localDate(new Date(end)) ? hour(end) : dateLabel(end)}` : ''}`;
+
+function MessageReception({ bookingId }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  async function send() {
+    if (busy || !text.trim()) return;
+    setBusy(true); setError('');
+    try {
+      await api.post(`/bookings/${bookingId}/report`, { message: text.trim() });
+      setText(''); setOpen(false); setSent(true);
+    } catch (err) { setError(err.message || 'Chưa gửi được lời nhắn. Vui lòng thử lại.'); }
+    finally { setBusy(false); }
+  }
+  if (!open) return <>
+    <Button title="Nhắn lễ tân" secondary icon="chatbubble-outline" onPress={() => { setSent(false); setOpen(true); }} />
+    {sent && <Text accessibilityLiveRegion="polite" style={S.body}>Đã gửi lời nhắn đến lễ tân.</Text>}
+  </>;
+  return <>
+    <Field label="Lời nhắn cho lễ tân" value={text} onChangeText={setText} multiline maxLength={2000} editable={!busy} />
+    {error ? <Text accessibilityRole="alert" style={S.error}>{error}</Text> : null}
+    <Button title={busy ? 'Đang gửi…' : 'Gửi lời nhắn'} disabled={busy || !text.trim()} onPress={send} />
+    <Button title="Để sau" secondary disabled={busy} onPress={() => { setError(''); setOpen(false); }} />
+  </>;
+}
 
 export default function Appointments() {
   const { createdBookingId, appointmentId } = useLocalSearchParams();
@@ -167,6 +194,7 @@ export default function Appointments() {
       </> : null}
       {canChangeAppointment(selected, now) ? <Button title="Hủy lịch" secondary disabled={busy} onPress={() => cancel(selected)} /> : null}
       {['PENDING', 'CONFIRMED'].includes(selected.status) && !canChangeAppointment(selected, now) ? <Text style={S.body}>Cần thay đổi trong vòng 30 phút trước giờ hẹn hoặc khi bé đã được tiếp đón? Vui lòng liên hệ lễ tân.</Text> : null}
+      <MessageReception key={`message-${selected.id}`} bookingId={selected.id} />
       <Button title={`Gọi lễ tân · ${studioPhone}`} icon="call-outline" secondary onPress={() =>
         Linking.openURL(studioPhoneUrl).catch(() => Alert.alert('Chưa mở được trình gọi điện', `Bạn có thể gọi lễ tân theo số ${studioPhone}.`))} />
       {['UNPAID', 'PARTIALLY_PAID'].includes(selected.paymentStatus) && !selected.payment?.reviewRequired && !['CANCELLED', 'NO_SHOW'].includes(selected.status) ? <Button title="Thanh toán VietQR" onPress={() => router.push({ pathname: '/(customer)/payment', params: { bookingId: selected.id } })} /> : null}

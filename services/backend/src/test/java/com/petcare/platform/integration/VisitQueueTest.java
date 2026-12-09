@@ -11,6 +11,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,6 +29,50 @@ class VisitQueueTest extends IntegrationTestBase {
         var result = send(method, path, user.token(), body);
         assertThat(result.getStatusCode()).as(result.getBody()).isEqualTo(expected);
         return json(result).path("data");
+    }
+
+    @Test
+    void receptionReadsOnlyMessagesDisplayedForOneBooking() {
+        Scenario a = newScenario("VETERINARIAN");
+        Scenario b = newScenario("VETERINARIAN");
+        TestUser front = newUser("STAFF");
+        String root = "/api/v1/bookings/";
+        UUID first = idOf(send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(),
+                bookingBody(a.petId(), a.serviceId(), a.slotIds().getFirst())));
+        UUID other = idOf(send(HttpMethod.POST, "/api/v1/bookings", b.customer().token(),
+                bookingBody(b.petId(), b.serviceId(), b.slotIds().getFirst())));
+        jdbc.update("update bookings set staff_note='Ghi chú studio' where id=?", first);
+        String thread = QUEUE + "/" + first + "/messages";
+        call(HttpMethod.POST, root + first + "/report", b.customer(), Map.of("message", "Sai lịch"), HttpStatus.FORBIDDEN);
+        call(HttpMethod.GET, QUEUE + "/messages", a.customer(), null, HttpStatus.FORBIDDEN);
+        call(HttpMethod.GET, thread, a.staffUser(), null, HttpStatus.FORBIDDEN);
+        CompletableFuture.allOf(
+                CompletableFuture.runAsync(() -> call(HttpMethod.POST, root + first + "/report", a.customer(),
+                        Map.of("message", "Tin đầu"), HttpStatus.OK)),
+                CompletableFuture.runAsync(() -> call(HttpMethod.POST, root + other + "/report", b.customer(),
+                        Map.of("message", "Tôi đã đến"), HttpStatus.OK))).join();
+        assertThat(call(HttpMethod.POST, root + first + "/report", a.customer(), Map.of("message", "Tin thứ hai"),
+                HttpStatus.OK).path("staffNote").asText()).isEqualTo("Ghi chú studio");
+        var inbox = call(HttpMethod.GET, QUEUE + "/messages", front, null, HttpStatus.OK);
+        assertThat(inbox).hasSize(2);
+        assertThat(inbox.at("/0/bookingId").asText()).isEqualTo(first.toString());
+        assertThat(inbox.at("/0/unreadCount").asInt()).isEqualTo(2);
+        assertThat(inbox.at("/0/latestMessage").asText()).isEqualTo("Tin thứ hai");
+        var messages = call(HttpMethod.GET, thread, front, null, HttpStatus.OK);
+        assertThat(messages.at("/0/message").asText()).isEqualTo("Tin đầu");
+        assertThat(messages.at("/1/message").asText()).isEqualTo("Tin thứ hai");
+        String ack = thread + "/" + messages.at("/1/id").asLong() + "/read";
+        call(HttpMethod.POST, root + first + "/report", a.customer(), Map.of("message", "Tin mới đến"), HttpStatus.OK);
+        call(HttpMethod.POST, ack, a.customer(), null, HttpStatus.FORBIDDEN);
+        call(HttpMethod.POST, ack, front, null, HttpStatus.OK);
+        call(HttpMethod.POST, ack, front, null, HttpStatus.OK);
+        inbox = call(HttpMethod.GET, QUEUE + "/messages", front, null, HttpStatus.OK);
+        assertThat(inbox.at("/0/unreadCount").asInt()).isOne();
+        assertThat(inbox.at("/1/unreadCount").asInt()).isOne();
+        call(HttpMethod.POST, thread + "/" + inbox.at("/0/latestId").asLong() + "/read", front, null, HttpStatus.OK);
+        assertThat(call(HttpMethod.GET, QUEUE + "/messages", front, null, HttpStatus.OK)).hasSize(1);
+        assertThat(call(HttpMethod.GET, QUEUE + "/messages?unreadOnly=false", front, null, HttpStatus.OK)).hasSize(2);
+        assertThat(call(HttpMethod.GET, thread, front, null, HttpStatus.OK)).hasSize(3);
     }
 
     @Test
@@ -89,6 +134,51 @@ class VisitQueueTest extends IntegrationTestBase {
                 + "and to_status='COMPLETED'", Long.class, UUID.fromString(id))).isOne();
         assertThat(call(HttpMethod.GET, history, s.customer(), null, HttpStatus.OK)).hasSize(2)
                 .anyMatch(row -> row.path("careResult").asText("").isEmpty());
+    }
+
+    @Test
+    void assignedWorkerSeesOnlyThePreviousCompletedVisitOfThisPet() {
+        Scenario s = newScenario("VETERINARIAN");
+        Scenario other = newScenario("STAFF");
+        UUID current = idOf(send(HttpMethod.POST, "/api/v1/bookings", s.customer().token(),
+                Map.of("petId", s.petId(), "items", List.of(Map.of("serviceId", s.serviceId(),
+                        "timeSlotId", s.slotIds().getFirst(), "preferredStaffId", s.staffId())))));
+        assignReserved(current, s.admin());
+        UUID item = jdbc.queryForObject("select id from booking_items where booking_id=?", UUID.class, current);
+        String path = QUEUE + "/" + current + "/" + item + "/previous-care";
+        assertThat(call(HttpMethod.GET, path, s.staffUser(), null, HttpStatus.OK)).isEmpty();
+        call(HttpMethod.GET, path, s.customer(), null, HttpStatus.FORBIDDEN);
+        call(HttpMethod.GET, path, other.staffUser(), null, HttpStatus.NOT_FOUND);
+
+        pastCare(s, 7, "Lần cũ hơn");
+        UUID previous = pastCare(s, 2, "Sấy nhẹ cho bé");
+        jdbc.update("""
+                insert into booking_items(booking_id, service_id, unit_price, status, completed_at)
+                values (?, ?, 10000, 'COMPLETED', now()-interval '2 days'+interval '30 minutes')
+                """, previous, other.serviceId());
+        pastCare(other, 1, "Ghi chú của bé khác");
+        pastCare(s, -5, "Sau lịch đang xem");
+        var entries = call(HttpMethod.GET, path, s.staffUser(), null, HttpStatus.OK);
+        assertThat(entries).hasSize(2);
+        assertThat(entries.at("/0/careResult").asText()).isEqualTo("Sấy nhẹ cho bé");
+        assertThat(entries.at("/0/visitAt").asText()).isNotBlank();
+        assertThat(entries.at("/1/serviceName").asText()).isNotBlank();
+        assertThat(entries.at("/1/careResult").asText("")).isEmpty();
+
+        jdbc.update("update booking_items set staff_id=? where id=?", other.staffId(), item);
+        call(HttpMethod.GET, path, s.staffUser(), null, HttpStatus.NOT_FOUND);
+        assertThat(call(HttpMethod.GET, path, other.staffUser(), null, HttpStatus.OK)).hasSize(2);
+    }
+
+    private UUID pastCare(Scenario s, int daysAgo, String result) {
+        UUID booking = UUID.randomUUID();
+        jdbc.update("insert into bookings(id, pet_id, customer_id, status) values (?,?,?,'COMPLETED')",
+                booking, s.petId(), s.customer().id());
+        jdbc.update("""
+                insert into booking_items(booking_id, service_id, unit_price, status, completed_at, care_result)
+                values (?, ?, 10000, 'COMPLETED', now()-?*interval '1 day', ?)
+                """, booking, s.serviceId(), daysAgo, result);
+        return booking;
     }
 
     @Test

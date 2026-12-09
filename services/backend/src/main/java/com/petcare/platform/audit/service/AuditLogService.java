@@ -46,7 +46,7 @@ public class AuditLogService {
         Pageable pageable = PageRequest.of(
                 Math.max(page, 0),
                 Math.min(Math.max(size, 1), MAX_PAGE_SIZE),
-                Sort.by(Sort.Direction.DESC, "createdAt"));
+                Sort.by(Sort.Direction.DESC, "createdAt", "id"));
 
         Specification<AuditLog> spec = SpecificationUtils.allOf(
                 SpecificationUtils.equalsIgnoreCase("entityType", entityType),

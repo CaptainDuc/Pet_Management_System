@@ -156,18 +156,27 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
     }
   };
 
-  const handleCheckIn = async (booking) => {
-    const item = booking.items.find(i => i.timeSlotId && i.startTime && i.staffId && !i.checkedInAt
-      && ['PENDING', 'CONFIRMED'].includes(i.status) && clinicDay(i.startTime) === clinicDay(Date.now()));
-    if (!item) return;
+  const handleCheckIn = async (booking, item) => {
     setBookingActionId(booking.id);
+    setStaffNotice('');
     try {
       await clinicApi.visitAction({ bookingId: booking.id, itemId: item.id, slotId: item.timeSlotId }, 'check-in', token);
-      setStaffNotice('Đã xác nhận khách đến.');
+      setStaffNotice(`Đã tiếp đón ${booking.petName} cho dịch vụ ${item.serviceName}.`);
       await fetchBookings();
     } catch (err) { alert(err.message || 'Không thể xác nhận khách đã đến.'); }
     finally { setBookingActionId(null); }
   };
+
+  function renderCheckInButton(booking) {
+    if (!['PENDING', 'CONFIRMED'].includes(booking.status)) return null;
+    const today = clinicDay(Date.now());
+    const item = booking.items.find(i => i.timeSlotId && i.startTime && i.staffId && !i.checkedInAt
+      && ['PENDING', 'CONFIRMED'].includes(i.status) && clinicDay(i.startTime) === today);
+    if (!item) return null;
+    return <Button size="xs" disabled={bookingActionId === booking.id} onClick={() => handleCheckIn(booking, item)}>
+      <span className="whitespace-normal">Tiếp đón · {item.serviceName}</span>
+    </Button>;
+  }
 
   const fetchCompletedBookings = async () => {
     if (!token) return;
@@ -296,11 +305,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
                   <Button size="xs" variant="success" disabled={bookingActionId === b.id} onClick={() => handleCounterPay(b)}>
                     Thu tiền tại quầy
                   </Button>}
-                {['PENDING', 'CONFIRMED'].includes(b.status) && b.items.some(i => i.timeSlotId && i.startTime && i.staffId && !i.checkedInAt
-                  && ['PENDING', 'CONFIRMED'].includes(i.status) && clinicDay(i.startTime) === clinicDay(Date.now())) &&
-                  <Button size="xs" disabled={bookingActionId === b.id} onClick={() => handleCheckIn(b)}>
-                    Xác nhận đã đến
-                  </Button>}
+                {renderCheckInButton(b)}
               </div> },
             ]}
             data={filteredBookings}

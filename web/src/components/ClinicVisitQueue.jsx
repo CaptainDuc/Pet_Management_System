@@ -4,6 +4,8 @@ import { Modal } from '../design-system/components';
 import AssignVisitDialog from './AssignVisitDialog';
 import BookingWizard from './BookingWizard';
 import StaffAppointmentDetail from './StaffAppointmentDetail';
+import ReceptionInbox from './ReceptionInbox';
+import PreviousCare from './PreviousCare';
 
 const zone = 'Asia/Ho_Chi_Minh';
 const clinicDate = () => new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(new Date());
@@ -41,6 +43,43 @@ function WalkIn({ token, onClose, onSaved }) {
   </Modal>;
 }
 
+function PendingAssignments({ date, token, revision, busy, onAssign }) {
+  const [rows, setRows] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    let active = true, loading = false;
+    async function load() {
+      if (loading) return;
+      loading = true;
+      try {
+        const result = await clinicApi.pendingAssignments(token);
+        if (active) { setRows(result.filter(row => clinicDateOf(row.startTime) > date)); setFailed(false); }
+      } catch {
+        if (active) { setFailed(true); setRows(null); }
+      } finally { loading = false; }
+    }
+    load();
+    const timer = setInterval(load, 10000);
+    window.addEventListener('focus', load);
+    return () => { active = false; clearInterval(timer); window.removeEventListener('focus', load); };
+  }, [date, token, revision, retry]);
+
+  return <section className="space-y-2" aria-label="Sắp tới cần phân công">
+    <h3 className="pc-section-title">Sắp tới cần phân công {rows && <span className="pc-count">({rows.length})</span>}</h3>
+    {failed ? <p className="pc-notice" role="alert">Chưa tải được lịch chờ phân công. <button className="pc-text-button"
+      onClick={() => { setFailed(false); setRetry(n => n + 1); }}>Thử lại</button></p>
+      : rows === null ? <p className="pc-muted" role="status">Đang tải lịch chờ phân công…</p>
+      : !rows.length && <p className="pc-muted">Không có lịch chờ phân công sau ngày đang xem.</p>}
+    {rows?.map(row => <article key={row.itemId} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+      <div><strong>{new Date(row.startTime).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: zone })} · {row.customerName} · {row.petName}</strong>
+        <p>{row.serviceName} · Mong muốn: {row.preferredStaffName || 'Studio sắp xếp'}</p></div>
+      <button className="pc-button pc-button--small" disabled={busy} onClick={() => onAssign(row)}>Phân công</button>
+    </article>)}
+  </section>;
+}
+
 export default function ClinicVisitQueue({ token, reception = false, onCashier, care = false }) {
   const [date, setDate] = useState(clinicDate);
   const mine = !reception;
@@ -50,7 +89,6 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
   const [note, setNote] = useState('');
   const [noShowVisit, setNoShowVisit] = useState(null);
   const [visits, setVisits] = useState([]);
-  const [futurePending, setFuturePending] = useState([]);
   const [search, setSearch] = useState('');
   const [detailBookingId, setDetailBookingId] = useState(null);
   const [lookupOpen, setLookupOpen] = useState(false);
@@ -75,19 +113,14 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
       if (pending) return;
       pending = true;
       try {
-        const [todayResult, futureResult] = await Promise.allSettled([
-          clinicApi.visitQueue(date, mine, token),
-          reception ? clinicApi.pendingAssignments(token) : Promise.resolve([]),
-        ]);
-        if (todayResult.status === 'rejected') throw todayResult.reason;
+        const today = await clinicApi.visitQueue(date, mine, token);
         if (active) {
-          setVisits([...todayResult.value].sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime)));
-          setNoShowVisit(current => todayResult.value.some(row => row.bookingId === current?.bookingId && row.canMarkNoShow) ? current : null);
-          setFuturePending(futureResult.status === 'fulfilled' ? futureResult.value.filter(row => clinicDateOf(row.startTime) > date) : []);
+          setVisits([...today].sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime)));
+          setNoShowVisit(current => today.some(row => row.bookingId === current?.bookingId && row.canMarkNoShow) ? current : null);
           setError('');
         }
       } catch (err) {
-        if (active) { setVisits([]); setFuturePending([]); setNoShowVisit(null); setError(err.message); }
+        if (active) { setVisits([]); setNoShowVisit(null); setError(err.message); }
       } finally { pending = false; if (active) setLoading(false); }
     }
     load();
@@ -144,12 +177,13 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
     </article>;
     return <section className="pc-light pc-panel space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2>Bàn tiếp đón</h2><p className="pc-muted">Lịch trong ngày, sắp theo giờ hẹn.</p></div><div className="flex flex-wrap gap-2"><button className="pc-button pc-button--soft" onClick={() => setLookupOpen(true)}>Tra khách hàng</button><button className="pc-button" onClick={() => setWalkIn(true)}>Tiếp đón khách vãng lai</button></div></div>
+      <ReceptionInbox token={token} />
       <div className="flex flex-wrap items-end gap-3"><label className="pc-field">Ngày hẹn<input type="date" required value={date} onChange={event => { if (event.target.value) setDate(event.target.value); }} /></label><label className="pc-field">Tìm chủ nuôi, thú cưng hoặc dịch vụ<input value={search} onChange={event => setSearch(event.target.value)} placeholder="Nhập tên để lọc lịch" /></label><button className="pc-text-button" disabled={loading || busy} onClick={refresh}>Làm mới</button></div>
       {feedback && <p role="status">{feedback}</p>}
       {(error || actionError) && <p className="pc-notice" role="alert">{error || actionError}</p>}
       {loading && <p role="status">Đang tải lịch hẹn…</p>}
       {!loading && !error && groups.map(group => <section key={group.title} className="space-y-2"><h3 className="pc-section-title">{group.title} <span className="pc-count">({group.rows.length})</span></h3>{group.rows.length ? group.rows.map(visitRow) : <p className="pc-muted">Chưa có lịch trong nhóm này.</p>}</section>)}
-      {!loading && !error && futurePending.length > 0 && <section className="space-y-2"><h3 className="pc-section-title">Sắp tới cần phân công <span className="pc-count">({futurePending.length})</span></h3>{futurePending.map(row => <article key={row.itemId} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3"><div><strong>{new Date(row.startTime).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: zone })} · {row.customerName} · {row.petName}</strong><p>{row.serviceName} · Mong muốn: {row.preferredStaffName || 'Studio sắp xếp'}</p></div><button className="pc-button pc-button--small" disabled={busy} onClick={() => setAssignment(row)}>Phân công</button></article>)}</section>}
+      <PendingAssignments key={date} date={date} token={token} revision={revision} busy={busy} onAssign={setAssignment} />
       {assignment && <AssignVisitDialog visit={assignment} token={token} onClose={() => setAssignment(null)} onSaved={message => { setAssignment(null); setFeedback(message); refresh(); }} />}
       {walkIn && <WalkIn token={token} onClose={() => setWalkIn(false)} onSaved={() => { setWalkIn(false); setDate(clinicDate()); setFeedback('Đã tiếp đón khách tại quầy.'); refresh(); }} />}
       {detailBookingId && <StaffAppointmentDetail bookingId={detailBookingId} token={token} onClose={() => setDetailBookingId(null)} onCashier={id => { setDetailBookingId(null); onCashier(id); }} />}
@@ -186,7 +220,8 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
       return <article key={v.itemId} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
         <div><strong>{pendingAssignments && new Date(v.startTime).toLocaleDateString('vi-VN', { timeZone: zone }) + ' · '}{time.format(new Date(v.startTime))}{v.endTime && ` – ${time.format(new Date(v.endTime))}`} · {v.petName}</strong><p>{v.serviceName} · {v.customerName}</p>
           <p className="pc-muted">{v.staffName || ('Mong muốn: ' + (v.preferredStaffName || 'Để studio sắp xếp'))} · BK-{v.bookingId.slice(0, 8).toUpperCase()}</p>
-          {careNotes.length > 0 && <div className="mt-2"><strong>Lưu ý chăm sóc</strong>{careNotes.map(note => <p key={note} className="whitespace-pre-wrap break-words">{note}</p>)}</div>}</div>
+          {careNotes.length > 0 && <div className="mt-2"><strong>Lưu ý chăm sóc</strong>{careNotes.map(note => <p key={note} className="whitespace-pre-wrap break-words">{note}</p>)}</div>}
+          <PreviousCare visit={v} token={token} /></div>
         <div className="flex flex-wrap items-center gap-2"><span className="pc-status">{status}</span>
           {care && <button className="pc-text-button" disabled={busy} onClick={() => setDetailBookingId(v.bookingId)}>Chi tiết</button>}
           {/* Tác vụ của Lễ tân tiếp đón */}

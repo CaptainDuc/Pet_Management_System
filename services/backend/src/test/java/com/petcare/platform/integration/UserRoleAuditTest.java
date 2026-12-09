@@ -12,6 +12,28 @@ import static org.assertj.core.api.Assertions.assertThat;
 class UserRoleAuditTest extends IntegrationTestBase {
 
     @Test
+    void auditPagesKeepTheirOrderWhenNewActivityArrives() {
+        TestUser admin = newUser("ADMIN");
+        UUID entity = UUID.randomUUID();
+        String insert = "insert into audit_logs(id, entity_type, entity_id, action, created_at) " +
+                "values (?::uuid, 'Service', ?, 'UPDATED', ?::timestamptz)";
+        String firstId = "ab000000-0000-0000-0000-000000000002";
+        String secondId = "ab000000-0000-0000-0000-000000000001";
+        String start = "2026-01-10T08:00:00Z";
+        jdbc.update(insert, secondId, entity, start);
+        jdbc.update(insert, firstId, entity, start);
+        String url = "/api/v1/audit?entityId=" + entity + "&size=1";
+        var first = send(HttpMethod.GET, url, admin.token(), null);
+        assertThat(json(first).at("/data/content/0/id").asText()).isEqualTo(firstId);
+        assertThat(json(first).at("/data/last").asBoolean()).isFalse();
+
+        jdbc.update(insert, UUID.randomUUID().toString(), entity, "2026-01-10T08:00:01Z");
+        var second = send(HttpMethod.GET, url + "&page=1&dateTo=" + start, admin.token(), null);
+        assertThat(json(second).at("/data/content/0/id").asText()).isEqualTo(secondId);
+        assertThat(json(second).at("/data/last").asBoolean()).isTrue();
+    }
+
+    @Test
     void adminRoleAndStatusChangesAreSavedAndAudited() {
         TestUser admin = newUser("ADMIN");
         TestUser customer = newUser("CUSTOMER");
