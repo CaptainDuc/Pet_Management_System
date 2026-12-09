@@ -581,7 +581,7 @@ public class BookingService {
     }
 
     @Transactional
-    public void attend(UUID userId, UUID id, UUID itemId, boolean complete) {
+    public void attend(UUID userId, UUID id, UUID itemId, boolean complete, String careResult) {
         Booking booking = lockVisit(id);
         List<BookingItem> items = itemRepository.findByBookingId(id);
         BookingItem item = visitItem(items, itemId);
@@ -590,10 +590,17 @@ public class BookingService {
             throw new AccessDeniedException("Bạn chưa được phân công dịch vụ này.");
         }
         BookingStatus next = complete ? BookingStatus.COMPLETED : BookingStatus.IN_PROGRESS;
-        if (item.getStatus() == next) return;
+        String note = careResult == null || careResult.isBlank() ? null : careResult.strip();
+        if (item.getStatus() == next) {
+            if (complete && note != null && !note.equals(item.getCareResult())) {
+                throw new ConflictException("Dịch vụ đã hoàn tất. Ghi nhận mới chưa được lưu.");
+            }
+            return;
+        }
         if (complete) {
             if (item.getStatus() != BookingStatus.IN_PROGRESS) throw new ConflictException("Dịch vụ chưa bắt đầu.");
             item.setCompletedAt(clock.instant());
+            item.setCareResult(note);
         } else {
             if (item.getStatus() != BookingStatus.CONFIRMED || item.getCheckedInAt() == null) {
                 throw new ConflictException("Lễ tân cần xác nhận khách đã đến trước khi bắt đầu.");
@@ -641,7 +648,7 @@ public class BookingService {
             }
             boolean assignedWorker = SecurityUtils.hasAnyRole("VETERINARIAN", "STAFF") && !SecurityUtils.hasAnyRole("OWNER", "ADMIN");
             if (assignedWorker || items.stream().anyMatch(i -> i.getCheckedInAt() != null)) {
-                attend(userId, id, items.getFirst().getId(), to == BookingStatus.COMPLETED);
+                attend(userId, id, items.getFirst().getId(), to == BookingStatus.COMPLETED, null);
                 return toResponses(List.of(booking)).getFirst();
             }
         }
@@ -702,7 +709,7 @@ public class BookingService {
                     : mine.stream().anyMatch(i -> i.getStatus() == BookingStatus.IN_PROGRESS);
             if (!alreadyApplied) throw new ConflictException("Chưa có dịch vụ được giao đủ điều kiện cập nhật. Kiểm tra tiếp đón và giờ hẹn.");
         }
-        for (var item : ready) attend(userId, booking.getId(), item.getId(), complete);
+        for (var item : ready) attend(userId, booking.getId(), item.getId(), complete, null);
         return toResponses(List.of(booking)).getFirst();
     }
 

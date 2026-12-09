@@ -13,12 +13,33 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import java.util.List;
+import java.time.Instant;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 @Service
 @RequiredArgsConstructor
 public class PetService {
 
     private final PetRepository petRepository;
+    private final JdbcClient jdbc;
+
+    public record CareVisit(UUID itemId, UUID bookingId, String serviceName, String staffName, Instant visitAt, String careResult) {}
+
+    @Transactional(readOnly = true)
+    public List<CareVisit> careHistory(UUID userId, UUID petId) {
+        findAccessible(userId, petId);
+        return jdbc.sql("""
+                select i.id as item_id, b.id as booking_id, svc.name as service_name, u.full_name as staff_name,
+                       coalesce(i.completed_at, t.start_time) as visit_at, i.care_result
+                from bookings b join booking_items i on i.booking_id=b.id
+                join services svc on svc.id=i.service_id
+                left join time_slots t on t.id=i.time_slot_id
+                left join staff s on s.id=i.staff_id left join users u on u.id=s.user_id
+                where b.pet_id=:pet and b.customer_id=:owner and i.status='COMPLETED'
+                order by visit_at desc nulls last, i.id
+                """).param("pet", petId).param("owner", userId).query(CareVisit.class).list();
+    }
 
     @Transactional
     public PetResponse create(UUID ownerId, CreatePetRequest request) {

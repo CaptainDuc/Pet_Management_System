@@ -1,6 +1,5 @@
 package com.petcare.platform.ai.service;
 
-import com.petcare.platform.schedule.service.ServiceHours;
 import com.petcare.platform.pet.domain.Pet;
 import com.petcare.platform.pet.repository.PetRepository;
 import com.petcare.platform.servicecatalog.domain.CareService;
@@ -11,7 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,26 +19,28 @@ import java.util.UUID;
 @Service
 public class AiChatOrchestrator {
     public static final String DISCLAIMER = "Bản demo môn học, nội dung chưa được bác sĩ thú y xác nhận. Thông tin chỉ để tham khảo, không thay thế thăm khám và chẩn đoán của bác sĩ thú y.";
-    private static final String NO_CARE_SOURCE = "Chưa có tài liệu phù hợp cho phần chăm sóc này. Vui lòng liên hệ PetCare hoặc bác sĩ thú y để được tư vấn.";
+    private static final String NO_CARE_SOURCE = "Chưa có tài liệu phù hợp cho câu hỏi này. Với vấn đề sức khỏe, bạn nên hỏi bác sĩ thú y.";
     private static final String MEDICATION_SOURCE = "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet";
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private final AiService existingAi;
     private final PetRepository pets;
     private final CareServiceRepository services;
     private final TriageConversationStore conversations;
+    private final CareHistoryChat history;
     private final boolean homeMonitoringApproved;
     private final boolean clinicalReviewReady;
     private final TriageClassifier triage = new TriageClassifier();
     private final ClinicFaq faq = new ClinicFaq();
 
     public AiChatOrchestrator(AiService existingAi, PetRepository pets, CareServiceRepository services,
-                              TriageConversationStore conversations,
+                              TriageConversationStore conversations, CareHistoryChat history,
                               @Value("${app.ai.home-monitoring-approved:false}") boolean homeMonitoringApproved,
                               @Value("${app.ai.clinical-review-ready:false}") boolean clinicalReviewReady) {
         this.existingAi = existingAi;
         this.pets = pets;
         this.services = services;
         this.conversations = conversations;
+        this.history = history;
         this.homeMonitoringApproved = homeMonitoringApproved;
         this.clinicalReviewReady = clinicalReviewReady;
     }
@@ -57,8 +57,15 @@ public class AiChatOrchestrator {
 
         // Evaluate the current message before FAQ and Redis: danger must survive a lost conversation state.
         if ("emergency".equals(triage.evaluate(q, null, null, 0, false).urgency())) {
-            return triageAnswer("emergency", id, emergencyAnswer(LocalTime.now(ZONE)),
-                    List.of(), ownedPets, selected, q);
+            return triageAnswer("emergency", id, ClinicFaq.EMERGENCY,
+                    List.of());
+        }
+
+        if (CareHistoryChat.asked(q)) {
+            Pet target = CareHistoryChat.resolve(q, ownedPets, petId);
+            if (target != null) return base("care_history", history.answer(userId, target, q), id);
+            return base("care_history_pet", ownedPets.isEmpty() ? "Bạn chưa có hồ sơ thú cưng để tra lịch sử chăm sóc."
+                    : "Bạn muốn xem ghi nhận của bé nào? Chọn một hồ sơ và gửi lại câu hỏi. Nếu có ghi tên bé, bạn kiểm tra giúp mình tên trong hồ sơ nhé.", id);
         }
 
         TriageConversationStore.State previous = null;
@@ -67,7 +74,7 @@ public class AiChatOrchestrator {
                 previous = conversations.load(userId, id);
             } catch (Exception error) {
                 return triageAnswer("same_day", id,
-                        "Không thể lưu phiên tư vấn. Bạn nên đưa thú cưng đi khám trong ngày.", List.of(), ownedPets, selected, q);
+                        ClinicFaq.SAME_DAY, List.of());
             }
         }
         if (previous != null || triage.looksLikeSymptoms(q)) {
@@ -82,27 +89,30 @@ public class AiChatOrchestrator {
                     conversations.save(userId, id, new TriageConversationStore.State(details,
                             previous == null ? 1 : previous.prompts() + 1));
                 } catch (Exception error) {
-                    return triageAnswer("same_day", id, "Không thể lưu phiên tư vấn. Bạn nên đưa thú cưng đi khám trong ngày.",
-                            List.of(), ownedPets, selected, details);
+                    return triageAnswer("same_day", id, ClinicFaq.SAME_DAY,
+                            List.of());
                 }
                 return triageAnswer(null, id, "Để phân loại an toàn, vui lòng cho biết: "
-                        + String.join(", ", decision.missing()) + ".", decision.missing(), ownedPets, selected, details);
+                        + String.join(", ", decision.missing()) + ".", decision.missing());
             }
             if (previous != null) {
                 try { conversations.clear(userId, id); } catch (Exception ignored) { /* TTL also expires it. */ }
             }
             String answer = switch (decision.urgency()) {
-                case "emergency" -> emergencyAnswer(LocalTime.now(ZONE));
+                case "emergency" -> ClinicFaq.EMERGENCY;
                 case "home_monitor" -> "Có thể theo dõi sát tại nhà trong thời gian ngắn. Nếu triệu chứng tăng hoặc xuất hiện dấu hiệu nguy hiểm, hãy đi khám ngay.";
-                default -> sameDayAnswer(LocalTime.now(ZONE));
+                default -> ClinicFaq.SAME_DAY;
             };
-            var result = triageAnswer(decision.urgency(), id, answer, List.of(), ownedPets, selected, details);
+            var result = triageAnswer(decision.urgency(), id, answer, List.of());
             if (!"emergency".equals(decision.urgency()) && clinicalReviewReady
                     && CareIntentClassifier.isCareQuestion(q)) {
                 appendCare(result, q, selected);
             }
             return result;
         }
+
+        if (ClinicFaq.asksEmergency(q)) return base("referral", ClinicFaq.EMERGENCY_INFO, id);
+        if (ClinicFaq.requestsVetService(q)) return base("referral", ClinicFaq.VET_REFERRAL, id);
 
         if (CareIntentClassifier.asksForTreatment(q)) {
             var result = base("care", "", id);
@@ -120,7 +130,7 @@ public class AiChatOrchestrator {
                 List<?> directSources = (List<?>) faqAnswer.get().get("sources");
                 if (directSources.isEmpty()) {
                     answer.put("answer", "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. "
-                            + "Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.");
+                            + "Hãy mang sổ tiêm đến cơ sở thú y để bác sĩ thú y xem và lập lịch riêng cho thú cưng.");
                     answer.put("sources", List.of(Map.of("sourceFile", "clinic-vaccination-demo-v1.md")));
                 }
             }
@@ -128,10 +138,10 @@ public class AiChatOrchestrator {
         }
 
         String normalized = TriageClassifier.normalize(q);
-        boolean bookingIntent = normalized.matches(".*(dat lich|dat hen|book lich|hen kham|muon kham).*");
+        boolean bookingIntent = normalized.matches(".*(dat lich|dat hen|book lich).*");
         if (bookingIntent) {
             return base("booking", ownedPets.isEmpty()
-                    ? "Bạn cần thêm hồ sơ thú cưng trước khi đặt lịch khám."
+                    ? "Bạn cần thêm hồ sơ thú cưng trước khi đặt lịch chăm sóc."
                     : "Chọn mục Đặt lịch qua chat để chọn thú cưng, dịch vụ và giờ còn trống.", id);
         }
         if (clinicalReviewReady && CareIntentClassifier.isCareQuestion(q)) {
@@ -139,7 +149,7 @@ public class AiChatOrchestrator {
             appendCare(result, q, selected);
             return result;
         }
-        return base("faq", "Chưa có tài liệu phù hợp đã được duyệt. Vui lòng liên hệ PetCare để được tư vấn.", id);
+        return base("faq", "Chưa có tài liệu phù hợp đã được duyệt. PetCare hỗ trợ các câu hỏi về dịch vụ chăm sóc. Với vấn đề sức khỏe, hãy liên hệ bác sĩ thú y.", id);
     }
 
     private void appendCare(Map<String, Object> result, String question, Pet selected) {
@@ -176,37 +186,10 @@ public class AiChatOrchestrator {
     }
 
     private Map<String, Object> triageAnswer(String urgency, UUID id, String answer,
-                                              List<String> questions, List<Pet> ownedPets, Pet selected, String details) {
+                                              List<String> questions) {
         Map<String, Object> result = base("triage", answer, id);
         result.put("urgency", urgency);
         result.put("followUpQuestions", questions);
-        if ("same_day".equals(urgency) && !ownedPets.isEmpty()) {
-            Pet bookingPet = selected == null ? ownedPets.get(0) : selected;
-            LocalDate suggestedDate = LocalTime.now(ZONE).isBefore(ServiceHours.CLOSE)
-                    ? LocalDate.now(ZONE) : LocalDate.now(ZONE).plusDays(1);
-            result.put("bookingForm", Map.of("petId", bookingPet.getId(), "date", suggestedDate.toString(),
-                    "note", details, "triageUrgency", "same_day"));
-        }
         return result;
-    }
-
-    static String emergencyAnswer(LocalTime now) {
-        if (now.isBefore(ServiceHours.OPEN) || !now.isBefore(ServiceHours.CLOSE)
-                || (!now.isBefore(ServiceHours.BREAK) && now.isBefore(ServiceHours.RESUME))) {
-            return "Có thể là tình huống khẩn cấp. PetCare đã đóng cửa; gọi 0898 520 760 khi chuẩn bị đi và đưa thú cưng ngay đến cơ sở thú y đang tiếp nhận gần nhất. Không chờ tổng đài phản hồi.";
-        }
-        return "Có thể là tình huống khẩn cấp. Gọi PetCare 0898 520 760 khi chuẩn bị đi khám. Nếu không liên lạc được hoặc phòng khám không tiếp nhận, đến cơ sở thú y đang tiếp nhận gần nhất; không chờ lịch hẹn.";
-    }
-
-    static String sameDayAnswer(LocalTime now) {
-        if (now.isBefore(ServiceHours.OPEN)) {
-            return "Nên để bác sĩ thú y khám trong ngày. PetCare chưa mở cửa; bạn có thể xem lịch sáng nay hoặc gọi 0898 520 760 khi phòng khám mở. Nếu tình trạng nặng hơn hoặc xuất hiện dấu hiệu nguy hiểm, đến cơ sở thú y đang tiếp nhận ngay.";
-        }
-        if (!now.isBefore(ServiceHours.BREAK) && now.isBefore(ServiceHours.RESUME))
-            return "PetCare đang nghỉ trưa. Có thể xem lịch từ 13:00 hôm nay. Nếu tình trạng nặng, hãy đến cơ sở thú y đang tiếp nhận ngay.";
-        if (!now.isBefore(ServiceHours.CLOSE)) {
-            return "Nên để bác sĩ thú y khám sớm. PetCare đang ngoài giờ 08:00–11:30 và 13:00–16:30; bạn có thể xem lịch sáng mai. Nếu tình trạng nặng hơn hoặc xuất hiện dấu hiệu nguy hiểm, đến cơ sở thú y đang tiếp nhận ngay.";
-        }
-        return "Nên đưa thú cưng đi khám trong ngày. Xem giờ trống hoặc gọi PetCare 0898 520 760 nếu hết slot; lịch sáng mai chỉ là phương án dự phòng. Nếu tình trạng nặng hơn, hãy đi cấp cứu ngay.";
     }
 }

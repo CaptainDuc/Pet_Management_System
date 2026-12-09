@@ -33,7 +33,7 @@ class VisitQueueTest extends IntegrationTestBase {
     @Test
     void frontDeskAndAssignedCliniciansShareEachServiceAndFinishTheBookingOnce() {
         Scenario s = newScenario("VETERINARIAN");
-        Scenario other = newScenario("VETERINARIAN");
+        Scenario other = newScenario("STAFF");
         TestUser front = newUser("STAFF");
         var slots = List.of(s.slotIds().getFirst(), other.slotIds().get(1));
         var booking = call(HttpMethod.POST, "/api/v1/bookings", s.customer(), Map.of("petId", s.petId(),
@@ -64,7 +64,19 @@ class VisitQueueTest extends IntegrationTestBase {
                 .at("/0/checkedInAt").asText()).isNotBlank();
         call(HttpMethod.POST, first + "/start", other.staffUser(), null, HttpStatus.FORBIDDEN);
         call(HttpMethod.POST, first + "/start", s.staffUser(), null, HttpStatus.OK);
-        call(HttpMethod.POST, first + "/complete", s.staffUser(), null, HttpStatus.OK);
+        String history = "/api/v1/pets/" + s.petId() + "/care-history";
+        var note = Map.of("careResult", "Đã gỡ rối vùng đuôi.");
+        call(HttpMethod.POST, first + "/complete", other.staffUser(), note, HttpStatus.FORBIDDEN);
+        call(HttpMethod.POST, first + "/complete", s.staffUser(), Map.of("careResult", "a".repeat(2001)), HttpStatus.BAD_REQUEST);
+        assertThat(call(HttpMethod.GET, history, s.customer(), null, HttpStatus.OK)).isEmpty();
+        call(HttpMethod.POST, first + "/complete", s.staffUser(), note, HttpStatus.OK);
+        call(HttpMethod.POST, first + "/complete", s.staffUser(), note, HttpStatus.OK);
+        call(HttpMethod.POST, first + "/complete", s.staffUser(), Map.of("careResult", "Khác"), HttpStatus.CONFLICT);
+        call(HttpMethod.GET, history, other.customer(), null, HttpStatus.NOT_FOUND);
+        var entries = call(HttpMethod.GET, history, s.customer(), null, HttpStatus.OK);
+        assertThat(entries).hasSize(1);
+        assertThat(entries.at("/0/itemId").asText()).isEqualTo(firstItem);
+        assertThat(entries.at("/0/careResult").asText()).isEqualTo(note.get("careResult"));
         assertThat(call(HttpMethod.GET, "/api/v1/bookings/" + id, s.customer(), null, HttpStatus.OK)
                 .path("status").asText()).isEqualTo("IN_PROGRESS");
         call(HttpMethod.POST, second + "/check-in", front, Map.of("slotId", slots.getLast()), HttpStatus.OK);
@@ -75,6 +87,8 @@ class VisitQueueTest extends IntegrationTestBase {
                 .path("status").asText()).isEqualTo("COMPLETED");
         assertThat(jdbc.queryForObject("select count(*) from booking_status_history where booking_id=? "
                 + "and to_status='COMPLETED'", Long.class, UUID.fromString(id))).isOne();
+        assertThat(call(HttpMethod.GET, history, s.customer(), null, HttpStatus.OK)).hasSize(2)
+                .anyMatch(row -> row.path("careResult").asText("").isEmpty());
     }
 
     @Test

@@ -132,9 +132,9 @@ export const clinicApi = {
     return request(`/bookings/queue/walk-in/${customerId}`, { method: 'POST', body, token });
   },
 
-  visitAction(visit, action, token) {
+  visitAction(visit, action, token, body) {
     return request(`/bookings/queue/${visit.bookingId}/${visit.itemId}/${action}`, {
-      method: 'POST', body: action === 'check-in' ? { slotId: visit.slotId } : undefined, token,
+      method: 'POST', body: action === 'check-in' ? { slotId: visit.slotId } : body, token,
     });
   },
 
@@ -144,6 +144,10 @@ export const clinicApi = {
 
   ownerReport(token) {
     return request('/analytics/dashboard', { token });
+  },
+
+  careHistory(petId, token) {
+    return request(`/pets/${petId}/care-history`, { token });
   },
 
   listPets(token) {

@@ -34,7 +34,7 @@ class AiExpandedTriageCorpusTest {
                 .when(store).save(any(), any(), any());
         doAnswer(call -> { states.remove(call.getArgument(1)); return null; })
                 .when(store).clear(any(), any());
-        var chat = new AiChatOrchestrator(rag, pets, services, store, true, false);
+        var chat = new AiChatOrchestrator(rag, pets, services, store, mock(CareHistoryChat.class), true, false);
 
         int count = 0;
         List<String> failures = new ArrayList<>();

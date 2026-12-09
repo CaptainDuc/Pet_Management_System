@@ -5,7 +5,7 @@ import { formatMoney } from './BookingWizard';
 
 const dateTime = value => value ? new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa xác định';
 const hour = value => new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
-const statusText = { PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', IN_PROGRESS: 'Đang khám', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy', NO_SHOW: 'Không đến' };
+const statusText = { PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', IN_PROGRESS: 'Đang thực hiện', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy', NO_SHOW: 'Không đến' };
 const paymentText = { PAID: 'Đã thanh toán', UNPAID: 'Chưa thanh toán', PARTIALLY_PAID: 'Thanh toán một phần', REFUNDED: 'Đã hoàn tiền' };
 const invoiceText = { PAID: 'Đã thanh toán', ISSUED: 'Chờ thanh toán', PENDING_PAYMENT: 'Chờ thanh toán', PARTIALLY_PAID: 'Thanh toán một phần', CANCELLED: 'Đã hủy', REFUNDED: 'Đã hoàn tiền' };
 

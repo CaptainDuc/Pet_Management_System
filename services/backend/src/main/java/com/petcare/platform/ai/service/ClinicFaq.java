@@ -14,28 +14,57 @@ import java.util.Optional;
 public final class ClinicFaq {
     private static final Locale VIETNAMESE = Locale.forLanguageTag("vi-VN");
     private static final String DEMO_OPERATIONS = "clinic-operations-demo-v1.md";
+    static final String VET_REFERRAL = "PetCare Studio chỉ nhận chăm sóc và vệ sinh thú cưng. Để khám hoặc tiêm phòng cho bé, bạn hãy liên hệ trực tiếp phòng khám hoặc bệnh viện thú y.";
+    static final String EMERGENCY = "Hãy đưa bé ngay đến cơ sở thú y đang tiếp nhận cấp cứu gần nhất. Nếu có thể, hãy gọi cho cơ sở đó trên đường đi.";
+    static final String EMERGENCY_INFO = "PetCare Studio chỉ nhận chăm sóc và vệ sinh. Nếu bé cần cấp cứu, hãy đưa bé ngay đến cơ sở thú y đang tiếp nhận gần nhất.";
+    static final String SAME_DAY = "Bạn nên đưa bé đến phòng khám hoặc bệnh viện thú y trong ngày. Nếu tình trạng nặng lên, hãy đến cơ sở thú y đang tiếp nhận cấp cứu ngay.";
+
+    static boolean asksEmergency(String text) {
+        String q = BookingChatLanguage.fold(text).replaceAll("\\b(khong|chua) (phai (la )?)?(tinh huong |truong hop )?(khan cap|nguy kich)\\b", "");
+        return q.matches(".*\\b(cap cuu|khan cap|nguy kich|kham gap)\\b.*");
+    }
+
+    static boolean isClinicalService(String text) {
+        String q = BookingChatLanguage.fold(text).replace("kham pha", "");
+        return q.matches(".*\\b(kham|kiem tra suc khoe|tiem|chich ngua|vac xin|vacxin|vaccine|vac-xin|xet nghiem|phau thuat|triet san|sieu am|dieu tri|chua benh|cap cuu)\\b.*");
+    }
+
+    static boolean requestsVetService(String text) {
+        return requestsVetService(text, false);
+    }
+
+    static boolean requestsVetService(String text, boolean inBookingChat) {
+        String normalized = BookingChatLanguage.fold(text);
+        if (normalized.matches(".*\\b(phong kham thu y|benh vien (thu y|thu cung))\\b.*")) return true;
+        if (normalized.contains("phong kham") && normalized.matches(".*\\b(hotline|goi|so dien thoai|so lien he)\\b.*")) return true;
+        String q = normalized.replace("phong kham", "co so")
+                .replaceAll("\\b(da|sau khi) (tiem( phong| chung)?|chich ngua)( vac[- ]?xin| vaccine)?\\b", "");
+        if (inBookingChat && isClinicalService(q)) return true;
+        boolean appointment = q.matches(".*\\b(dat|book|hen|chot|dang ky|nhan|gia|phi|bao nhieu tien|petcare|studio|o day|ben minh|ben ban|o day co)\\b.*");
+        if (q.matches(".*\\b(dat lich|dat hen|hen|gap|book|dang ky)\\b.*\\b(bac si|thu y|benh vien)\\b.*")
+                && !q.matches(".*\\b(tam|cat tia|cat mong|go roi|goi combo)\\b.*")) return true;
+        if (isClinicalService(q) && (appointment || q.matches("(muon |cho be )?(tiem( phong| chung)?|chich ngua|vac xin|vaccine)( cho .*)?[.!?]*"))) return true;
+        return q.matches(".*\\b(kham(?! pha)|cap cuu|triet san|xet nghiem|sieu am|gap bac si|hen bac si|dat lich bac si)\\b.*")
+                && !q.matches(".*\\b(so tiem|lich tiem)\\b.*");
+    }
 
     public Optional<Map<String, Object>> answer(String question, List<CareService> services) {
         String q = TriageClassifier.normalize(question);
+        if (asksEmergency(question)) return Optional.of(result(EMERGENCY_INFO, null));
+        if (requestsVetService(question)) return Optional.of(result(VET_REFERRAL, null));
         if (q.matches(".*(het slot|het lich|kin lich|khong con (gio|khung gio|lich)|khong co gio kham).*")) {
-            return Optional.of(result("Nếu hôm nay hết giờ trống, bạn có thể xem lịch sáng hôm sau hoặc liên hệ PetCare. "
-                    + "Nếu tình trạng nặng hơn, hãy đến cơ sở thú y đang tiếp nhận ngay.", DEMO_OPERATIONS));
-        }
-        if (q.matches(".*(khan cap|cap cuu|nguy kich|kham gap).*")
-                && q.matches(".*(ngoai gio|dong cua|sau 20|ban dem|buoi toi).*")) {
-            return Optional.of(result("Nếu thú cưng cần cấp cứu ngoài giờ, hãy đến cơ sở thú y đang tiếp nhận gần nhất. "
-                    + "Không chờ lịch hẹn của PetCare.", DEMO_OPERATIONS));
+            return Optional.of(result("Nếu hôm nay hết giờ chăm sóc, bạn có thể xem lịch sáng hôm sau hoặc liên hệ studio để hỏi giờ trống.", DEMO_OPERATIONS));
         }
         if (q.matches(".*(hotline|so dien thoai|so lien he|goi (cho )?petcare|goi (cho )?phong kham).*")) {
-            return Optional.of(result("Số điện thoại PetCare trong demo là 0898 520 760.", DEMO_OPERATIONS));
+            return Optional.of(result("Bạn có thể gọi studio theo số 0898 520 760 để hỏi về dịch vụ chăm sóc và vệ sinh.", DEMO_OPERATIONS));
         }
         if (q.matches(".*(tiem|chich ngua|vac xin|vaccine).*")
                 && q.matches(".*(mang|cam theo|chuan bi|giay to|lich su|so tiem).*")) {
-            return Optional.of(result("Nên mang sổ tiêm hoặc thông tin các mũi trước đó để bác sĩ thú y xem lịch sử tiêm.",
+            return Optional.of(result("Khi đến cơ sở thú y, bạn nên mang sổ tiêm hoặc thông tin các mũi trước đó để bác sĩ thú y xem lịch sử tiêm.",
                     DEMO_OPERATIONS, "clinic-vaccination-demo-v1.md"));
         }
         if (q.matches(".*(gio mo cua|gio lam viec|may gio|dong cua|mo cua|lam viec).*")) {
-            return Optional.of(result("PetCare mở cửa 08:00–11:30 và 13:00–16:30 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+            return Optional.of(result("PetCare Studio nhận dịch vụ chăm sóc từ 08:00–11:30 và 13:00–16:30 hằng ngày. Giờ còn trống phụ thuộc ca làm việc thực tế.",
                     "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"));
         }
         if (q.matches(".*(lich|hen|gio|phieu|chon ngay|chon gio|dat xong).*")) {
@@ -55,6 +84,7 @@ public final class ClinicFaq {
                     && (question.toLowerCase(Locale.ROOT).contains("giá")
                         || q.matches(".*(dich vu|kham|tiem|spa|tam|cat tia|petcare|phong kham).*")))) {
             List<CareService> active = services.stream().filter(CareService::isActive)
+                    .filter(item -> !isClinicalService(item.getName()))
                     .filter(item -> item.getName() != null && item.getBasePrice() != null)
                     .sorted(Comparator.comparing(CareService::getName)).toList();
             List<CareService> matched = active.stream()

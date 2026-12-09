@@ -19,6 +19,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/pets")
@@ -57,6 +58,13 @@ public class PetController {
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable UUID id) {
         return ResponseEntity.ok(ApiResponse.ok(petService.get(principal.getId(), id)));
+    }
+
+    @GetMapping("/{id}/care-history")
+    @PreAuthorize("hasRole('CUSTOMER') and hasAuthority('pet:read')")
+    public ApiResponse<List<PetService.CareVisit>> careHistory(
+            @AuthenticationPrincipal UserPrincipal principal, @PathVariable UUID id) {
+        return ApiResponse.ok(petService.careHistory(principal.getId(), id));
     }
 
     @PutMapping("/{id}")

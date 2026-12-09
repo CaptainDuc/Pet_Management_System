@@ -1,13 +1,13 @@
 id|category|species|question|answer|source
-clinic_01|clinic_faq|both|PetCare mở cửa lúc mấy giờ?|Giờ mở cửa dùng trong demo là 08:00–11:30 và 13:00–16:30 hằng ngày; giờ còn lịch phụ thuộc ca làm việc thực tế.|clinic
-clinic_02|clinic_faq|both|Liên hệ PetCare bằng số nào?|Số điện thoại hiển thị trong demo là 0898 520 760.|clinic
-clinic_03|clinic_faq|both|Tôi cần gì trước khi đặt lịch khám?|Bạn cần đăng nhập và có hồ sơ thú cưng; sau đó chọn dịch vụ, ngày và giờ còn trống.|clinic
+clinic_01|clinic_faq|both|PetCare mở cửa lúc mấy giờ?|Studio nhận dịch vụ chăm sóc từ 08:00–11:30 và 13:00–16:30 hằng ngày; giờ còn lịch phụ thuộc ca làm việc thực tế.|clinic
+clinic_02|clinic_faq|both|Liên hệ PetCare bằng số nào?|Số điện thoại hỗ trợ đặt lịch chăm sóc là 0898 520 760.|clinic
+clinic_03|clinic_faq|both|Tôi cần gì trước khi đặt lịch chăm sóc?|Bạn cần đăng nhập và có hồ sơ thú cưng; sau đó chọn dịch vụ, ngày và giờ còn trống.|clinic
 clinic_04|clinic_faq|both|Bot đã đặt lịch xong cho tôi chưa?|Gợi ý của bot chưa phải lịch hẹn đã xác nhận. Bạn cần chọn giờ và xác nhận trong màn hình đặt lịch.|clinic
 clinic_05|clinic_faq|both|Giá dịch vụ xem ở đâu?|Giá niêm yết được lấy từ danh mục dịch vụ đang hoạt động; số tiền cuối cùng được xác nhận khi đặt lịch.|clinic
-clinic_06|clinic_faq|both|Tôi muốn biết lịch tiêm cho thú cưng?|Lịch tiêm cá thể phụ thuộc loài, tuổi, sức khỏe và các mũi trước đó; hãy mang sổ tiêm để bác sĩ thú y tư vấn.|clinic
-clinic_07|clinic_faq|both|Đi khám tiêm phòng cần mang gì?|Nên mang sổ tiêm hoặc thông tin các mũi đã tiêm để bác sĩ thú y xem lịch sử tiêm.|clinic
+clinic_06|clinic_faq|both|Tôi muốn biết lịch tiêm cho thú cưng?|Lịch tiêm cá thể phụ thuộc loài, tuổi, sức khỏe và các mũi trước đó; hãy mang sổ tiêm đến cơ sở thú y để bác sĩ tư vấn.|clinic
+clinic_07|clinic_faq|both|Đi khám tiêm phòng cần mang gì?|Khi đến cơ sở thú y, bạn nên mang sổ tiêm hoặc thông tin các mũi đã tiêm.|clinic
 clinic_08|clinic_faq|both|Có ca khẩn cấp sau giờ đóng cửa thì sao?|Đưa thú cưng đến cơ sở thú y đang tiếp nhận gần nhất; không chờ lịch hẹn của PetCare.|clinic
-clinic_09|clinic_faq|both|Hôm nay hết giờ trống thì làm gì?|Có thể xem lịch sáng hôm sau hoặc liên hệ PetCare; nếu tình trạng nặng hơn, hãy đến cơ sở cấp cứu đang tiếp nhận.|clinic
+clinic_09|clinic_faq|both|Hôm nay hết giờ trống thì làm gì?|Bạn có thể xem lịch chăm sóc sáng hôm sau hoặc liên hệ studio để hỏi giờ trống.|clinic
 clinic_10|clinic_faq|both|Chatbot có thay bác sĩ chẩn đoán được không?|Không. Chatbot chỉ tư vấn sơ bộ cho demo môn học và không thay thế thăm khám, chẩn đoán của bác sĩ thú y.|clinic
 care_01|pet_care|both|Chọn thức ăn cho chó mèo dựa vào điều gì?|Hãy xem thức ăn có phù hợp loài và giai đoạn sống, có thông tin dinh dưỡng đầy đủ; hỏi bác sĩ thú y nếu thú cưng có bệnh hoặc nhu cầu riêng.|wsava
 care_02|pet_care|both|Danh sách nguyên liệu có đủ để đánh giá thức ăn không?|Danh sách nguyên liệu một mình không cho biết đầy đủ chất lượng hay mức phù hợp của thức ăn; cần xem thêm thông tin dinh dưỡng và nhà sản xuất.|wsava

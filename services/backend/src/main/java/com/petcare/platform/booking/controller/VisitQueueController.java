@@ -9,6 +9,7 @@ import com.petcare.platform.common.security.UserPrincipal;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -28,6 +29,7 @@ public class VisitQueueController {
 
     public record Contact(@NotBlank String contact) {}
     public record Slot(@NotNull UUID slotId) {}
+    public record Completion(@Size(max = 2000) String careResult) {}
 
     @GetMapping
     @PreAuthorize(RECEPTION)
@@ -101,15 +103,15 @@ public class VisitQueueController {
     @PreAuthorize(CLINICIAN)
     public ApiResponse<Void> start(@AuthenticationPrincipal UserPrincipal user, @PathVariable UUID id,
                                    @PathVariable UUID itemId) {
-        bookings.attend(user.getId(), id, itemId, false);
+        bookings.attend(user.getId(), id, itemId, false, null);
         return ApiResponse.ok(null);
     }
 
     @PostMapping("/{id}/{itemId}/complete")
     @PreAuthorize(CLINICIAN)
     public ApiResponse<Void> complete(@AuthenticationPrincipal UserPrincipal user, @PathVariable UUID id,
-                                      @PathVariable UUID itemId) {
-        bookings.attend(user.getId(), id, itemId, true);
+                                      @PathVariable UUID itemId, @Valid @RequestBody(required = false) Completion body) {
+        bookings.attend(user.getId(), id, itemId, true, body == null ? null : body.careResult());
         return ApiResponse.ok(null);
     }
 }

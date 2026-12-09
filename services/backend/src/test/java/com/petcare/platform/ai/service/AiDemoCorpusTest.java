@@ -37,7 +37,7 @@ class AiDemoCorpusTest {
         UUID user = UUID.randomUUID();
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
         CareService service = new CareService();
-        service.setName("Khám tổng quát");
+        service.setName("Tắm sấy");
         service.setBasePrice(new BigDecimal("250000"));
         service.setActive(true);
         when(services.findAll()).thenReturn(List.of(service));
@@ -50,7 +50,7 @@ class AiDemoCorpusTest {
                 .when(store).save(any(), any(), any());
         doAnswer(call -> { states.remove(call.getArgument(1)); return null; })
                 .when(store).clear(any(), any());
-        AiChatOrchestrator chat = new AiChatOrchestrator(rag, pets, services, store, true, true);
+        AiChatOrchestrator chat = new AiChatOrchestrator(rag, pets, services, store, mock(CareHistoryChat.class), true, true);
 
         List<Map<String, Object>> results = new ArrayList<>();
         List<String> failures = new ArrayList<>();

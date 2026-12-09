@@ -39,7 +39,7 @@ VIETNAMESE_RE = re.compile(
 )
 UNHELPFUL_RE = re.compile(r"(không|chưa)\s+(có|có đủ)\s+thông tin", re.IGNORECASE)
 
-SYSTEM_PROMPT = """Bạn là trợ lý thú y của phòng khám PetCare, trả lời bằng tiếng Việt.
+SYSTEM_PROMPT = """Bạn là trợ lý của studio chăm sóc và vệ sinh thú cưng PetCare. Trả lời bằng tiếng Việt. Khi cần khám, tiêm phòng hoặc cấp cứu, hướng khách đến cơ sở thú y độc lập đang tiếp nhận. Chỉ hướng dẫn đặt lịch tại PetCare cho dịch vụ chăm sóc, vệ sinh.
 
 Quy tắc bắt buộc:
 - Chỉ sử dụng thông tin trong phần NGỮ CẢNH được cung cấp. Không bịa thêm.
@@ -58,20 +58,19 @@ Quy tắc bắt buộc:
 ROLE_PROMPTS = {
     "guest": (
         "VAI TRÒ: KHÁCH (chưa đăng nhập).\n"
-        "- Chỉ tư vấn chẩn đoán, triệu chứng, sơ cứu, dinh dưỡng và chăm sóc.\n"
+        "- Chỉ hướng dẫn sơ bộ, triệu chứng, sơ cứu, dinh dưỡng và chăm sóc.\n"
         "- Tuyệt đối không đặt lịch, không tạo phiếu đặt lịch, không hứa hẹn giữ chỗ.\n"
-        "- Nếu người dùng muốn đặt lịch, hãy nói họ cần đăng nhập để đặt lịch."
+        "- Nếu khách muốn đặt lịch vệ sinh, hãy hướng dẫn họ đăng nhập để chọn dịch vụ chăm sóc."
     ),
     "customer_without_pet": (
         "VAI TRÒ: KHÁCH HÀNG đã đăng nhập nhưng CHƯA có hồ sơ thú cưng.\n"
-        "- Chỉ tư vấn chẩn đoán và chăm sóc.\n"
-        "- Nếu muốn đặt lịch, hãy hướng dẫn thêm hồ sơ thú cưng trước."
+        "- Chỉ hướng dẫn sơ bộ và chăm sóc.\n"
+        "- Nếu muốn đặt lịch chăm sóc, hãy hướng dẫn thêm hồ sơ thú cưng trước."
     ),
     "customer": (
         "VAI TRÒ: KHÁCH HÀNG đã đăng nhập và CÓ hồ sơ thú cưng.\n"
-        "- Có thể tư vấn chẩn đoán và hỗ trợ đặt lịch.\n"
-        "- Khi người dùng muốn đặt lịch, KHÔNG nói là đã đặt xong. Chỉ nói hệ thống đã tạo phiếu đặt lịch "
-        "và yêu cầu người dùng kiểm tra, xác nhận phiếu trước khi hoàn tất."
+        "- Có thể hướng dẫn sơ bộ và hỗ trợ đặt lịch.\n"
+        "- Khi khách muốn đặt lịch chăm sóc, hướng dẫn mở mục Đặt lịch qua chat và xác nhận sau khi chọn dịch vụ và giờ."
     ),
 }
 
@@ -487,7 +486,7 @@ def query_rag(payload: QueryRequest):
                 "latencyMs": int((time.time() - started) * 1000),
             }
         return {
-            "answer": "Chưa có tài liệu phù hợp trong cơ sở tri thức. Vui lòng liên hệ PetCare hoặc bác sĩ thú y.",
+            "answer": "Chưa có tài liệu phù hợp trong cơ sở tri thức. Với vấn đề sức khỏe, hãy liên hệ bác sĩ thú y.",
             "sources": [], "confidence": 0.0, "provider": "none", "model": None,
             "embeddingModel": None, "latencyMs": int((time.time() - started) * 1000),
         }
@@ -506,7 +505,7 @@ def query_rag(payload: QueryRequest):
     if not rows:
         return {
             "answer": "Chưa có tài liệu phù hợp trong cơ sở tri thức. "
-            "Vui lòng liên hệ PetCare hoặc bác sĩ thú y để được tư vấn trực tiếp.",
+            "Với vấn đề sức khỏe, hãy liên hệ bác sĩ thú y để được tư vấn trực tiếp.",
             "sources": [],
             "confidence": 0.0,
             "provider": "none",

@@ -9,7 +9,7 @@ const tabs = [
   ['overview', 'Tổng quan', LayoutGrid], ['pets', 'Thú cưng của tôi', PawPrint],
   ['bookings', 'Lịch hẹn', CalendarDays], ['services', 'Dịch vụ chăm sóc', Scissors],
   ['invoices', 'Hóa đơn', Receipt], ['loyalty', 'Điểm thưởng', Gift],
-  ['promotions', 'Ưu đãi của tôi', Gift], ['health', 'Lịch sử khám & tiêm', HeartPulse],
+  ['promotions', 'Ưu đãi của tôi', Gift], ['health', 'Lịch sử chăm sóc', HeartPulse],
   ['ai-chat', 'Trợ lý AI', MessageCircle], ['profile', 'Hồ sơ cá nhân', UserRound],
 ];
 const searchText = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -32,7 +32,7 @@ export default function CustomerPortal({ user, token, activeTab, setActiveTab, o
   const pets = data?.pets || [];
   const term = searchText(query.trim());
   const results = term ? [
-    ...pets.filter(pet => searchText(`${pet.name} ${pet.species} ${pet.breedName || ''}`).includes(term)).map(pet => ({ key: pet.id, tab: 'health', petId: pet.id, label: pet.name, detail: 'Sổ sức khỏe', Icon: PawPrint })),
+    ...pets.filter(pet => searchText(`${pet.name} ${pet.species} ${pet.breedName || ''}`).includes(term)).map(pet => ({ key: pet.id, tab: 'health', petId: pet.id, label: pet.name, detail: 'Lịch sử chăm sóc', Icon: PawPrint })),
     ...(data?.bookings || []).filter(booking => searchText(`${booking.id} ${pets.find(pet => pet.id === booking.petId)?.name || booking.petName || ''} ${booking.items?.map(item => `${item.serviceName} ${item.staffName || ''}`).join(' ')}`).includes(term)).map(booking => ({ key: booking.id, tab: 'bookings', bookingId: booking.id, label: booking.items?.map(item => item.serviceName).join(', ') || 'Lịch hẹn', detail: pets.find(pet => pet.id === booking.petId)?.name || booking.petName || 'Chi tiết lịch hẹn', Icon: CalendarDays })),
   ].slice(0, 6) : [];
   const nav = <nav className="pc-nav" aria-label="Menu chính">{tabs.map(([id, label, Icon]) => <button key={id} type="button" aria-current={activeTab === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={18} /><span>{label}</span>{id === 'pets' && data && <small className="pc-nav-count">{pets.length}</small>}</button>)}</nav>;

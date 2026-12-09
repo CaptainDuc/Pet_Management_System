@@ -7,6 +7,23 @@ import java.util.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class BookingChatTest extends IntegrationTestBase {
+    @Override
+    protected Scenario newScenario(String staffRole) {
+        Scenario scenario = super.newScenario(staffRole);
+        jdbc.update("update services set name=? where id=?", "Dưỡng lông", scenario.serviceId());
+        return scenario;
+    }
+
+    @Test void askingForAnExamStopsAPendingGroomingDraft() {
+        var s = newScenario("STAFF");
+        var result = turn(s, draft(s), "MESSAGE", "Đổi sang đặt lịch khám cho Mimi", null, null);
+        assertThat(result.path("answer").asText()).contains("bệnh viện thú y");
+        assertThat(result.path("draft").isNull()).isTrue();
+        assertThat(result.path("slots")).isEmpty();
+        turn(s, result, "MESSAGE", "chốt lịch", null, null);
+        assertThat(count(s)).isZero();
+    }
+
     private ResponseEntity<String> request(Scenario s,JsonNode previous,String action,String text,UUID choice,UUID draft,String requestId,String token) {
         Map<String,Object> body=new HashMap<>();
         if(previous!=null) { body.put("conversationId",previous.path("conversationId").asText()); body.put("revision",previous.path("revision").asLong()); }
@@ -29,6 +46,62 @@ class BookingChatTest extends IntegrationTestBase {
     }
     private UUID draftId(JsonNode state) { return UUID.fromString(state.path("draft").path("id").asText()); }
     private int count(Scenario s) { return jdbc.queryForObject("select count(*) from bookings where customer_id=?",Integer.class,s.customer().id()); }
+
+    @Test void bothChatsReadOnlyTheSelectedPetsCompletedServiceNotes() {
+        var s = newScenario("STAFF");
+        var otherPet = createPet(s.customer().token());
+        jdbc.update("update pets set name='Bông' where id=?", otherPet);
+        UUID booking = UUID.randomUUID();
+        jdbc.update("insert into bookings(id,customer_id,pet_id) values(?,?,?)", booking, s.customer().id(), s.petId());
+        UUID nail = UUID.fromString("ca4e1000-0000-4000-8000-000000000004");
+        UUID older = UUID.randomUUID();
+        jdbc.update("insert into bookings(id,customer_id,pet_id) values(?,?,?)", older, s.customer().id(), s.petId());
+        jdbc.update("""
+                insert into booking_items(booking_id,service_id,status,unit_price,completed_at,care_result)
+                values(?,?,'COMPLETED',0,now()-interval '2 days','Gỡ rối ở đuôi'),
+                      (?,?,'COMPLETED',0,now()-interval '3 days','Cần nghỉ giữa hai chân'),
+                      (?,?,'IN_PROGRESS',0,null,'Ghi chú chưa hoàn tất'),
+                      (?,?,'COMPLETED',0,now()-interval '30 days','Ghi chú tháng trước')
+                """, booking, s.serviceId(), booking, nail, booking, nail, older, nail);
+        String q = "Lần trước bé có lưu ý gì khi cắt móng?";
+        var prompt = turn(s, null, "MESSAGE", q, null, null);
+        assertThat(prompt.path("choices")).hasSize(2);
+        assertThat(prompt.path("answer").asText()).doesNotContain("hai chân");
+        var stranger = newUser("CUSTOMER");
+        UUID foreignPet = createPet(stranger.token());
+        assertThat(request(s, prompt, "PET", null, foreignPet, null, "foreign-pet", s.customer().token()).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        var result = turn(s, prompt, "PET", null, s.petId(), null);
+        assertThat(result.path("answer").asText()).contains("Mimi", "Cắt móng", "Cần nghỉ giữa hai chân")
+                .doesNotContain("Gỡ rối", "chưa hoàn tất", "tháng trước");
+        assertThat(result.path("draft").isNull()).isTrue();
+        assertThat(count(s)).isEqualTo(2);
+        var empty = turn(s, null, "MESSAGE", "Lịch sử chăm sóc của Bông", null, null);
+        assertThat(empty.path("answer").asText()).contains("Bông", "chưa có").doesNotContain("hai chân");
+
+        String tips = "/api/v1/ai/tips";
+        var chosen = json(send(HttpMethod.POST, tips, s.customer().token(), Map.of("question", q, "petId", s.petId())));
+        assertThat(chosen.at("/data/answer").asText()).isEqualTo(result.path("answer").asText());
+        assertThat(json(send(HttpMethod.POST, tips, s.customer().token(), Map.of("question", q)))
+                .at("/data/mode").asText()).isEqualTo("care_history_pet");
+        assertThat(send(HttpMethod.POST, tips, stranger.token(), Map.of("question", q, "petId", s.petId())).getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN);
+        jdbc.update("update booking_items set care_result=null where service_id=? and booking_id=?", nail, booking);
+        assertThat(turn(s, null, "MESSAGE", "Lần cắt móng trước của Mimi có lưu ý gì?", null, null)
+                .path("answer").asText()).contains("chưa để lại ghi chú").doesNotContain("Gỡ rối", "tháng trước");
+    }
+
+    @Test void readingHistoryKeepsTheDraftAndShowsItAgainBeforeBooking() {
+        var s = newScenario("STAFF");
+        var review = draft(s);
+        var history = turn(s, review, "MESSAGE", "Lịch sử chăm sóc của Mimi", null, null);
+        assertThat(history.path("stage").asText()).isEqualTo("CARE_HISTORY");
+        assertThat(history.path("draft").isNull()).isTrue();
+        var returned = turn(s, history, "MESSAGE", "chốt lịch", null, null);
+        assertThat(count(s)).isZero();
+        assertThat(draftId(returned)).isEqualTo(draftId(review));
+        assertThat(turn(s, returned, "CONFIRM", null, null, draftId(returned)).path("booking").isObject()).isTrue();
+    }
 
     @Test void greetingAndTwoServicesLeadToOneSequentialBookingAfterChangingTheTime() {
         var s=newScenario("VETERINARIAN");

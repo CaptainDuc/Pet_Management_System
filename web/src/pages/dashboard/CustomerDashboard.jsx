@@ -218,7 +218,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
       <div className="pc-pet-body">
         <div className="pc-pet-details"><span><small>Ngày sinh</small>{pet.dateOfBirth ? new Date(pet.dateOfBirth + 'T00:00:00').toLocaleDateString('vi-VN') : 'Chưa cập nhật'}</span><span><small>Cân nặng</small>{pet.weight != null ? `${Number(pet.weight)} kg` : 'Chưa cập nhật'}</span></div>
         {activeTab === 'pets' && pet.notes && <p className="pc-pet-note">{pet.notes}</p>}
-        <div className="pc-pet-actions"><button type="button" className="pc-health-link" onClick={() => openHealth(pet.id)}><HeartPulse size={16} />Lịch sử khám & tiêm</button><button type="button" className="pc-button pc-button--small" onClick={() => book(pet.id)}><CalendarDays />Đặt lịch</button></div>
+        <div className="pc-pet-actions"><button type="button" className="pc-health-link" onClick={() => openHealth(pet.id)}><HeartPulse size={16} />Lịch sử chăm sóc</button><button type="button" className="pc-button pc-button--small" onClick={() => book(pet.id)}><CalendarDays />Đặt lịch</button></div>
         {activeTab === 'pets' && <div className="pc-pet-actions-secondary"><button type="button" className="pc-text-button" onClick={() => editPet(pet)}><Pencil size={14} />Sửa hồ sơ</button></div>}
       </div>
     </article>;
@@ -242,7 +242,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
   ) : activeTab === 'promotions' ? (
     <CustomerPromotions token={token} onBook={promotion => book(null, promotion ? { promotionCode: promotion.code } : null)} />
   ) : ['loyalty', 'ai-chat'].includes(activeTab) ? (
-    <CustomerExtras user={user} token={token} pets={pets} activeTab={activeTab} onBookingSuggestion={suggestion => book(suggestion.petId, suggestion)} />
+    <CustomerExtras user={user} token={token} pets={pets} activeTab={activeTab} />
   ) : (
     <>
       <div className="pc-heading"><div><h1>{activeTab === 'overview' ? `Xin chào, ${user?.fullName?.split(' ').slice(-1)[0] || 'bạn'}!` : activeTab === 'pets' ? 'Thú cưng của tôi' : activeTab === 'services' ? 'Dịch vụ chăm sóc' : 'Lịch hẹn dịch vụ'}</h1><p>{activeTab === 'overview' ? 'Một nơi lưu giữ những điều quan trọng của bé.' : activeTab === 'pets' ? 'Hồ sơ cơ bản để đặt lịch và lưu ý chăm sóc cho từng bé.' : activeTab === 'services' ? 'Chọn dịch vụ phù hợp, xem giá và đặt lịch cho bé.' : 'Theo dõi các buổi chăm sóc, người phụ trách và thanh toán của bé.'}</p></div>{activeTab !== 'overview' && activeTab !== 'services' && <button className="pc-button" disabled={loading} onClick={() => activeTab === 'pets' ? editPet(null) : book()}>{activeTab === 'pets' ? <><Plus />Thêm thú cưng</> : <><Plus />Đặt lịch hẹn mới</>}</button>}</div>

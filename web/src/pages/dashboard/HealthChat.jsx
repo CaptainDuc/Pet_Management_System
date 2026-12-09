@@ -5,12 +5,12 @@ import AiMessageText from '../../components/AiMessageText';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 
-export default function HealthChat({ token, pets = [], onApiLog, onBookingSuggestion, onSwitchToBooking }) {
+export default function HealthChat({ token, pets = [], onApiLog, onSwitchToBooking }) {
   // AI Chat state
   const [aiMessages, setAiMessages] = useState([
     {
       sender: 'ai',
-      text: 'Xin chào! Mình là trợ lý AI PetCare, có thể hướng dẫn sơ bộ và trả lời câu hỏi về phòng khám. Bạn đang quan sát thấy triệu chứng gì ở thú cưng?'
+      text: 'Xin chào! Mình có thể giúp bạn xem lưu ý sau buổi chăm sóc hoặc tìm dịch vụ vệ sinh phù hợp. Bạn muốn hỏi gì cho bé?'
     }
   ]);
   const [aiInput, setAiInput] = useState('');
@@ -58,11 +58,11 @@ export default function HealthChat({ token, pets = [], onApiLog, onBookingSugges
       }
       if (!res.ok || data?.success === false) throw new Error(data?.message || 'Không kết nối được hệ thống tư vấn. Bạn thử lại sau nhé.');
       const result = data?.data || data;
+      if (result.mode === 'care_history_pet' && pets.length > 0) setAiInput(q);
       aiConversationId.current = result.mode === 'triage' && result.urgency == null
         ? result.conversationId || null : null;
       setAiMessages(prev => [...prev, {
         sender: 'ai', text: result.answer || result.tip || result.response || 'AI chưa có câu trả lời. Bạn thử lại sau nhé.',
-        bookingForm: result.status === 'error' ? null : result.bookingForm,
         mode: result.mode,
         urgency: result.urgency,
         sources: result.sources || [],
@@ -91,7 +91,7 @@ export default function HealthChat({ token, pets = [], onApiLog, onBookingSugges
               <div>
                 <Card.Title className="text-base font-bold text-slate-900">Trợ lý AI PetCare (demo)</Card.Title>
                 <Card.Description className="text-xs text-slate-500">
-                  Phân loại sơ bộ triệu chứng và giải đáp thông tin phòng khám
+                  Tra cứu lịch sử chăm sóc và hướng dẫn khi bé cần đến cơ sở thú y
                 </Card.Description>
               </div>
             </div>
@@ -108,10 +108,10 @@ export default function HealthChat({ token, pets = [], onApiLog, onBookingSugges
               <Button
                 variant="ghost"
                 size="xs"
-                onClick={() => handleSendAi('Chó con 2 tháng tuổi nên tiêm phòng mũi gì trước?')}
+                onClick={() => handleSendAi('Lần trước bé có lưu ý gì khi cắt móng?')}
                 className="whitespace-nowrap"
               >
-                💉 Lịch tiêm phòng chó 2 tháng?
+                Lưu ý lần cắt móng trước
               </Button>
               <Button
                 variant="ghost"
@@ -124,10 +124,10 @@ export default function HealthChat({ token, pets = [], onApiLog, onBookingSugges
               <Button
                 variant="ghost"
                 size="xs"
-                onClick={() => handleSendAi('Khi đưa mèo đi khám tổng quát, mình cần chuẩn bị gì?')}
+                onClick={() => handleSendAi('Tôi muốn đặt lịch tắm cho mèo')}
                 className="whitespace-nowrap"
               >
-                ✨ Chuẩn bị cho buổi khám?
+                Đặt lịch tắm cho mèo
               </Button>
             </div>
 
@@ -163,8 +163,6 @@ export default function HealthChat({ token, pets = [], onApiLog, onBookingSugges
                         {url ? <a href={url} target="_blank" rel="noopener noreferrer" className="underline">{label}</a> : label}
                       </React.Fragment>;
                     })}</p>}
-                    {msg.urgency === 'emergency' && <a className="pc-button pc-button--soft pc-button--small mt-3" href="tel:0898520760">Gọi PetCare ngay</a>}
-                    {msg.bookingForm && onBookingSuggestion && <button className="pc-button pc-button--soft pc-button--small mt-3" onClick={() => onBookingSuggestion(msg.bookingForm)}>Xem lịch khám còn trống</button>}
                     {msg.mode === 'booking' && onSwitchToBooking && <button className="pc-button pc-button--soft pc-button--small mt-3" onClick={onSwitchToBooking}>Đặt lịch qua chat</button>}
                   </div>
                 </div>
@@ -181,7 +179,7 @@ export default function HealthChat({ token, pets = [], onApiLog, onBookingSugges
 
             {/* Chat Input */}
             <div className="p-3 border-t border-slate-200 bg-white">
-              {pets.length > 1 && <label className="mb-2 block text-xs text-slate-600">Thú cưng cần tư vấn
+              {pets.length > 0 && <label className="mb-2 block text-xs text-slate-600">Thú cưng cần tư vấn
                 <select className="ml-2 rounded border border-slate-300 p-1" value={selectedPetId} onChange={event => { setSelectedPetId(event.target.value); aiConversationId.current = null; }}>
                   <option value="">Chưa chọn</option>
                   {pets.map(pet => <option key={pet.id} value={pet.id}>{pet.name}</option>)}

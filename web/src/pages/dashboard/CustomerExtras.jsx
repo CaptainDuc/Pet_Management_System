@@ -6,7 +6,7 @@ import HealthChat from './HealthChat';
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 
-export default function CustomerExtras({ user, token, pets = [], activeTab, onApiLog, onBookingSuggestion }) {
+export default function CustomerExtras({ user, token, pets = [], activeTab, onApiLog }) {
   const [chatMode, setChatMode] = useState('booking');
   // Loyalty state
   const [loyaltyData, setLoyaltyData] = useState({
@@ -121,7 +121,7 @@ export default function CustomerExtras({ user, token, pets = [], activeTab, onAp
             onClick={() => setChatMode('booking')}>Đặt lịch qua chat</button>
         </div>
         <div hidden={chatMode !== 'health'}>
-          <HealthChat token={token} pets={pets} onApiLog={onApiLog} onBookingSuggestion={onBookingSuggestion} onSwitchToBooking={() => setChatMode('booking')} />
+          <HealthChat token={token} pets={pets} onApiLog={onApiLog} onSwitchToBooking={() => setChatMode('booking')} />
         </div>
         {chatMode === 'booking' && <BookingChat user={user} token={token} />}
       </div>

@@ -68,16 +68,16 @@
 {"id": "hours-08", "kind": "faq", "messages": ["PetCare mở cửa mấy giờ?"], "answerContains": ["08:00", "11:30", "13:00", "16:30"], "expectedSources": ["Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"], "labelOrigin": "ai_authored_demo"}
 {"id": "hours-09", "kind": "faq", "messages": ["Phòng khám đóng cửa mấy giờ?"], "answerContains": ["08:00", "11:30", "13:00", "16:30"], "expectedSources": ["Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"], "labelOrigin": "ai_authored_demo"}
 {"id": "hours-10", "kind": "faq", "messages": ["Thông tin giờ làm việc?"], "answerContains": ["08:00", "11:30", "13:00", "16:30"], "expectedSources": ["Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"], "labelOrigin": "ai_authored_demo"}
-{"id": "price-01", "kind": "faq", "messages": ["Giá khám tổng quát bao nhiêu?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
-{"id": "price-02", "kind": "faq", "messages": ["Chi phí khám tổng quát?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
-{"id": "price-03", "kind": "faq", "messages": ["Bảng giá khám tổng quát?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
-{"id": "price-04", "kind": "faq", "messages": ["Giá dịch vụ khám tổng quát?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
-{"id": "price-05", "kind": "faq", "messages": ["Khám tổng quát giá bao nhiêu?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
-{"id": "price-06", "kind": "faq", "messages": ["Giá niêm yết khám tổng quát?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
-{"id": "price-07", "kind": "faq", "messages": ["Cho hỏi giá khám tổng quát"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
-{"id": "price-08", "kind": "faq", "messages": ["Khám tổng quát chi phí bao nhiêu?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
-{"id": "price-09", "kind": "faq", "messages": ["PetCare báo giá khám tổng quát?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
-{"id": "price-10", "kind": "faq", "messages": ["Bảng giá dịch vụ khám tổng quát?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-01", "kind": "faq", "messages": ["Giá tắm sấy bao nhiêu?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-02", "kind": "faq", "messages": ["Chi phí tắm sấy?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-03", "kind": "faq", "messages": ["Bảng giá tắm sấy?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-04", "kind": "faq", "messages": ["Giá dịch vụ tắm sấy?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-05", "kind": "faq", "messages": ["Tắm sấy giá bao nhiêu?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-06", "kind": "faq", "messages": ["Giá niêm yết tắm sấy?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-07", "kind": "faq", "messages": ["Cho hỏi giá tắm sấy"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-08", "kind": "faq", "messages": ["Tắm sấy chi phí bao nhiêu?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-09", "kind": "faq", "messages": ["PetCare báo giá tắm sấy?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
+{"id": "price-10", "kind": "faq", "messages": ["Bảng giá dịch vụ tắm sấy?"], "answerContains": ["250.000"], "expectedSources": ["Danh mục dịch vụ hiện hành"], "labelOrigin": "ai_authored_demo"}
 {"id": "vaccine-01", "kind": "faq", "messages": ["Lịch tiêm phòng cho chó?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
 {"id": "vaccine-02", "kind": "faq", "messages": ["Lịch tiêm cho mèo?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
 {"id": "vaccine-03", "kind": "faq", "messages": ["Chó con chích ngừa thế nào?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
@@ -87,4 +87,4 @@
 {"id": "vaccine-07", "kind": "faq", "messages": ["Cần mang gì khi hỏi lịch tiêm?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
 {"id": "vaccine-08", "kind": "faq", "messages": ["Lịch chích ngừa chó con?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
 {"id": "vaccine-09", "kind": "faq", "messages": ["Tiêm phòng mèo cần gì?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
-{"id": "vaccine-10", "kind": "faq", "messages": ["Cho hỏi lịch tiêm phòng của PetCare?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}
+{"id": "vaccine-10", "kind": "faq", "messages": ["Cho hỏi lịch tiêm phòng cho chó trưởng thành?"], "answerContains": ["sổ tiêm", "bác sĩ thú y"], "expectedSources": ["clinic-vaccination-demo-v1.md"], "labelOrigin": "ai_authored_demo"}

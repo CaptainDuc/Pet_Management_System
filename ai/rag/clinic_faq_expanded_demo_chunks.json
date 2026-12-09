@@ -1,35 +1,35 @@
 [
   {
     "id": "chatbot_demo_v1_clinic_01",
-    "content": "Câu hỏi: PetCare mở cửa lúc mấy giờ?\nTrả lời tham khảo: Giờ mở cửa dùng trong demo là 08:00–20:00 hằng ngày; giờ còn lịch phụ thuộc ca làm việc thực tế.",
+    "content": "Câu hỏi: PetCare mở cửa lúc mấy giờ?\nTrả lời tham khảo: Studio nhận dịch vụ chăm sóc từ 08:00–11:30 và 13:00–16:30 hằng ngày; giờ còn lịch phụ thuộc ca làm việc thực tế.",
     "metadata": {
       "category": "clinic_faq",
       "source_file": "clinic-operations-demo-v1.md",
       "species": "both",
       "Header_1": "Quy trình PetCare mô phỏng",
-      "char_count": 152
+      "char_count": 169
     }
   },
   {
     "id": "chatbot_demo_v1_clinic_02",
-    "content": "Câu hỏi: Liên hệ PetCare bằng số nào?\nTrả lời tham khảo: Số điện thoại hiển thị trong demo là 0898 520 760.",
+    "content": "Câu hỏi: Liên hệ PetCare bằng số nào?\nTrả lời tham khảo: Số điện thoại hỗ trợ đặt lịch chăm sóc là 0898 520 760.",
     "metadata": {
       "category": "clinic_faq",
       "source_file": "clinic-operations-demo-v1.md",
       "species": "both",
       "Header_1": "Quy trình PetCare mô phỏng",
-      "char_count": 107
+      "char_count": 112
     }
   },
   {
     "id": "chatbot_demo_v1_clinic_03",
-    "content": "Câu hỏi: Tôi cần gì trước khi đặt lịch khám?\nTrả lời tham khảo: Bạn cần đăng nhập và có hồ sơ thú cưng; sau đó chọn dịch vụ, ngày và giờ còn trống.",
+    "content": "Câu hỏi: Tôi cần gì trước khi đặt lịch chăm sóc?\nTrả lời tham khảo: Bạn cần đăng nhập và có hồ sơ thú cưng; sau đó chọn dịch vụ, ngày và giờ còn trống.",
     "metadata": {
       "category": "clinic_faq",
       "source_file": "clinic-operations-demo-v1.md",
       "species": "both",
       "Header_1": "Quy trình PetCare mô phỏng",
-      "char_count": 147
+      "char_count": 151
     }
   },
   {
@@ -56,24 +56,24 @@
   },
   {
     "id": "chatbot_demo_v1_clinic_06",
-    "content": "Câu hỏi: Tôi muốn biết lịch tiêm cho thú cưng?\nTrả lời tham khảo: Lịch tiêm cá thể phụ thuộc loài, tuổi, sức khỏe và các mũi trước đó; hãy mang sổ tiêm để bác sĩ thú y tư vấn.",
+    "content": "Câu hỏi: Tôi muốn biết lịch tiêm cho thú cưng?\nTrả lời tham khảo: Lịch tiêm cá thể phụ thuộc loài, tuổi, sức khỏe và các mũi trước đó; hãy mang sổ tiêm đến cơ sở thú y để bác sĩ tư vấn.",
     "metadata": {
       "category": "clinic_faq",
       "source_file": "clinic-operations-demo-v1.md",
       "species": "both",
       "Header_1": "Quy trình PetCare mô phỏng",
-      "char_count": 175
+      "char_count": 185
     }
   },
   {
     "id": "chatbot_demo_v1_clinic_07",
-    "content": "Câu hỏi: Đi khám tiêm phòng cần mang gì?\nTrả lời tham khảo: Nên mang sổ tiêm hoặc thông tin các mũi đã tiêm để bác sĩ thú y xem lịch sử tiêm.",
+    "content": "Câu hỏi: Đi khám tiêm phòng cần mang gì?\nTrả lời tham khảo: Khi đến cơ sở thú y, bạn nên mang sổ tiêm hoặc thông tin các mũi đã tiêm.",
     "metadata": {
       "category": "clinic_faq",
       "source_file": "clinic-operations-demo-v1.md",
       "species": "both",
       "Header_1": "Quy trình PetCare mô phỏng",
-      "char_count": 141
+      "char_count": 133
     }
   },
   {
@@ -89,13 +89,13 @@
   },
   {
     "id": "chatbot_demo_v1_clinic_09",
-    "content": "Câu hỏi: Hôm nay hết giờ trống thì làm gì?\nTrả lời tham khảo: Có thể xem lịch sáng hôm sau hoặc liên hệ PetCare; nếu tình trạng nặng hơn, hãy đến cơ sở cấp cứu đang tiếp nhận.",
+    "content": "Câu hỏi: Hôm nay hết giờ trống thì làm gì?\nTrả lời tham khảo: Bạn có thể xem lịch chăm sóc sáng hôm sau hoặc liên hệ studio để hỏi giờ trống.",
     "metadata": {
       "category": "clinic_faq",
       "source_file": "clinic-operations-demo-v1.md",
       "species": "both",
       "Header_1": "Quy trình PetCare mô phỏng",
-      "char_count": 175
+      "char_count": 141
     }
   },
   {

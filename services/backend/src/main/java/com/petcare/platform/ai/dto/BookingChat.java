@@ -37,6 +37,7 @@ public final class BookingChat {
         public Integer minute;
         public Integer untilMinute;
         public String awaiting;
+        public String historyQuestion;
         public List<Slot> offers = new ArrayList<>();
         public Draft draft;
         public UUID bookingId;

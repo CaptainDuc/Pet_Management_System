@@ -57,6 +57,8 @@ public class BookingItem extends BaseEntity {
     private UUID checkedInBy;
     private java.time.Instant startedAt;
     private java.time.Instant completedAt;
+    @Column(length = 2000)
+    private String careResult;
 
     private String notes;
 }

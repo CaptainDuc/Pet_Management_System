@@ -3,7 +3,6 @@ import { clinicApi } from '../api/clinic';
 import { Modal } from '../design-system/components';
 import AssignVisitDialog from './AssignVisitDialog';
 import BookingWizard from './BookingWizard';
-import MedicalExamDialog from './MedicalExamDialog';
 import StaffAppointmentDetail from './StaffAppointmentDetail';
 
 const zone = 'Asia/Ho_Chi_Minh';
@@ -47,7 +46,8 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
   const mine = !reception;
   const pendingAssignments = false;
   const [assignment, setAssignment] = useState(null);
-  const [examVisit, setExamVisit] = useState(null);
+  const [resultVisit, setResultVisit] = useState(null);
+  const [note, setNote] = useState('');
   const [noShowVisit, setNoShowVisit] = useState(null);
   const [visits, setVisits] = useState([]);
   const [futurePending, setFuturePending] = useState([]);
@@ -96,11 +96,11 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
     return () => { active = false; clearInterval(timer); window.removeEventListener('focus', load); };
   }, [date, mine, pendingAssignments, token, revision]);
 
-  async function act(visit, action) {
+  async function act(visit, action, body) {
     setBusy(true); setActionError(''); setFeedback('');
     try {
       if (action === 'no-show') await clinicApi.markNoShow(visit.bookingId, token);
-      else await clinicApi.visitAction(visit, action, token);
+      else await clinicApi.visitAction(visit, action, token, body);
       setFeedback(action === 'no-show' ? `Đã ghi nhận ${visit.petName} vắng mặt.`
         : ({ 'check-in': 'Đã tiếp đón', start: 'Đã bắt đầu dịch vụ cho', complete: 'Đã hoàn tất dịch vụ cho' })[action] + ' ' + visit.petName + '.');
       return true;
@@ -165,7 +165,7 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
 
   return <section className="pc-light pc-panel space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2>{care ? 'Lịch dịch vụ được giao' : 'Lịch khám của tôi'}</h2>
+      <h2>Lịch dịch vụ được giao</h2>
       {reception && <button className="pc-button" onClick={() => setWalkIn(true)}>Tiếp đón khách vãng lai</button>}
     </div>
     <div className="flex flex-wrap items-end gap-3">
@@ -194,39 +194,19 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
             </button>
           )}
 
-          {/* Tác vụ lâm sàng dành riêng cho Bác sĩ thú y */}
           {!reception && v.checkedInAt && !working && !done && (
             <button
               className="pc-button pc-button--small"
               disabled={busy || !due}
-              onClick={async () => {
-                if (await act(v, 'start') && !care) setExamVisit({ ...v, status: 'IN_PROGRESS' });
-              }}
+              onClick={() => act(v, 'start')}
             >
-              {due ? (care ? 'Bắt đầu dịch vụ' : 'Bắt đầu khám') : 'Chưa đến giờ hẹn'}
+              {due ? 'Bắt đầu dịch vụ' : 'Chưa đến giờ hẹn'}
             </button>
           )}
-          {!reception && !care && working && (
-            <button
-              className="pc-button pc-button--small !bg-sky-600 hover:!bg-sky-700 !text-white flex items-center gap-1"
-              disabled={busy}
-              onClick={() => setExamVisit(v)}
-            >
-              Tiếp nhận & ghi kết luận
-            </button>
-          )}
-          {!reception && !care && done && (
-            <button
-              className="pc-button pc-button--small !bg-slate-100 hover:!bg-slate-200 !text-slate-700 flex items-center gap-1"
-              disabled={busy}
-              onClick={() => setExamVisit(v)}
-            >
-              Xem kết luận
-            </button>
-          )}
-          {!reception && working && (
-            <button className="pc-button pc-button--small" disabled={busy} onClick={() => act(v, 'complete')}>
-              Hoàn tất dịch vụ
+          {(working || done) && (
+            <button className={done ? 'pc-text-button' : 'pc-button pc-button--small'} disabled={busy}
+              onClick={() => { setResultVisit(v); setNote(v.careResult || ''); setActionError(''); }}>
+              {done ? 'Xem kết quả' : 'Ghi kết quả và hoàn tất'}
             </button>
           )}
         </div>
@@ -238,7 +218,21 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
       setWalkIn(false); setDate(clinicDate()); setFeedback('Đã tiếp đón khách tại quầy.'); setActionError(''); refresh();
     }} />}
     {care && detailBookingId && <StaffAppointmentDetail bookingId={detailBookingId} token={token} onClose={() => setDetailBookingId(null)} />}
-    {!reception && !care && examVisit && <MedicalExamDialog visit={examVisit} token={token} onClose={() => setExamVisit(null)}
-      onSaved={message => { setExamVisit(null); setActionError(''); setFeedback(message); refresh(); }} />}
+    {resultVisit && <Modal isOpen onClose={busy ? undefined : () => setResultVisit(null)} title="Kết quả chăm sóc" className="pc-light pc-dialog">
+      <form className="pc-form" onSubmit={async e => {
+        e.preventDefault();
+        if (await act(resultVisit, 'complete', { careResult: note.trim() })) setResultVisit(null);
+      }}>
+        <p><strong>{resultVisit.petName}</strong> · {resultVisit.serviceName}</p>
+        {resultVisit.status === 'COMPLETED'
+          ? <p className="whitespace-pre-wrap break-words">{resultVisit.careResult || 'Chưa có ghi chú cho dịch vụ này.'}</p>
+          : <><label className="pc-field">Ghi chú cho chủ nuôi (tùy chọn)
+              <textarea rows={4} maxLength={2000} value={note} onChange={e => setNote(e.target.value)}
+                placeholder="Ghi công việc đã làm và lưu ý cho lần chăm sóc sau." /></label>
+            {actionError && <p className="pc-notice" role="alert">{actionError}</p>}
+            <div className="pc-form-actions"><button type="button" className="pc-button pc-button--line" disabled={busy} onClick={() => setResultVisit(null)}>Quay lại</button>
+              <button className="pc-button" disabled={busy}>{busy ? 'Đang lưu…' : 'Hoàn tất dịch vụ'}</button></div></>}
+      </form>
+    </Modal>}
   </section>;
 }

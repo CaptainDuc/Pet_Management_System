@@ -32,7 +32,7 @@ class AiExpandedCareRoutingTest {
         when(rag.askPublicCare(anyString(), nullable(String.class))).thenReturn(Map.of(
                 "answer", "Thông tin chăm sóc chung.",
                 "sources", List.of(Map.of("sourceFile", "https://example.org/source"))));
-        var chat = new AiChatOrchestrator(rag, pets, services, store, true, true);
+        var chat = new AiChatOrchestrator(rag, pets, services, store, mock(CareHistoryChat.class), true, true);
 
         int count = 0;
         List<String> failures = new ArrayList<>();

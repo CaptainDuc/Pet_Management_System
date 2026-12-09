@@ -95,6 +95,7 @@ export default function Chat() {
           role={choice.action === 'SERVICE' ? 'checkbox' : 'radio'} selected={choice.selected} disabled={choice.included}
           detail={choice.included ? 'Đã gồm trong combo' : choice.action === 'PET' ? speciesLabel(choice.detail) : choice.detail.replace(/^(\d+(?:\.\d+)?) đ/, (_, amount) => money(amount))}
           onPress={() => submit(choice.action === 'SERVICE' ? 'TOGGLE_SERVICE' : choice.action, choice.selected ? 'Bỏ ' + choice.label : choice.label, choice.id)} />)}
+        {!busy && reply?.stage === 'CARE_HISTORY' && <Button secondary title="Tiếp tục đặt lịch" onPress={() => submit('START', 'Tiếp tục đặt lịch')} />}
         {!busy && reply?.choices?.some(choice => choice.selected) && <Button title="Tiếp tục" onPress={() => submit('DONE_SERVICES', 'Tiếp tục với các dịch vụ đã chọn')} />}
         {!busy && ['DATE','TIME','SLOT','CONFIRM','CLARIFY'].includes(reply?.stage) && <Button secondary title="Chỉnh dịch vụ" onPress={() => submit('EDIT_SERVICES', 'Chỉnh dịch vụ')} />}
         {!busy && (reply?.slots || []).map((slot, index) => <Choice key={slot.id} title={`${index + 1}. ${dateLabel(slot.startTime)}`} detail={`Đến ${dateLabel(slot.endTime)} · ${slot.staffName}`} onPress={() => submit('SLOT', `Chọn giờ ${dateLabel(slot.startTime)} · ${slot.staffName}`, slot.id)} />)}

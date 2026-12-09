@@ -16,6 +16,8 @@ export default function Pets() {
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState(null);
   const [records, setRecords] = useState([]);
+  const [archive, setArchive] = useState(false);
+  const [visits, setVisits] = useState([]);
   const [vaccines, setVaccines] = useState([]);
   const [healthError, setHealthError] = useState('');
   const [healthLoading, setHealthLoading] = useState(false);
@@ -30,18 +32,26 @@ export default function Pets() {
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   const showPet = useCallback(pet => {
-    setSelected({ ...pet }); setForm(null); setHealthError(''); setError(''); setHealthLoading(true);
+    setSelected({ ...pet }); setArchive(false); setForm(null); setHealthError(''); setError(''); setHealthLoading(true);
   }, []);
   useEffect(() => {
     if (!selected) return;
     let active = true;
     setHealthLoading(true); setHealthError(''); setRecords([]); setVaccines([]);
-    Promise.all([api.get(`/medical/records/pet/${selected.id}`), api.get(`/medical/vaccinations/pet/${selected.id}`)])
-      .then(([r, v]) => { if (active) { setRecords(rows(r).sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || ''))); setVaccines(rows(v)); } })
+    const request = archive
+      ? Promise.all([api.get(`/medical/records/pet/${selected.id}`), api.get(`/medical/vaccinations/pet/${selected.id}`)])
+      : api.get(`/pets/${selected.id}/care-history`);
+    request.then(result => {
+      if (!active) return;
+      if (archive) {
+        setRecords(rows(result[0]).sort((a, b) => (b.visitDate || '').localeCompare(a.visitDate || '')));
+        setVaccines(rows(result[1]));
+      } else setVisits(rows(result));
+    })
       .catch(err => { if (active) setHealthError(err.message); })
       .finally(() => { if (active) setHealthLoading(false); });
     return () => { active = false; };
-  }, [selected]);
+  }, [selected, archive]);
   useEffect(() => {
     if (create === '1') {
       setSelected(null); setForm({ name: '', species: '', gender: '' }); setError('');
@@ -127,12 +137,20 @@ export default function Pets() {
         {selected.notes ? <Text style={S.body}>{selected.notes}</Text> : null}
         <Button title="Chỉnh sửa hồ sơ" secondary icon="create-outline" onPress={() => setForm({ ...selected, species: speciesValue(selected.species), weight: selected.weight ? String(selected.weight) : '' })} />
       </View>
-      {healthLoading || healthError ? <Message loading={healthLoading} error={healthError} retry={() => showPet(selected)} /> : <>
-        <Text style={S.heading}>Lịch sử chăm sóc</Text>
-        {records.length ? <View style={S.card}>{records.map(item => <View key={item.id} style={{ gap: 6 }}><Text style={S.label}>{item.visitDate}</Text><Text style={S.body}>{item.diagnosis || 'Chưa ghi chẩn đoán'}{item.treatment ? ` · ${item.treatment}` : ''}</Text></View>)}</View> : <Message emptyTitle="Hành trình của bé bắt đầu từ đây" empty="Những lần khám và chăm sóc sẽ được lưu tại đây." icon="document-text-outline" />}
+      <Text style={S.heading}>{archive ? 'Hồ sơ y tế đã lưu' : 'Lịch sử chăm sóc'}</Text>
+      {healthLoading || healthError ? <Message loading={healthLoading} error={healthError} retry={() => setSelected({ ...selected })} /> : !archive ? (
+        visits.length ? <View style={S.card}>{visits.map(visit => <View key={visit.itemId} style={{ gap: 6 }}>
+          <Text style={S.label}>{visit.serviceName}</Text>
+          <Text style={S.body}>{[visit.visitAt && new Date(visit.visitAt).toLocaleDateString('vi-VN'), visit.staffName].filter(Boolean).join(' · ')}</Text>
+          <Text style={S.body}>{visit.careResult || 'Chưa có ghi chú cho dịch vụ này.'}</Text>
+        </View>)}</View> : <Message emptyTitle="Bé chưa có dịch vụ đã hoàn tất" empty="Kết quả sẽ xuất hiện sau buổi chăm sóc." icon="document-text-outline" />
+      ) : <>
+        <Text style={S.heading}>Lịch sử khám</Text>
+        {records.length ? <View style={S.card}>{records.map(item => <View key={item.id} style={{ gap: 6 }}><Text style={S.label}>{item.visitDate}</Text><Text style={S.body}>{item.diagnosis || 'Chưa ghi chẩn đoán'}{item.treatment ? ` · ${item.treatment}` : ''}</Text></View>)}</View> : <Message emptyTitle="Chưa có hồ sơ khám đã lưu" empty="Các ghi nhận y tế trước đây của bé xuất hiện tại đây." icon="document-text-outline" />}
         <Text style={S.heading}>Hồ sơ tiêm chủng</Text>
         {vaccines.length ? <View style={S.card}>{vaccines.map(item => <View key={item.id} style={{ gap: 7 }}><Text style={S.label}>{item.vaccineName}</Text><Text style={S.body}>Ngày tiêm: {item.administeredDate || 'Chưa cập nhật'}</Text>{item.nextDueDate ? <Badge title={`Nhắc lại: ${item.nextDueDate}`} icon="calendar-outline" /> : null}</View>)}</View> : <Message emptyTitle="Chưa có hồ sơ tiêm" empty="Thông tin tiêm chủng đã ghi nhận sẽ được hiển thị tại đây." icon="medical-outline" />}
       </>}
+      <Button title={archive ? 'Trở về kết quả chăm sóc' : 'Xem hồ sơ y tế đã lưu'} secondary icon="document-text-outline" onPress={() => { setHealthLoading(true); setArchive(!archive); }} />
       <Button title="Đặt lịch cho bé" icon="calendar-outline" onPress={() => router.push({ pathname: '/(customer)/booking', params: { petId: selected.id } })} />
       <Pressable accessibilityRole="button" accessibilityLabel="Xóa hồ sơ thú cưng" onPress={() => remove(selected)} style={{ minHeight: 48, justifyContent: 'center', alignItems: 'center' }}><Text style={S.error}>Xóa hồ sơ thú cưng</Text></Pressable>
     </> : <>

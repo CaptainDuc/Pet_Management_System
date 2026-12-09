@@ -30,14 +30,14 @@ class AiExpandedFaqCorpusTest {
         UUID user = UUID.randomUUID();
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
         CareService service = new CareService();
-        service.setName("Khám tổng quát");
+        service.setName("Tắm sấy");
         service.setBasePrice(new BigDecimal("250000"));
         service.setActive(true);
         when(services.findAll()).thenReturn(List.of(service));
         when(rag.askApprovedClinicFaq(anyString())).thenReturn(Map.of(
                 "answer", "Hãy mang sổ tiêm để bác sĩ thú y tư vấn lịch phù hợp.",
                 "sources", List.of(Map.of("sourceFile", "clinic-vaccination-demo-v1.md"))));
-        var chat = new AiChatOrchestrator(rag, pets, services, store, true, true);
+        var chat = new AiChatOrchestrator(rag, pets, services, store, mock(CareHistoryChat.class), true, true);
 
         int count = 0;
         List<String> failures = new ArrayList<>();

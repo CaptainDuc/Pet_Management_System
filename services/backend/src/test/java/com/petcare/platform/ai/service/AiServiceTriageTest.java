@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.UUID;
-import java.time.LocalTime;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,7 +18,7 @@ class AiServiceTriageTest {
     private final CareServiceRepository services = mock(CareServiceRepository.class);
     private final TriageConversationStore store = mock(TriageConversationStore.class);
     private final AiService existingAi = mock(AiService.class);
-    private final AiChatOrchestrator ai = new AiChatOrchestrator(existingAi, pets, services, store, false, false);
+    private final AiChatOrchestrator ai = new AiChatOrchestrator(existingAi, pets, services, store, mock(CareHistoryChat.class), false, false);
     private final UUID user = UUID.randomUUID();
     private final UUID conversation = UUID.randomUUID();
 
@@ -28,7 +27,16 @@ class AiServiceTriageTest {
         var result = ai.respond(user, "Mèo khó thở, muốn đặt lịch khám", conversation, null);
         assertThat(result.get("urgency")).isEqualTo("emergency");
         assertThat(result).doesNotContainKey("bookingForm");
-        assertThat(result.get("answer").toString()).contains("0898 520 760");
+        assertThat(result.get("answer").toString()).contains("cơ sở thú y").doesNotContain("0898", "PetCare");
+    }
+
+    @Test void sameDayCareForAnOwnedPetNeverOffersAStudioAppointment() {
+        var pet = new com.petcare.platform.pet.domain.Pet();
+        when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of(pet));
+        var reply = ai.respond(user, "Mèo 2 tuổi nôn 2 ngày", null, null);
+        assertThat(reply.get("urgency")).isEqualTo("same_day");
+        assertThat(reply.get("answer").toString()).contains("bệnh viện thú y").doesNotContain("0898");
+        assertThat(reply).doesNotContainKey("bookingForm");
     }
 
     @Test void thirdIncompleteMessageEscalatesAfterTwoPrompts() {
@@ -46,7 +54,7 @@ class AiServiceTriageTest {
 
     @Test void unknownClinicFactDoesNotUseUnapprovedGeneralKnowledge() {
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
-        var result = ai.respond(user, "PetCare có khám tại nhà vào chủ nhật không?", conversation, null);
+        var result = ai.respond(user, "PetCare có bán lồng vận chuyển không?", conversation, null);
         assertThat(result.get("answer").toString()).contains("Chưa có tài liệu phù hợp đã được duyệt");
         verifyNoInteractions(existingAi);
     }
@@ -61,7 +69,7 @@ class AiServiceTriageTest {
 
     @Test void demoVaccinationFaqUsesFrozenClinicDocument() {
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
-        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, false, true);
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, mock(CareHistoryChat.class), false, true);
         var result = readyAi.respond(user, "Lịch tiêm phòng cho chó con?", conversation, null);
         assertThat(result.get("answer").toString()).contains("sổ tiêm", "bác sĩ thú y");
         assertThat(result.get("sources").toString()).contains("clinic-vaccination-demo-v1.md");
@@ -91,7 +99,7 @@ class AiServiceTriageTest {
 
     @Test void bookingWithoutPetExplainsProfileRequirement() {
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
-        var result = ai.respond(user, "Tôi muốn đặt lịch khám", null, null);
+        var result = ai.respond(user, "Tôi muốn đặt lịch tắm", null, null);
         assertThat(result.get("answer").toString()).contains("thêm hồ sơ thú cưng");
         verifyNoInteractions(existingAi);
     }
@@ -105,7 +113,7 @@ class AiServiceTriageTest {
 
     @Test void clinicalFlagDoesNotExposeUnapprovedLegacyClinicalRag() {
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
-        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, true, true);
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, mock(CareHistoryChat.class), true, true);
         var result = readyAi.respond(user, "Mèo 2 tuổi nôn 2 ngày", null, null);
         assertThat(result.get("urgency")).isEqualTo("same_day");
         verifyNoInteractions(existingAi);
@@ -117,7 +125,7 @@ class AiServiceTriageTest {
         when(existingAi.askPublicCare(question, null)).thenReturn(java.util.Map.of(
                 "answer", "Luôn chuẩn bị nước sạch cho mèo.",
                 "sources", List.of(java.util.Map.of("sourceFile", "https://example.org/cat-care"))));
-        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, true, true);
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, mock(CareHistoryChat.class), true, true);
         var result = readyAi.respond(user, question, null, null);
         assertThat(result.get("mode")).isEqualTo("care");
         assertThat(result.get("answer").toString()).contains("nước sạch");
@@ -126,7 +134,7 @@ class AiServiceTriageTest {
 
     @Test void medicationDoseQuestionIsNotMisreadAsServicePrice() {
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
-        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, true, true);
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, mock(CareHistoryChat.class), true, true);
         var result = readyAi.respond(user, "Cho mèo uống thuốc kháng sinh liều bao nhiêu mg?", null, null);
         assertThat(result.get("mode")).isEqualTo("care");
         assertThat(result.get("answer").toString()).contains("bác sĩ thú y").doesNotContain("Giá niêm yết", "mg/kg");
@@ -140,7 +148,7 @@ class AiServiceTriageTest {
         when(existingAi.askPublicCare(question, null)).thenReturn(java.util.Map.of(
                 "answer", "Để nước sạch luôn sẵn có.",
                 "sources", List.of(java.util.Map.of("sourceFile", "https://example.org/cat-water"))));
-        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, true, true);
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, mock(CareHistoryChat.class), true, true);
         var result = readyAi.respond(user, question, null, null);
         assertThat(result.get("mode")).isEqualTo("triage");
         assertThat(result.get("urgency")).isEqualTo("same_day");
@@ -153,7 +161,7 @@ class AiServiceTriageTest {
         String question = "Mèo cần ăn gì sau thủ thuật?";
         when(existingAi.askPublicCare(question, null)).thenReturn(java.util.Map.of(
                 "answer", "An unsupported guess", "sources", List.of()));
-        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, true, true);
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, mock(CareHistoryChat.class), true, true);
         var result = readyAi.respond(user, question, null, null);
         assertThat(result.get("answer").toString()).contains("Chưa có tài liệu phù hợp");
         assertThat(result.get("sources")).isEqualTo(List.of());
@@ -161,7 +169,7 @@ class AiServiceTriageTest {
 
     @Test void emergencyNeverAddsCareEvenWhenQuestionAsksForIt() {
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
-        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, true, true);
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, mock(CareHistoryChat.class), true, true);
         var result = readyAi.respond(user, "Mèo khó thở, nên cho ăn gì?", null, null);
         assertThat(result.get("urgency")).isEqualTo("emergency");
         assertThat(result.get("sources")).isEqualTo(List.of());
@@ -181,18 +189,12 @@ class AiServiceTriageTest {
                 .hasMessageContaining("403");
     }
 
-    @Test void emergencyAfterClosingRoutesToAvailableClinicWithoutWaiting() {
-        String answer = AiChatOrchestrator.emergencyAnswer(LocalTime.of(22, 0));
-        assertThat(answer).contains("đã đóng cửa", "cơ sở thú y đang tiếp nhận", "Không chờ");
-    }
-
-    @Test void sameDayAfterClosingExplainsNextMorningIsFallback() {
-        String answer = AiChatOrchestrator.sameDayAnswer(LocalTime.of(21, 0));
-        assertThat(answer).contains("ngoài giờ", "sáng mai", "ngay");
-    }
-
-    @Test void sameDayBeforeOpeningPointsToThisMorning() {
-        String answer = AiChatOrchestrator.sameDayAnswer(LocalTime.of(7, 0));
-        assertThat(answer).contains("sáng nay");
+    @Test void examRequestsReferToVeterinaryCareWithoutBooking() {
+        for (String q : List.of("Tôi muốn đặt lịch khám", "Cho mình đặt lịch tiêm phòng", "Đặt lịch với bác sĩ", "Hotline phòng khám thú y là gì?", "PetCare có khám tại nhà không?")) {
+            var reply = ai.respond(user, q, null, null);
+            assertThat(reply.get("mode")).isEqualTo("referral");
+            assertThat(reply.get("answer").toString()).contains("bệnh viện thú y");
+            assertThat(reply).doesNotContainKey("bookingForm");
+        }
     }
 }

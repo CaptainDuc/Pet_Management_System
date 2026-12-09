@@ -128,15 +128,15 @@ class BookingTest extends IntegrationTestBase {
     }
 
     @Test
-    void healthChatRoutesBookingIntentWithoutCreatingBooking() {
+    void healthChatRefersExamRequestsWithoutCreatingBooking() {
         Scenario s = newScenario("STAFF");
         Integer before = jdbc.queryForObject("select count(*) from bookings", Integer.class);
         ResponseEntity<String> response = send(HttpMethod.POST, "/api/v1/ai/tips", s.customer().token(),
                 Map.of("question", "Tôi muốn đặt lịch khám"));
         assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.OK);
         JsonNode result = json(response).path("data");
-        assertThat(result.path("mode").asText()).isEqualTo("booking");
-        assertThat(result.path("answer").asText()).contains("Đặt lịch qua chat");
+        assertThat(result.path("mode").asText()).isEqualTo("referral");
+        assertThat(result.path("answer").asText()).contains("bệnh viện thú y");
         assertThat(result.path("bookingForm").isMissingNode()).isTrue();
         assertThat(jdbc.queryForObject("select count(*) from bookings", Integer.class)).isEqualTo(before);
     }

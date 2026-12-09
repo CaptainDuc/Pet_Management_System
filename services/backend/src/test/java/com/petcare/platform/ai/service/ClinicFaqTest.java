@@ -13,10 +13,10 @@ class ClinicFaqTest {
 
     @Test void priceUsesCurrentActiveCatalogueEntry() {
         CareService service = new CareService();
-        service.setName("Khám tổng quát");
+        service.setName("Tắm sấy");
         service.setBasePrice(new BigDecimal("250000"));
         service.setActive(true);
-        var answer = faq.answer("Giá khám tổng quát bao nhiêu?", List.of(service)).orElseThrow();
+        var answer = faq.answer("Giá tắm sấy bao nhiêu?", List.of(service)).orElseThrow();
         assertThat(answer.get("answer").toString()).contains("250.000");
         assertThat(answer.get("sources").toString()).contains("Danh mục dịch vụ");
     }
