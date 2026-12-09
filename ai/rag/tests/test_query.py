@@ -9,6 +9,20 @@ import main  # noqa: E402
 
 
 class QuerySafetyTest(unittest.TestCase):
+    def test_mismatched_index_stops_before_requesting_a_vector(self):
+        config = SimpleNamespace(provider="gemini", model="gemini-embedding-001", dim=768)
+        meta = {"embedding_provider": config.provider, "embedding_model": config.model, "embedding_dim": "768"}
+        self.assertTrue(main._matches_index(config, meta))
+        for key in meta:
+            with self.subTest(key=key), patch.object(main, "DATABASE_URL", "test"), \
+                    patch.object(main, "EmbeddingConfig") as factory, patch.object(main.psycopg, "connect"), \
+                    patch.object(main, "_embedding_meta", return_value={**meta, key: "other"}), \
+                    patch.object(main, "embed_texts") as embed:
+                factory.return_value.require_key.return_value = config
+                with self.assertRaisesRegex(RuntimeError, "chỉ mục"):
+                    main._search("test", None, None, 1)
+                embed.assert_not_called()
+
     def test_species_search_includes_shared_clinic_faq(self):
         conn = MagicMock()
         cursor = conn.cursor.return_value.__enter__.return_value

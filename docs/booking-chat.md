@@ -18,7 +18,9 @@ calling cho việc trích xuất ý định tự do.
 1. `get_user_pets`: chỉ lấy thú cưng đang hoạt động của người đăng nhập. Nếu
    có một bé, chọn và nhắc tên ngay lượt đầu. Nếu nhiều bé, hỏi khách chọn.
 2. `get_services`: lấy dịch vụ đang hoạt động, giá và thời lượng thực tế.
-   Không tự thay một dịch vụ chưa nhận biết bằng dịch vụ mặc định.
+   Khách nhắn tên nhiều dịch vụ hoặc chọn từng món rồi bấm **Tiếp tục**. Khi
+   chọn combo, các món lẻ đã gồm trong combo được gỡ khỏi lượt đặt. Nút
+   **Chỉnh dịch vụ** mở lại danh sách và giữ ngày, buổi đã chọn.
 3. Thu thập ngày và buổi/giờ. Giờ Việt Nam `Asia/Ho_Chi_Minh`, khoảng đặt lịch
    từ hôm nay đến 13 ngày tiếp theo. Chấp nhận ngày ISO, DD/MM[/YYYY], hôm nay,
    ngày mai, ngày mốt, thứ trong tuần, sáng/trưa/chiều/tối và giờ nào cũng được.
@@ -35,7 +37,7 @@ calling cho việc trích xuất ý định tự do.
    Kiểm tra lại quyền sở hữu, trạng thái dịch vụ, giờ, thời lượng, lưu ý và giá.
    Nếu thay đổi thì hiển thị nháp mới/giờ thay thế, không tự xác nhận lại.
 
-Mỗi hội thoại đặt một dịch vụ cho một bé. Thanh toán là bước riêng sau khi
+Mỗi hội thoại đặt một hoặc nhiều dịch vụ cho cùng một bé. Thanh toán là bước riêng sau khi
 backend trả mã lịch thật. Khách có thể nhắn thay đổi trước khi xác nhận;
 “không đặt nữa” bỏ nháp, không hủy một lịch đã tạo. Mã giảm giá chưa được nhập
 qua chat; nếu cần dùng mã, khách dùng biểu mẫu đặt lịch thông thường.
@@ -43,8 +45,10 @@ qua chat; nếu cần dùng mã, khách dùng biểu mẫu đặt lịch thông 
 ## API và chống tạo trùng
 
 Request gồm `conversationId` (bỏ trống để bắt đầu), `revision`, `requestId`,
-`action`, `message`, `choiceId`, `draftId`. Action: START/MESSAGE/PET/SERVICE/
-SLOT/CONFIRM. ID lựa chọn được kiểm tra lại phía server, không tin giá hoặc
+`action`, `message`, `choiceId`, `draftId`. Các action gồm START, MESSAGE, PET,
+SERVICE (chọn một dịch vụ), TOGGLE_SERVICE, EDIT_SERVICES, DONE_SERVICES, SLOT
+và CONFIRM. Bản nháp có `items` với tên, giá, số phút từng món. Khi khách xác
+nhận, backend tạo một lịch liên tiếp cho toàn bộ danh sách. ID lựa chọn được kiểm tra lại phía server, không tin giá hoặc
 chủ sở hữu từ client.
 
 Response gồm `conversationId`, `revision`, `currentDatetime`, `stage`,

@@ -25,14 +25,15 @@ Không chọn toàn bộ “ours” hoặc “theirs” cho frontend.
 
 Git không chuyển database, Docker volume hay API key của máy bạn kia sang máy này.
 
-1. Điền `OPENROUTER_API_KEY` và `GROQ_API_KEY` trong `.env` cục bộ. Không gửi key
+1. Điền `GEMINI_API_KEY` và `GROQ_API_KEY` trong `.env` cục bộ. Kho 570 đoạn gốc dùng
+   `EMBED_PROVIDER=gemini`, `EMBED_MODEL=gemini-embedding-001` và `EMBED_DIM=768`. Không gửi key
    qua chat, không commit `.env`.
 2. Với volume PostgreSQL đã tồn tại, `init.sql` không tự chạy lại. Các lệnh dưới
    dùng tài khoản PostgreSQL mặc định; thay `petcare` nếu máy bạn dùng tên khác.
 
 ```powershell
 Get-Content -Raw infrastructure/postgres/init.sql | docker exec -i petcare-backend-postgres psql -U petcare -d petcare -v ON_ERROR_STOP=1
-Get-Content -Raw ai/rag/pgvector_bundle/pgvector_schema.sql | docker exec -i petcare-backend-postgres psql -U petcare -d pet_rag -v dim=2048 -v ON_ERROR_STOP=1
+Get-Content -Raw ai/rag/pgvector_bundle/pgvector_schema.sql | docker exec -i petcare-backend-postgres psql -U petcare -d pet_rag -v dim=768 -v ON_ERROR_STOP=1
 docker compose up -d --build --force-recreate ai-rag
 ```
 
@@ -44,10 +45,11 @@ docker compose up -d --build --force-recreate ai-rag
 ```powershell
 docker cp ai/rag/processed_pet_chunks.json petcare-ai-rag:/tmp/processed_pet_chunks.json
 docker compose exec -T ai-rag python pgvector_bundle/embed_pgvector.py --chunks /tmp/processed_pet_chunks.json --skip-existing
+docker compose exec -T ai-rag python pgvector_bundle/embed_pgvector.py --chunks public_care_demo_chunks.json --skip-existing
 ```
 
 Kiểm tra nội bộ bằng `docker compose exec -T ai-rag python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8002/health').read().decode())"`: `database=ok`, `docs>0`, hai giá trị
-`configured` đều `true`, `status=ok`. Đây là kiểm tra cấu hình/dữ liệu; vẫn cần
+`configured` đều `true`, `embeddingMatchesIndex=true`, `status=ok`. Đây là kiểm tra cấu hình/dữ liệu; vẫn cần
 hỏi thử một câu để kiểm chứng nhà cung cấp AI hoạt động. Container đang chạy
 không có nghĩa là mô hình AI đã sẵn sàng.
 

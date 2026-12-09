@@ -21,8 +21,11 @@ public final class BookingChatLanguage {
     public static boolean confirms(String text) {
         return fold(text).replaceAll("[.!]+$", "").matches("(dong y|chot lich|xac nhan|xac nhan dat lich|dong y dat lich|chot lich nay|xac nhan lich nay)");
     }
+    public static boolean greeting(String text) {
+        return fold(text).replaceAll("[.!?,]+$", "").matches("(xin chao|chao|hello|hi|alo)( (shop|ban|petcare|bot|ad|minh|a|nhe|nha|oi))*");
+    }
     public static Details parse(String message, LocalDate today) {
-        String t = fold(message);
+        String t = fold(message.toLowerCase(Locale.ROOT).replace("mài", "dũa")).replaceAll("\\bmai dua\\b", "dua");
         LocalDate date = null;
         String period = null, error = null;
         Integer minute = null, until = null;
@@ -90,7 +93,7 @@ public final class BookingChatLanguage {
             case "RANGE" -> minute!=null && until!=null && m>=minute && m<=until;
             case "MORNING" -> m>=6*60 && m<12*60;
             case "NOON" -> m>=12*60 && m<14*60;
-            case "AFTERNOON" -> m>=14*60 && m<18*60;
+            case "AFTERNOON" -> m>=13*60 && m<18*60;
             case "EVENING" -> m>=18*60 && m<22*60;
             default -> true;
         };

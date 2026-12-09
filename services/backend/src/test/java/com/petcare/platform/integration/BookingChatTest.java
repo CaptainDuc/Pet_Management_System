@@ -30,6 +30,64 @@ class BookingChatTest extends IntegrationTestBase {
     private UUID draftId(JsonNode state) { return UUID.fromString(state.path("draft").path("id").asText()); }
     private int count(Scenario s) { return jdbc.queryForObject("select count(*) from bookings where customer_id=?",Integer.class,s.customer().id()); }
 
+    @Test void greetingAndTwoServicesLeadToOneSequentialBookingAfterChangingTheTime() {
+        var s=newScenario("VETERINARIAN");
+        var greeting=turn(s,null,"MESSAGE","Chào shop!",null,null);
+        assertThat(greeting.path("answer").asText()).contains("Chào bạn");
+        var tomorrow=turn(s,greeting,"MESSAGE","Cho Mimi tắm với cắt móng chiều mai",null,null);
+        var morning=turn(s,tomorrow,"MESSAGE","Đổi sang sáng nhé",null,null);
+        assertThat(morning.path("slots")).isNotEmpty();
+        var review=turn(s,morning,"SLOT",null,UUID.fromString(morning.at("/slots/0/id").asText()),null);
+        assertThat(review.at("/draft/items")).extracting(v -> v.path("name").asText())
+                .containsExactly("Tắm vệ sinh","Cắt móng");
+        assertThat(review.at("/draft/durationMinutes").asInt()).isEqualTo(90);
+        assertThat(review.at("/draft/subtotal").decimalValue()).isEqualByComparingTo("250000");
+        assertThat(count(s)).isZero();
+        var booked=turn(s,review,"CONFIRM",null,null,draftId(review));
+        assertThat(booked.at("/booking/items")).hasSize(2);
+        assertThat(booked.at("/booking/items/0/endTime")).isEqualTo(booked.at("/booking/items/1/startTime"));
+        assertThat(booked.at("/booking/totalAmount").decimalValue()).isEqualByComparingTo("250000");
+        assertThat(count(s)).isOne();
+    }
+
+    @Test void togglingAComboReplacesCoveredServicesAndEmergencyInterruptsAReadyDraft() {
+        var s=newScenario("VETERINARIAN");
+        UUID nail=UUID.fromString("ca4e1000-0000-4000-8000-000000000004");
+        UUID combo=UUID.fromString("ca4e1000-0000-4000-8000-000000000015");
+        var menu=turn(s,null,"START",null,null,null);
+        var one=turn(s,menu,"TOGGLE_SERVICE",null,nail,null);
+        var both=turn(s,one,"TOGGLE_SERVICE",null,combo,null);
+        assertThat(both.path("choices")).filteredOn(v->v.path("selected").asBoolean()).hasSize(1)
+                .allMatch(v->v.path("id").asText().equals(combo.toString()));
+        assertThat(both.path("choices")).anyMatch(v->v.path("id").asText().equals(nail.toString()) && v.path("included").asBoolean());
+        var date=turn(s,both,"DONE_SERVICES",null,null,null);
+        assertThat(date.path("stage").asText()).isEqualTo("DATE");
+        var edit=turn(s,date,"EDIT_SERVICES",null,null,null);
+        var empty=turn(s,edit,"TOGGLE_SERVICE",null,combo,null);
+        assertThat(empty.path("choices")).noneMatch(v->v.path("selected").asBoolean() || v.path("included").asBoolean());
+        var pending=draft(s);
+        var urgent=turn(s,pending,"MESSAGE","Mimi đang khó thở, đặt lịch tắm giúp tôi",null,null);
+        assertThat(urgent.path("stage").asText()).isEqualTo("TRIAGE");
+        assertThat(urgent.path("draft").isNull()).isTrue();
+        assertThat(urgent.path("slots")).isEmpty();
+        turn(s,urgent,"MESSAGE","chốt lịch",null,null);
+        assertThat(count(s)).isZero();
+    }
+
+    @Test void aSavedSingleServiceDraftFromBeforeMultiSelectCanBeResumed() {
+        var s=newScenario("STAFF");
+        var review=draft(s);
+        jdbc.update("""
+                update booking_chat_sessions set state=((state::jsonb - 'serviceIds' #- '{draft,items}') ||
+                  jsonb_build_object('serviceId', state::jsonb->'serviceIds'->0))::text where id=?
+                """,UUID.fromString(review.path("conversationId").asText()));
+        var refreshed=turn(s,review,"CONFIRM",null,null,draftId(review));
+        assertThat(refreshed.at("/draft/items")).hasSize(1);
+        assertThat(count(s)).isZero();
+        var result=turn(s,refreshed,"CONFIRM",null,null,draftId(refreshed));
+        assertThat(result.at("/booking/items")).hasSize(1);
+    }
+
     @Test void collectsFourFieldsBeforeAvailabilityAndCreatesOnlyAfterExplicitConfirmation() {
         var s=newScenario("STAFF");
         var first=turn(s,null,"START",null,null,null);

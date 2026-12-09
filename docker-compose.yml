@@ -353,9 +353,10 @@ services:
     environment:
       DATABASE_URL: postgresql://${BACKEND_DB_USER:-petcare}:${BACKEND_DB_PASSWORD:-petcare123}@backend-postgres:5432/pet_rag
       PGVECTOR_TABLE: pet_chunks
-      EMBED_PROVIDER: openrouter
-      EMBED_MODEL: nvidia/nemotron-3.5-embed-1b:free
-      EMBED_DIM: 2048
+      EMBED_PROVIDER: ${EMBED_PROVIDER:-gemini}
+      EMBED_MODEL: ${EMBED_MODEL:-gemini-embedding-001}
+      EMBED_DIM: ${EMBED_DIM:-768}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}

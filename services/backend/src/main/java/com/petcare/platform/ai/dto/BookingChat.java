@@ -11,21 +11,27 @@ public final class BookingChat {
     public record Request(UUID conversationId, Long revision,
                           @NotBlank @Size(max=80) String requestId,
                           @Size(max=1000) String message,
-                          @NotBlank @Pattern(regexp="START|MESSAGE|PET|SERVICE|SLOT|CONFIRM") String action,
+                          @NotBlank @Pattern(regexp="START|MESSAGE|PET|SERVICE|EDIT_SERVICES|TOGGLE_SERVICE|DONE_SERVICES|SLOT|CONFIRM") String action,
                           UUID choiceId, UUID draftId) {}
-    public record Choice(UUID id, String label, String detail, String action) {}
+    public record Choice(UUID id, String label, String detail, String action, boolean selected, boolean included) {
+        public Choice(UUID id, String label, String detail, String action) { this(id,label,detail,action,false,false); }
+    }
     public record Slot(UUID id, UUID staffId, String staffName,
                        OffsetDateTime startTime, OffsetDateTime endTime) {}
     public record Draft(UUID id, UUID petId, String petName, UUID serviceId, String serviceName,
                         Slot slot, BigDecimal subtotal, BigDecimal discount, BigDecimal total,
-                        int durationMinutes, String careNotes, Instant expiresAt) {}
+                        int durationMinutes, String careNotes, Instant expiresAt, List<DraftItem> items) {}
+    public record DraftItem(UUID serviceId, String name, BigDecimal price, int minutes) {}
     public record Message(String role, String text) {}
     public record Response(UUID conversationId, long revision, OffsetDateTime currentDatetime,
                            String stage, String answer, List<Choice> choices, List<Slot> slots,
                            Draft draft, BookingResponse booking, List<Message> messages, List<String> tools) {}
     public static class State {
         public UUID petId;
-        public UUID serviceId;
+        @com.fasterxml.jackson.annotation.JsonAlias("serviceId")
+        @com.fasterxml.jackson.annotation.JsonFormat(with = com.fasterxml.jackson.annotation.JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
+        @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+        public List<UUID> serviceIds = new ArrayList<>();
         public LocalDate date;
         public String period;
         public Integer minute;

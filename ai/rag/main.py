@@ -232,6 +232,18 @@ def _merge_rows(primary, secondary, top_k):
     )[:top_k]
 
 
+def _embedding_meta(conn):
+    with conn.cursor() as cursor:
+        cursor.execute(f"SELECT key, value FROM {TABLE}_meta WHERE key IN "
+                       "('embedding_provider', 'embedding_model', 'embedding_dim')")
+        return dict(cursor.fetchall())
+
+
+def _matches_index(config, meta):
+    return (config.provider, config.model, str(config.dim)) == (
+        meta.get("embedding_provider"), meta.get("embedding_model"), meta.get("embedding_dim"))
+
+
 def _search(question, species, category, top_k):
     if not DATABASE_URL:
         raise RuntimeError("Thiếu DATABASE_URL.")
@@ -243,6 +255,8 @@ def _search(question, species, category, top_k):
     rows = []
     search_query = question
     with psycopg.connect(DATABASE_URL, connect_timeout=15) as conn:
+        if not _matches_index(config, _embedding_meta(conn)):
+            raise RuntimeError("Cấu hình embedding khác chỉ mục. Kiểm tra provider, model và số chiều tại /health.")
         query_vector = vector_literal(
             embed_texts([question], task="query", config=config)[0]
         )
@@ -432,13 +446,10 @@ def health():
             with conn.cursor() as cursor:
                 cursor.execute(f"SELECT count(*) FROM {TABLE}")
                 info["docs"] = cursor.fetchone()[0]
-                cursor.execute(
-                    "SELECT key, value FROM " + TABLE + "_meta "
-                    "WHERE key IN ('embedding_model', 'embedding_dim', 'embedding_provider')"
-                )
-                info["meta"] = dict(cursor.fetchall())
+            info["meta"] = _embedding_meta(conn)
+            info["embeddingMatchesIndex"] = _matches_index(config, info["meta"])
         info["database"] = "ok"
-        if not info["docs"] or not config.api_key or not GROQ_API_KEY:
+        if not info["docs"] or not info["embeddingMatchesIndex"] or not config.api_key or not GROQ_API_KEY:
             info["status"] = "degraded"
     except Exception as error:  # noqa: BLE001
         info["status"] = "degraded"

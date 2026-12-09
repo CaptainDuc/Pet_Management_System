@@ -11,7 +11,7 @@ Trên môi trường demo cô lập, có thể đặt `AI_HOME_MONITORING_APPROV
 dùng hai cờ này để phục vụ khách thật khi chưa có người chuyên môn duyệt.
 
 Chunk FAQ mẫu đã chuẩn bị tại `ai/rag/clinic_faq_demo_chunks.json`. Để nạp
-vào pgvector, cần Docker/PostgreSQL chạy và `OPENROUTER_API_KEY` hợp lệ với
+vào pgvector, cần Docker/PostgreSQL chạy và `GEMINI_API_KEY` hợp lệ với
 cùng model embedding mà dịch vụ RAG dùng. Sau khi khởi tạo database/schema
 theo `docs/merge-ai-payment.md`, chạy từ gốc repo; container dùng đúng cấu
 hình embedding của dịch vụ RAG:
@@ -39,6 +39,28 @@ python scripts/evaluate_ai_chat.py docs/ai-evaluation-cases-demo.jsonl --results
 không đo chất lượng mô hình hay kết nối API. Khi có Docker, hai API key và token
 khách hàng demo, chạy lại chính bộ ca qua API bằng lệnh ở cuối tài liệu. Kết quả
 API phải được báo cáo riêng, không lấy kết quả offline thay thế.
+
+### Kiểm thử API chat với RAG thật
+
+Sau khi nạp `public_care_demo_chunks.json` theo `docs/merge-ai-payment.md`, chạy từ gốc repo:
+
+```powershell
+docker compose run --rm -d --no-deps --name petcare-rag-local-smoke -p '127.0.0.1::8002' ai-rag
+if ($LASTEXITCODE -ne 0) { throw 'Không thể mở RAG cho kiểm thử' }
+try {
+    $env:PETCARE_TEST_RAG_URL = 'http://' + (docker port petcare-rag-local-smoke 8002/tcp).Trim()
+    Push-Location services/backend
+    try { ./mvnw.cmd '-Dtest=LiveCareRagTest' test } finally { Pop-Location }
+} finally {
+    Remove-Item Env:PETCARE_TEST_RAG_URL
+    docker stop petcare-rag-local-smoke
+}
+```
+
+Test đăng nhập bằng khách thử trong PostgreSQL của Testcontainers, hỏi có nên giữ túi thức ăn
+và kiểm tra câu trả lời cùng đường dẫn FDA qua `POST /api/v1/ai/tips`. Chế độ hiển thị
+nội dung tham khảo chỉ bật trong backend kiểm thử. Truy vấn chăm sóc dùng Groq chọn bài
+trong danh mục; truy vấn vector trên kho gốc dùng Gemini để tìm đoạn liên quan.
 
 ## Trạng thái duyệt nội dung
 
