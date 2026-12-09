@@ -1,11 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { componentLabel, toggleService, groupSlotTimes, slotGroupKey } from './bookingSelection.js';
+import { componentLabel, toggleService, groupSlotTimes, rebookingDraft, slotGroupKey } from './bookingSelection.js';
 
 const ear = { id: 'ear' }, nail = { id: 'nail' }, teeth = { id: 'teeth' };
 const hygiene = { id: 'hygiene', includedServiceIds: ['ear', 'nail'] };
 const bath = { id: 'bath', includedServiceIds: ['ear', 'nail', 'wash'] };
 const catalog = [ear, nail, teeth, hygiene, bath];
+
+test('rebooking uses the current catalog and never substitutes another pet or carries payment and slot data', () => {
+  const previous = { petId: 'cat', promotionCode: 'OLD', items: [
+    { serviceId: 'ear', unitPrice: 1, timeSlotId: 'yesterday' }, { serviceId: 'hygiene' },
+    { serviceId: 'teeth' }, { serviceId: 'teeth' }, { serviceId: 'retired', serviceName: 'Gói cũ' },
+  ] };
+  const draft = rebookingDraft(previous, [{ id: 'dog' }], [...catalog, { id: 'retired', isActive: false }]);
+  assert.deepEqual(draft.serviceIds, ['hygiene', 'teeth']);
+  assert.equal(draft.petId, '');
+  assert.match(draft.notice, /chọn bé/);
+  assert.match(draft.notice, /Gói cũ/);
+  assert.match(draft.notice, /combo/);
+  assert.deepEqual(rebookingDraft({ petId: 'cat', items: [{ serviceId: 'ear' }] }, [{ id: 'cat' }], catalog),
+    { petId: 'cat', serviceIds: ['ear'], notice: '' });
+  assert.deepEqual(rebookingDraft(previous, [], []).serviceIds, []);
+});
 
 test('a combo lists its actual steps and prevents charging for equivalent standalone services', () => {
   const trim = { id: 'trim', name: 'Cắt móng' };

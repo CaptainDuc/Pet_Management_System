@@ -154,6 +154,10 @@ export const clinicApi = {
     return request(`/pets${query({ page: 0, size: 50 })}`, { token });
   },
 
+  listAllPets(token) {
+    return listAll('/pets', token);
+  },
+
   getPet(id, token) {
     return request(`/pets/${id}`, { token });
   },

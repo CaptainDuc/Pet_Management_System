@@ -86,7 +86,7 @@ export default function Chat() {
       {messages.map((item, index) => {
         const mine = item.role === 'user';
         return <View key={`${index}-${item.role}`} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '94%', gap: 6 }}>
-          <Text style={[S.label, { paddingHorizontal: 4, fontSize: 12 }]}>{mine ? 'Bạn' : 'Pet Service · Trợ lý'}</Text>
+          <Text style={[S.label, { paddingHorizontal: 4, fontSize: 12 }]}>{mine ? 'Bạn' : 'PetCare Studio · Trợ lý'}</Text>
           <View style={{ backgroundColor: mine ? C.navy : C.white, borderRadius: 22, borderTopRightRadius: mine ? 6 : 22, borderTopLeftRadius: mine ? 22 : 6, padding: 16, borderWidth: mine ? 0 : 1, borderColor: C.border }}><Text selectable style={[S.body, { color: mine ? C.white : C.text }]}>{item.text}</Text></View>
         </View>;
       })}

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { studioPhone, studioPhoneUrl } from './utils/studioContact';
 import { clinicApi } from './api/clinic';
 import { componentLabel, groupServices } from './components/bookingSelection';
 import { formatMoney } from './components/BookingWizard';
@@ -24,8 +25,7 @@ import {
   X,
 } from 'lucide-react';
 
-const PHONE = '0898520760';
-const PHONE_DISPLAY = '0898 520 760';
+
 const ADDRESS = '73 Đường Số 49, P. Tân Thuận, TP.HCM';
 
 const navLinks = [
@@ -59,9 +59,9 @@ export function LandingPage() {
       <div className="hidden bg-brand-navy text-white/80 md:block">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2.5 text-xs">
           <div className="flex items-center gap-6">
-            <a href={`tel:${PHONE}`} className="flex items-center gap-2 transition hover:text-brand-peach">
+            <a href={studioPhoneUrl} className="flex items-center gap-2 transition hover:text-brand-peach">
               <Phone className="h-3.5 w-3.5" />
-              {PHONE_DISPLAY}
+              {studioPhone}
             </a>
             <span className="flex items-center gap-2">
               <MapPin className="h-3.5 w-3.5" />
@@ -94,7 +94,7 @@ export function LandingPage() {
               <PawPrint className="h-6 w-6" />
             </span>
             <span className="leading-none">
-              <span className="block font-display text-xl font-extrabold tracking-tight text-brand-navy">PET SERVICE</span>
+              <span className="block font-display text-xl font-extrabold tracking-tight text-brand-navy">PETCARE STUDIO</span>
               <span className="mt-1 block text-[10px] font-semibold uppercase tracking-[0.28em] text-brand-blue">
                 Dịch vụ thú cưng
               </span>
@@ -156,11 +156,11 @@ export function LandingPage() {
                 </a>
               ))}
               <a
-                href={`tel:${PHONE}`}
+                href={studioPhoneUrl}
                 className="mt-2 flex items-center justify-center gap-2 rounded-xl bg-brand-navy px-4 py-3 text-sm font-bold text-white"
               >
                 <Phone className="h-4 w-4" />
-                Gọi {PHONE_DISPLAY}
+                Gọi {studioPhone}
               </a>
               <a
                 href={isAuthenticated ? '/dashboard' : '/login'}
@@ -200,7 +200,7 @@ export function LandingPage() {
               </p>
 
               <p className="mt-5 max-w-xl text-base leading-7 text-slate-500 sm:text-lg">
-                Xem giá, chọn dịch vụ chăm sóc cho bé và đặt khung giờ phù hợp tại phòng khám.
+                Xem giá, chọn dịch vụ chăm sóc cho bé và đặt khung giờ phù hợp tại studio.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -212,11 +212,11 @@ export function LandingPage() {
                   <ArrowRight className="h-4 w-4" />
                 </a>
                 <a
-                  href={`tel:${PHONE}`}
+                  href={studioPhoneUrl}
                   className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-brand-navy/10 bg-white px-7 py-3.5 text-sm font-bold text-brand-navy shadow-sm transition hover:border-brand-blue hover:text-brand-blue"
                 >
                   <Phone className="h-4 w-4" />
-                  {PHONE_DISPLAY}
+                  {studioPhone}
                 </a>
               </div>
 
@@ -226,7 +226,7 @@ export function LandingPage() {
               <div className="absolute inset-x-8 bottom-4 top-10 rounded-[3rem] bg-gradient-to-br from-brand-blue/25 via-sky-100 to-brand-peach/40" />
               <img
                 src="/images/hero.webp"
-                alt="Chú chó Beagle được chăm sóc tại Pet Service"
+                alt="Chú chó Beagle được chăm sóc tại PetCare Studio"
                 className="relative z-10 mx-auto w-full max-w-lg drop-shadow-2xl"
               />
 
@@ -288,13 +288,13 @@ export function LandingPage() {
               </p>
 
               <div className="mt-8 space-y-4">
-                <a href={`tel:${PHONE}`} className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 transition hover:bg-white/10">
+                <a href={studioPhoneUrl} className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 transition hover:bg-white/10">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-blue/20 text-brand-blue">
                     <Phone className="h-5 w-5" />
                   </span>
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wider text-white/50">Hotline 24/7</p>
-                    <p className="font-display text-lg font-bold">{PHONE_DISPLAY}</p>
+                    <p className="font-display text-lg font-bold">{studioPhone}</p>
                   </div>
                 </a>
                 <div className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -334,11 +334,11 @@ export function LandingPage() {
                 {isAuthenticated ? 'Đặt lịch trực tuyến' : 'Đăng nhập để đặt lịch'}
               </a>
               <a
-                href={`tel:${PHONE}`}
+                href={studioPhoneUrl}
                 className="mt-4 inline-flex items-center gap-2 text-xs font-semibold text-slate-400 transition hover:text-brand-blue"
               >
                 <Phone className="h-3.5 w-3.5" />
-                Hoặc gọi {PHONE_DISPLAY} để được tư vấn
+                Hoặc gọi {studioPhone} để được tư vấn
               </a>
             </div>
           </div>
@@ -354,14 +354,14 @@ export function LandingPage() {
                   <PawPrint className="h-6 w-6" />
                 </span>
                 <span>
-                  <span className="block font-display text-lg font-extrabold text-white">PET SERVICE</span>
+                  <span className="block font-display text-lg font-extrabold text-white">PETCARE STUDIO</span>
                   <span className="block text-[10px] font-semibold uppercase tracking-[0.28em] text-brand-blue">
                     Dịch vụ thú cưng
                   </span>
                 </span>
               </a>
               <p className="mt-4 text-sm leading-6">
-                Pet Service ra đời với mong muốn mang đến sự chuyên nghiệp, uy tín và trải nghiệm tốt nhất cho thú cưng
+                PetCare Studio ra đời với mong muốn mang đến sự chuyên nghiệp, uy tín và trải nghiệm tốt nhất cho thú cưng
                 của bạn.
               </p>
               <div className="mt-5 flex items-center gap-3">
@@ -371,7 +371,7 @@ export function LandingPage() {
                 <a href="https://www.instagram.com/hi.pet.service/" aria-label="Instagram" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 transition hover:bg-brand-blue hover:text-white">
                   <Instagram className="h-4 w-4" />
                 </a>
-                <a href={`tel:${PHONE}`} aria-label="Gọi điện" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 transition hover:bg-brand-blue hover:text-white">
+                <a href={studioPhoneUrl} aria-label="Gọi điện" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 transition hover:bg-brand-blue hover:text-white">
                   <Phone className="h-4 w-4" />
                 </a>
               </div>
@@ -415,8 +415,8 @@ export function LandingPage() {
                 </li>
                 <li className="flex gap-3">
                   <Phone className="mt-0.5 h-4 w-4 shrink-0 text-brand-blue" />
-                  <a href={`tel:${PHONE}`} className="transition hover:text-brand-peach">
-                    Hotline {PHONE_DISPLAY}
+                  <a href={studioPhoneUrl} className="transition hover:text-brand-peach">
+                    Hotline {studioPhone}
                   </a>
                 </li>
                 <li className="flex gap-3">
@@ -430,16 +430,16 @@ export function LandingPage() {
           </div>
 
           <div className="mt-12 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-white/40 sm:flex-row">
-            <p>© 2019 Pet Service. All rights reserved.</p>
+            <p>© 2019 PetCare Studio. All rights reserved.</p>
             <p>Made with ♥ for pets in Hồ Chí Minh.</p>
           </div>
         </div>
       </footer>
 
       <a
-        href={`tel:${PHONE}`}
+        href={studioPhoneUrl}
         className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-green text-white shadow-2xl shadow-brand-green/30 transition hover:scale-105 sm:hidden"
-        aria-label="Gọi Pet Service"
+        aria-label="Gọi PetCare Studio"
       >
         <Phone className="h-6 w-6" />
       </a>

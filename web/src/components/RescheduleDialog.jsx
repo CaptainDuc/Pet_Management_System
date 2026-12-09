@@ -81,7 +81,7 @@ export default function RescheduleDialog({ booking, token, onClose, onSaved, cus
             {timeKey(slot) === currentTime && <small>Giờ hẹn hiện tại</small>}
           </button>)}</div>
         </div>
-        {selectedTime && <div><p className="pc-field mb-3">Chọn người phụ trách khả dụng</p>
+        {selectedTime && <div><p className="pc-field mb-3">Chọn người phụ trách chăm sóc</p>
           <div className="pc-choice-grid">
             {selectedTime === currentTime && <button type="button" className="pc-choice" disabled={saving}
               aria-pressed={!slotId} onClick={() => { setSlotId(''); setSubmitError(''); }}>

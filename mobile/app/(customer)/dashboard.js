@@ -72,7 +72,7 @@ export default function Dashboard() {
           <Text style={S.heading}>{next.petName || 'Bé cưng'}</Text><Text style={S.body}>{next.items[0].serviceName}</Text>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Ionicons name="time-outline" size={18} color={C.navy} /><Text style={[S.label, { flex: 1 }]}>{dateLabel(next.items[0].startTime)}</Text></View>
           <Button title="Xem lịch hẹn" secondary onPress={appointments} />
-        </View> : <View style={[S.empty, { flexDirection: 'row', alignItems: 'center', padding: 18, gap: 14 }]}><Ionicons name="calendar-outline" size={30} color={C.navy} /><View style={{ flex: 1, gap: 5 }}><Text style={S.label}>Chưa có lịch hẹn sắp tới</Text><Text style={S.body}>Chọn dịch vụ và giờ phù hợp, phần còn lại để Pet Service chăm bé nhé.</Text></View></View>}
+        </View> : <View style={[S.empty, { flexDirection: 'row', alignItems: 'center', padding: 18, gap: 14 }]}><Ionicons name="calendar-outline" size={30} color={C.navy} /><View style={{ flex: 1, gap: 5 }}><Text style={S.label}>Chưa có lịch hẹn sắp tới</Text><Text style={S.body}>Chọn dịch vụ và giờ phù hợp, phần còn lại để PetCare Studio chăm bé nhé.</Text></View></View>}
       </View>
       <View style={{ gap: 10 }}>
         <SectionHeading title="Các bé cưng" action={pets.length ? 'Xem tất cả' : undefined} onPress={() => router.push('/(customer)/pets')} />

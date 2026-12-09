@@ -21,10 +21,10 @@ export default function CustomerPromotions({ token, onBook }) {
   }, [token, reload]);
 
   return <>
-    <div className="pc-heading"><div><h1>Ưu đãi của tôi</h1><p>Những mã phòng khám đã tặng bạn, sẵn sàng dùng khi đặt lịch cho bé.</p></div></div>
+    <div className="pc-heading"><div><h1>Ưu đãi của tôi</h1><p>Những mã PetCare Studio đã tặng bạn, sẵn sàng dùng khi đặt lịch cho bé.</p></div></div>
     {loading ? <div className="pc-empty" role="status"><RefreshCw /><p>Đang tải ưu đãi...</p></div>
       : error ? <div className="pc-notice" role="alert"><AlertCircle size={18} /><span>{error}</span><button className="pc-text-button" onClick={() => setReload(value => value + 1)}>Thử lại</button></div>
-        : items.length === 0 ? <div className="pc-empty"><Gift /><h3>Chưa có mã ưu đãi</h3><p>Khi phòng khám tặng mã cho bạn, mã sẽ xuất hiện tại đây. Bạn vẫn có thể đặt lịch chăm sóc cho bé.</p><button className="pc-button pc-button--soft" onClick={() => onBook(null)}><CalendarDays size={18} />Đặt lịch</button></div>
+        : items.length === 0 ? <div className="pc-empty"><Gift /><h3>Chưa có mã ưu đãi</h3><p>Khi PetCare Studio tặng mã cho bạn, mã sẽ xuất hiện tại đây. Bạn vẫn có thể đặt lịch chăm sóc cho bé.</p><button className="pc-button pc-button--soft" onClick={() => onBook(null)}><CalendarDays size={18} />Đặt lịch</button></div>
           : <div className="space-y-4">{items.map(item => {
             const today = localDate();
             const available = item.active && (!item.startDate || item.startDate <= today) && (item.maxUses == null || item.usedCount < item.maxUses);

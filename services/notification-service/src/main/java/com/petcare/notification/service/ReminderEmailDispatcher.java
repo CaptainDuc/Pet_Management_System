@@ -54,8 +54,8 @@ public class ReminderEmailDispatcher {
             var message = new SimpleMailMessage();
             message.setFrom(from);
             message.setTo(delivery.recipient());
-            message.setSubject("Pet Service - " + delivery.title());
-            message.setText("Xin chào,\n\n" + delivery.body() + "\n\nPet Service");
+            message.setSubject("PetCare Studio - " + delivery.title());
+            message.setText("Xin chào,\n\n" + delivery.body() + "\n\nPetCare Studio");
             mailSender.send(message);
             jdbc.update("""
                     update notification_deliveries set status='SENT',attempt_count=attempt_count+1,

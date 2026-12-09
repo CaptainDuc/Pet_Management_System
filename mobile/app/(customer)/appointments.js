@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler, Pressable, RefreshControl, Text, View } from 'react-native';
+import { Alert, AppState, BackHandler, Linking, Pressable, RefreshControl, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import api, { rows } from '../../src/api/client';
 import { C, S, dateLabel, localDate, money } from '../../src/theme';
 import { Badge, Button, Choice, Message, Page } from '../../src/ui';
-import { bookingStatusLabel, paymentStatusLabel } from '../../src/petPresentation';
+import { appointmentProgressLabel } from '../../../web/src/components/appointmentProgress';
+import { studioPhone, studioPhoneUrl } from '../../../web/src/utils/studioContact';
+import { paymentStatusLabel } from '../../src/petPresentation';
 import PaymentSummary from '../../src/PaymentSummary';
+import BookingReview from '../../src/BookingReview';
 import { appointmentSection, appointmentTimeRange, canChangeAppointment, canChangeAppointmentItem, groupAppointments } from '../../src/appointmentLifecycle';
 
 const hour = value => new Date(value).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
@@ -109,25 +112,25 @@ export default function Appointments() {
       finally { setBusy(false); }
     } },
   ]);
-  const groups = groupAppointments(bookings, now);
+  const groups = groupAppointments(bookings);
   const movingItem = selected?.items?.find(item => item.id === movingItemId);
   const editableItems = (selected?.items || []).filter(item => item.timeSlotId && canChangeAppointmentItem(selected, item, now));
   const keyFor = slot => slot.startTime;
   const times = [...new Map(options.map(slot => [keyFor(slot), slot])).values()];
   const list = items => items.map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`Xem lịch hẹn của ${item.petName || 'bé cưng'}`} onPress={() => { setSelected(item); setMovingItemId(''); setOptions([]); setError(''); }} style={({ pressed }) => [S.card, { gap: 12 }, pressed && { backgroundColor: C.selected }]}>
-    <Badge title={bookingStatusLabel(item.status)} tone={item.status === 'PENDING' ? 'warm' : ['CANCELLED', 'NO_SHOW'].includes(item.status) ? 'muted' : 'blue'} />
+    <Badge title={appointmentProgressLabel(item)} tone={item.status === 'PENDING' ? 'warm' : ['CANCELLED', 'NO_SHOW'].includes(item.status) ? 'muted' : 'blue'} />
     <Text style={S.heading}>{item.petName || 'Bé cưng'}</Text><Text style={S.body}>{item.items?.map(service => service.serviceName).filter(Boolean).join(', ') || 'Dịch vụ chăm sóc'}</Text>
     <Text style={S.label}>{when(appointmentTimeRange(item).start, appointmentTimeRange(item).end)}</Text>
     <Text style={S.body}>BK-{item.id.slice(0, 8).toUpperCase()} · {item.items?.map(service => service.staffName).filter(Boolean).join(', ') || 'Chưa phân công'}</Text>
     <View style={[S.row, { borderTopWidth: 1, borderTopColor: C.border, paddingTop: 12 }]}><Text style={[S.body, { flex: 1 }]}>{paymentStatusLabel(item.paymentStatus)}</Text><Text style={S.label}>{money(item.totalAmount)}</Text></View>
   </Pressable>);
-  return <Page scrollKey={selected?.id || `${filter}:${lastCreated}`} title="Lịch hẹn của tôi" subtitle="Lịch mới đặt hiển thị trước, phân nhóm theo thời gian hẹn." refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { setLinkError(''); load(); }} tintColor={C.navy} colors={[C.navy]} />}>
+  return <Page scrollKey={selected?.id || `${filter}:${lastCreated}`} title="Lịch hẹn của tôi" subtitle="Lịch mới đặt hiển thị trước, phân nhóm theo tiến độ chăm sóc." refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { setLinkError(''); load(); }} tintColor={C.navy} colors={[C.navy]} />}>
     <Message loading={loading || opening} error={!selected ? linkError || error : null} retry={() => linkError && lastTarget.current ? router.setParams({ appointmentId: lastTarget.current }) : load()} />
     {!loading && !opening && !selected && <>
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 6, backgroundColor: '#E7EEF8', padding: 5, borderRadius: 18 }}>
         {[{ value: 'upcoming', title: 'Sắp tới' }, { value: 'ongoing', title: 'Đang diễn ra' }, { value: 'history', title: 'Lịch sử' }].map(item => <Pressable key={item.value} accessibilityRole="tab" accessibilityLabel={item.title} aria-selected={filter === item.value} onPress={() => setFilter(item.value)} style={{ flex: 1, minHeight: 48, paddingHorizontal: 4, paddingVertical: 8, justifyContent: 'center', alignItems: 'center', borderRadius: 13, backgroundColor: filter === item.value ? C.white : 'transparent' }}><Text style={[S.label, { textAlign: 'center' }]}>{item.title} ({groups[item.value].length})</Text></Pressable>)}
       </View>
-      {groups[filter].length ? list(groups[filter]) : <Message emptyTitle={{ upcoming: 'Chưa có lịch hẹn sắp tới', ongoing: 'Không có buổi hẹn đang diễn ra', history: 'Chưa có lịch sử chăm sóc' }[filter]} empty={filter === 'history' ? 'Lịch đã qua giờ kết thúc, hoàn tất, hủy hoặc vắng mặt được lưu tại đây.' : 'Những buổi hẹn của bé sẽ được lưu ở đây để bạn dễ dàng theo dõi.'} icon="calendar-outline" />}
+      {groups[filter].length ? list(groups[filter]) : <Message emptyTitle={{ upcoming: 'Chưa có lịch hẹn sắp tới', ongoing: 'Không có buổi hẹn đang diễn ra', history: 'Chưa có lịch sử chăm sóc' }[filter]} empty={filter === 'history' ? 'Lịch đã hoàn tất, hủy hoặc vắng mặt được lưu tại đây.' : 'Những buổi hẹn của bé sẽ được lưu ở đây để bạn dễ dàng theo dõi.'} icon="calendar-outline" />}
     </>}
     {selected && <Button title="Về danh sách lịch hẹn" secondary disabled={busy} icon="arrow-back-outline" onPress={() => setSelected(null)} />}
     {selected && <View style={[S.card, { gap: 12 }]}>
@@ -138,11 +141,13 @@ export default function Appointments() {
         <Text style={S.label}>{item.serviceName}</Text><Text style={S.body}>{when(item.startTime, item.endTime)}</Text>
         <Text style={S.body}>Phụ trách: {item.staffName || 'Chờ phân công'}</Text>
         {item.preferredStaffName ? <Text style={S.body}>Mong muốn: {item.preferredStaffName}</Text> : null}
-        <Text style={S.body}>{bookingStatusLabel(item.status || selected.status)}{item.checkedInAt ? ' · Bé đã được tiếp đón' : ''}</Text>
+        <Text style={S.body}>{appointmentProgressLabel(item.status ? item : selected)}</Text>
       </View>)}
-      <Badge title={bookingStatusLabel(selected.status)} tone={selected.status === 'PENDING' ? 'warm' : ['CANCELLED', 'NO_SHOW'].includes(selected.status) ? 'muted' : 'blue'} />
+      <Badge title={appointmentProgressLabel(selected)} tone={selected.status === 'PENDING' ? 'warm' : ['CANCELLED', 'NO_SHOW'].includes(selected.status) ? 'muted' : 'blue'} />
       <Text style={S.body}>Thanh toán: {paymentStatusLabel(selected.paymentStatus)} · {money(selected.totalAmount)}</Text>
       <PaymentSummary source={selected} />
+      {selected.status === 'COMPLETED' && <Button title="Đặt lại dịch vụ" icon="refresh-outline" onPress={() => router.navigate({ pathname: '/(customer)/booking', params: { repeatId: selected.id } })} />}
+      {selected.status === 'COMPLETED' && <BookingReview key={selected.id} bookingId={selected.id} />}
       {selected.notes ? <Text style={S.body}>Ghi chú: {selected.notes}</Text> : null}
       {selected.staffNote ? <Text style={S.body}>Cơ sở: {selected.staffNote}</Text> : null}
       {error ? <Text style={S.error}>{error}</Text> : null}
@@ -154,7 +159,7 @@ export default function Appointments() {
         {busy ? <Message loading /> : options.length ? <>
           <Text style={S.label}>Chọn giờ phù hợp</Text>
           {times.map(slot => <Choice key={keyFor(slot)} title={dateLabel(slot.startTime)} selected={timeKey === keyFor(slot)} onPress={() => { setTimeKey(keyFor(slot)); setNewSlot(null); }} />)}
-          {timeKey ? <><Text style={S.label}>Chọn người phụ trách</Text>{options.filter(slot => keyFor(slot) === timeKey).map(slot =>
+          {timeKey ? <><Text style={S.label}>Chọn người phụ trách chăm sóc</Text>{options.filter(slot => keyFor(slot) === timeKey).map(slot =>
             <Choice key={slot.slotId} title={slot.staffName || 'Người phụ trách'} selected={newSlot?.slotId === slot.slotId} onPress={() => setNewSlot(slot)} />)}</> : null}
         </> : <Text style={S.body}>Chọn ngày để xem giờ còn trống.</Text>}
         {newSlot ? <Button title={busy ? 'Đang đổi...' : 'Xác nhận đổi lịch'} disabled={busy} onPress={reschedule} /> : null}
@@ -162,6 +167,8 @@ export default function Appointments() {
       </> : null}
       {canChangeAppointment(selected, now) ? <Button title="Hủy lịch" secondary disabled={busy} onPress={() => cancel(selected)} /> : null}
       {['PENDING', 'CONFIRMED'].includes(selected.status) && !canChangeAppointment(selected, now) ? <Text style={S.body}>Cần thay đổi trong vòng 30 phút trước giờ hẹn hoặc khi bé đã được tiếp đón? Vui lòng liên hệ lễ tân.</Text> : null}
+      <Button title={`Gọi lễ tân · ${studioPhone}`} icon="call-outline" secondary onPress={() =>
+        Linking.openURL(studioPhoneUrl).catch(() => Alert.alert('Chưa mở được trình gọi điện', `Bạn có thể gọi lễ tân theo số ${studioPhone}.`))} />
       {['UNPAID', 'PARTIALLY_PAID'].includes(selected.paymentStatus) && !selected.payment?.reviewRequired && !['CANCELLED', 'NO_SHOW'].includes(selected.status) ? <Button title="Thanh toán VietQR" onPress={() => router.push({ pathname: '/(customer)/payment', params: { bookingId: selected.id } })} /> : null}
       <Button title="Xem hóa đơn" secondary onPress={() => router.push({ pathname: '/(customer)/invoices', params: { bookingId: selected.id } })} />
       <Button title="Đóng chi tiết" secondary disabled={busy} onPress={() => setSelected(null)} />

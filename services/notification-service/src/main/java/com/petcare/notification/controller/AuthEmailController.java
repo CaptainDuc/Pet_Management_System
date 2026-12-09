@@ -42,11 +42,11 @@ public class AuthEmailController {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(request.email());
-        message.setSubject(registering ? "Pet Service - Mã xác nhận đăng ký" : "Pet Service - Mã đặt lại mật khẩu");
+        message.setSubject(registering ? "PetCare Studio - Mã xác nhận đăng ký" : "PetCare Studio - Mã đặt lại mật khẩu");
         message.setText("Xin chào,\n\nMã xác nhận " + (registering ? "đăng ký tài khoản" : "đặt lại mật khẩu")
                 + " của bạn là: " + request.code() + "\n\nMã có hiệu lực trong " + request.expiresInSeconds()/60
                 + " phút và chỉ dùng một lần. Không chia sẻ mã này với bất kỳ ai.\n"
-                + "Nếu không yêu cầu thao tác này, bạn có thể bỏ qua email.\n\nPet Service");
+                + "Nếu không yêu cầu thao tác này, bạn có thể bỏ qua email.\n\nPetCare Studio");
         try {
             mailSender.send(message);
         } catch (MailException ex) {

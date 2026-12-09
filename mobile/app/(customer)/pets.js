@@ -53,8 +53,8 @@ export default function Pets() {
     return () => { active = false; };
   }, [selected, archive]);
   useEffect(() => {
-    if (create === '1') {
-      setSelected(null); setForm({ name: '', species: '', gender: '' }); setError('');
+    if (create === '1' || create === 'booking') {
+      setSelected(null); setForm({ name: '', species: '', gender: '', bookingAfterSave: create === 'booking' }); setError('');
       router.setParams({ create: '' });
     } else if (petId) {
       const pet = pets.find(item => item.id === petId);
@@ -91,8 +91,13 @@ export default function Pets() {
     try {
       const body = { name: form.name.trim(), species, breedId: form.breedId || null, gender: form.gender || null,
         dateOfBirth: form.dateOfBirth || null, weight: form.weight ? Number(form.weight) : null, photoUrl: form.photoUrl || null, notes: form.notes || null };
-      if (form.id) await api.put(`/pets/${form.id}`, body); else await api.post('/pets', body);
-      setForm(null); setSelected(null); await load();
+      const saved = form.id ? await api.put(`/pets/${form.id}`, body) : await api.post('/pets', body);
+      setForm(null); setSelected(null);
+      if (form.bookingAfterSave) {
+        router.navigate({ pathname: '/(customer)/booking', params: { petId: saved.id } });
+      } else {
+        await load();
+      }
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   };
@@ -125,7 +130,7 @@ export default function Pets() {
         <Field label="Cân nặng (kg)" placeholder="Ví dụ: 4.5" value={String(form.weight || '')} onChangeText={change('weight')} keyboardType="decimal-pad" editable={!busy} />
         <Field label="Giống và những điều cần lưu ý" placeholder="Giống, dị ứng, thói quen của bé..." value={form.notes || ''} onChangeText={change('notes')} multiline editable={!busy} />
       </View>
-      <Button title={busy ? 'Đang lưu...' : 'Lưu hồ sơ của bé'} icon="checkmark-outline" disabled={busy} onPress={save} />
+      <Button title={busy ? 'Đang lưu...' : form.bookingAfterSave ? 'Lưu và tiếp tục đặt lịch' : 'Lưu hồ sơ của bé'} icon="checkmark-outline" disabled={busy} onPress={save} />
       <Button title="Để sau" secondary disabled={busy} onPress={() => { setForm(null); setError(''); }} />
     </> : selected ? <>
       <Button title="Về danh sách thú cưng" secondary icon="arrow-back-outline" onPress={() => setSelected(null)} />

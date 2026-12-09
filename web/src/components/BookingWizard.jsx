@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, CalendarDays, AlertCircle, RefreshCw, UserCheck, Stethoscope, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CalendarDays, AlertCircle, RefreshCw, UserCheck, X } from 'lucide-react';
 import { Modal } from '../design-system/components';
 import { clinicApi, promotionApi } from '../api/clinic';
 import { componentLabel, coveredServiceIds, groupServices, groupSlotTimes, slotGroupKey, toggleService } from './bookingSelection';
@@ -11,12 +11,13 @@ export const formatTime = value => new Date(value).toLocaleTimeString('vi-VN', {
 
 export default function BookingWizard({ pets, services, initialPetId, suggestion, token, onClose, onBooked, walkInCustomerId, visitDate }) {
   const [step, setStep] = useState(0);
-  const [petId, setPetId] = useState(initialPetId || pets[0]?.id || '');
-  const [selectedIds, setSelectedIds] = useState(services.some(item => item.id === suggestion?.serviceId) ? [suggestion.serviceId] : []);
+  const [petId, setPetId] = useState(initialPetId ?? pets[0]?.id ?? '');
+  const [selectedIds, setSelectedIds] = useState(() => suggestion?.serviceIds ??
+    (services.some(item => item.id === suggestion?.serviceId) ? [suggestion.serviceId] : []));
   const [search, setSearch] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [categories, setCategories] = useState([]);
-  const [selectionNotice, setSelectionNotice] = useState('');
+  const [selectionNotice, setSelectionNotice] = useState(suggestion?.notice || '');
   const [date, setDate] = useState(visitDate || (/^\d{4}-\d{2}-\d{2}$/.test(suggestion?.date || '') && suggestion.date >= localDate() ? suggestion.date : localDate()));
   const [slots, setSlots] = useState([]);
   const [preference, setPreference] = useState('');
@@ -199,8 +200,8 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
         {!walkInCustomerId && slot && (
           <div className="mt-4">
             <p className="pc-field mb-3 flex items-center gap-2">
-              <Stethoscope size={18} className="text-sky-600" />
-              <strong>Chọn người phụ trách (theo giờ và dịch vụ)</strong>
+              <UserCheck size={18} className="text-sky-600" />
+              <strong>Chọn người phụ trách chăm sóc (tùy chọn)</strong>
             </p>
             {doctorsLoading ? (
               <p className="pc-muted" role="status">Đang tìm người phụ trách khả dụng...</p>
@@ -219,7 +220,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
                   onClick={() => setPreference('')}
                 >
                   <div className="flex items-center gap-2">
-                    <span className="w-8 h-8 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center"><Stethoscope size={18} aria-hidden="true" /></span>
+                    <span className="w-8 h-8 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center"><UserCheck size={18} aria-hidden="true" /></span>
                     <div>
                       <strong>Để studio sắp xếp</strong>
                       <div className="text-xs text-slate-500">Phân công người phù hợp còn trống</div>

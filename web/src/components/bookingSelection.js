@@ -30,6 +30,26 @@ export function toggleService(ids, service, services) {
   }), service.id];
 }
 
+export function rebookingDraft(booking, pets, catalog) {
+  const petId = pets.some(pet => pet.id === booking.petId) ? booking.petId : '';
+  const items = booking.items || [];
+  let serviceIds = [];
+  const unavailable = new Set();
+  for (const item of items) {
+    const service = catalog.find(service => service.id === item.serviceId && service.isActive !== false);
+    if (!service) unavailable.add(item.serviceName || 'Dịch vụ cũ');
+    else if (!serviceIds.includes(service.id)) serviceIds = toggleService(serviceIds, service, catalog);
+  }
+  const overlap = items.some(item => !serviceIds.includes(item.serviceId)
+    && catalog.some(service => service.id === item.serviceId && service.isActive !== false));
+  const notice = [
+    !petId && 'Hồ sơ thú cưng của lịch trước không còn trong danh sách. Vui lòng chọn bé cho lịch mới.',
+    unavailable.size > 0 && `Dịch vụ hiện không còn nhận đặt: ${[...unavailable].join(', ')}.`,
+    overlap && 'Một số dịch vụ trùng nội dung với combo hiện tại. Vui lòng kiểm tra lại lựa chọn.',
+  ].filter(Boolean).join(' ');
+  return { petId, serviceIds, notice };
+}
+
 export const slotGroupKey = slot => JSON.stringify([
   slot.branchId || slot.branchName || '', slot.resourceId || '', slot.startTime, slot.endTime,
 ]);

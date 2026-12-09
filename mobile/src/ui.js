@@ -11,7 +11,7 @@ import api, { rows } from './api/client';
 export function Brand() {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, flexShrink: 1 }}>
     <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="paw-outline" size={25} color={C.white} /></View>
-    <View style={{ flexShrink: 1 }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={{ fontFamily: F.heading, fontSize: 17, color: C.navy }}>PET SERVICE</Text><Text numberOfLines={1} style={{ fontFamily: F.body, color: C.muted, fontSize: 11, marginTop: 2 }}>Trao gửi yêu thương</Text></View>
+    <View style={{ flexShrink: 1 }}><Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={{ fontFamily: F.heading, fontSize: 17, color: C.navy }}>PETCARE STUDIO</Text><Text numberOfLines={1} style={{ fontFamily: F.body, color: C.muted, fontSize: 11, marginTop: 2 }}>Trao gửi yêu thương</Text></View>
   </View>;
 }
 
@@ -37,7 +37,7 @@ export function AuthPage({ title, subtitle, children, back = true }) {
           <Text accessibilityRole="header" style={[S.title, { fontSize: wide ? 31 : 28, lineHeight: wide ? 39 : 36 }]}>{title}</Text>
           <Text style={[S.subtitle, { marginTop: 12, marginBottom: 30 }]}>{subtitle}</Text>
           {children}
-          <View style={{ alignItems: 'center', gap: 5, marginTop: 28 }}><Text style={[S.body, { fontSize: 12 }]}>Pet Service · Trao gửi yêu thương</Text><Text style={[S.body, { fontSize: 12 }]}>© {new Date().getFullYear()} Pet Service</Text></View>
+          <View style={{ alignItems: 'center', gap: 5, marginTop: 28 }}><Text style={[S.body, { fontSize: 12 }]}>PetCare Studio · Trao gửi yêu thương</Text><Text style={[S.body, { fontSize: 12 }]}>© {new Date().getFullYear()} PetCare Studio</Text></View>
         </View>
       </View>
     </ScrollView>

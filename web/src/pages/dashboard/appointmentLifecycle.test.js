@@ -1,6 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canCustomerCancelAppointment, isActiveAppointment } from './appointmentLifecycle.js';
+import { appointmentProgressLabel } from '../../components/appointmentProgress.js';
+import { appointmentSection, canCustomerCancelAppointment, isActiveAppointment } from './appointmentLifecycle.js';
+
+test('a multi-service visit follows reception and care updates through completion', () => {
+  const checkedInAt = '2026-11-25T09:00:00Z';
+  const item = { status: 'CONFIRMED', endTime: '2026-11-25T09:30:00Z' };
+  const other = { ...item, endTime: '2026-11-25T10:00:00Z' };
+  function check(status, items, section, label) {
+    assert.equal(appointmentSection({ status, items }), section);
+    assert.equal(appointmentProgressLabel({ status, items }), label);
+  }
+  check('PENDING', [], 'upcoming', 'Chờ xác nhận');
+  check('CONFIRMED', [item, other], 'upcoming', 'Chờ tiếp đón');
+  check('CONFIRMED', [{ ...item, checkedInAt }, other], 'upcoming', 'Đã đến · Chờ chăm sóc');
+  check('IN_PROGRESS', [{ ...item, status: 'IN_PROGRESS', checkedInAt }, other], 'ongoing', 'Đang chăm sóc');
+  const completed = { ...item, status: 'COMPLETED', checkedInAt };
+  check('IN_PROGRESS', [completed, other], 'ongoing', 'Đang chăm sóc');
+  check('COMPLETED', [completed, { ...other, status: 'COMPLETED' }], 'history', 'Đã hoàn thành');
+  check('CANCELLED', [item], 'history', 'Đã hủy');
+  check('NO_SHOW', [item], 'history', 'Khách không đến');
+});
 
 test('customer cancellation closes within thirty minutes of the appointment', () => {
   const now = new Date('2026-11-25T10:00:00Z');

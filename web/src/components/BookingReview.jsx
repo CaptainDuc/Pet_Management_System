@@ -32,7 +32,7 @@ export default function BookingReview({ booking, token }) {
     {saved ? 'Đánh giá của bạn · ' + saved.rating + '/5' : 'Đánh giá buổi hẹn'}
   </button><Modal isOpen={open} onClose={busy ? undefined : () => setOpen(false)} title="Đánh giá buổi hẹn" className="pc-light pc-dialog">
     <p>{booking.items.map(i => i.serviceName).join(', ')} · BK-{booking.id.slice(0,8).toUpperCase()}</p>
-    {saved ? <div><strong>{saved.rating}/5 sao</strong><p>{saved.comment}</p><small>{saved.published ? 'Đã chia sẻ ẩn danh trên trang chủ' : 'Chỉ gửi cho phòng khám'}</small></div> :
+    {saved ? <div><strong>{saved.rating}/5 sao</strong><p>{saved.comment}</p><small>{saved.published ? 'Đã chia sẻ ẩn danh trên trang chủ' : 'Chỉ gửi cho PetCare Studio'}</small></div> :
       <form className="pc-form" onSubmit={submit}>
         <label className="pc-field">Trải nghiệm của bạn<select name="rating" defaultValue="" required>
           <option value="" disabled>Chọn số sao</option>{[5,4,3,2,1].map(n => <option value={n} key={n}>{n} sao</option>)}

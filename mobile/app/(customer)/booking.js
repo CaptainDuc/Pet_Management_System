@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -7,22 +7,27 @@ import { C, S, dateLabel, localDate, money } from '../../src/theme';
 import { Button, Choice, Field, Message, Page } from '../../src/ui';
 import { speciesLabel } from '../../src/petSpecies';
 
-import { componentLabel, coveredServiceIds, groupServices, groupSlotTimes, slotGroupKey, toggleService } from '../../../web/src/components/bookingSelection';
+import { componentLabel, coveredServiceIds, groupServices, groupSlotTimes, rebookingDraft, slotGroupKey, toggleService } from '../../../web/src/components/bookingSelection';
 
-async function loadCatalog() {
-  const services = [];
+async function loadAll(path) {
+  const items = [];
   let page = 0;
   let result;
   do {
-    result = await api.get('/services', { params: { page, size: 50 } });
-    services.push(...rows(result));
+    result = await api.get(path, { params: { page, size: 50 } });
+    items.push(...rows(result));
     page++;
   } while (page < result.totalPages);
-  return services.filter(item => item.isActive);
+  return items;
 }
 
 export default function Booking() {
-  const { promotionCode, petId: requestedPetId, serviceId: requestedServiceId, suggestedDate, start } = useLocalSearchParams();
+  const { promotionCode, petId: requestedPetId, serviceId: requestedServiceId, suggestedDate, start, repeatId } = useLocalSearchParams();
+  const pendingRepeat = useRef(repeatId);
+  pendingRepeat.current = repeatId;
+  const loadVersion = useRef(0);
+  const [notice, setNotice] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [pets, setPets] = useState([]);
   const [services, setServices] = useState([]);
   const [petId, setPetId] = useState('');
@@ -88,21 +93,36 @@ export default function Booking() {
   useEffect(() => { if (typeof promotionCode === 'string') { setCode(promotionCode); setPromotion(null); } }, [promotionCode]);
   const days = useMemo(() => Array.from({ length: 14 }, (_, index) => { const d = new Date(); d.setDate(d.getDate() + index); return localDate(d); }), []);
   const load = useCallback(async () => {
-    setLoading(true); setError('');
+    const version = ++loadVersion.current;
+    const sourceId = pendingRepeat.current;
+    setLoading(true); setError(''); setLoadError('');
     try {
-      const [petData, activeServices, discount, categories] = await Promise.all([api.get('/pets?size=50'), loadCatalog(), api.get('/loyalty/discount'), api.get('/services/categories')]);
-      const ownPets = rows(petData);
+      const [ownPets, catalog, discount, categories, previous] = await Promise.all([
+        loadAll('/pets'), loadAll('/services'), api.get('/loyalty/discount'), api.get('/services/categories'),
+        sourceId ? api.get(`/bookings/${encodeURIComponent(sourceId)}`) : null,
+      ]);
+      if (version !== loadVersion.current) return;
+      const activeServices = catalog.filter(item => item.isActive !== false);
       setCategories(rows(categories));
       setPets(ownPets); setServices(activeServices); setMember(discount);
+      if (previous?.status === 'COMPLETED') {
+        const draft = rebookingDraft(previous, ownPets, activeServices);
+        setPetId(draft.petId); setSelectedIds(draft.serviceIds); setNotice(draft.notice);
+        setStep(0); setDate(localDate()); setSlot(null); setDoctorId('');
+        setNotes(''); setCode(''); setPromotion(null); setRetry(value => value + 1);
+        router.setParams({ repeatId: '' });
+        return;
+      }
+      if (sourceId) throw new Error('Chỉ có thể đặt lại dịch vụ từ lịch đã hoàn thành.');
       setPetId(current => ownPets.some(item => item.id === current) ? current : '');
       setSelectedIds(current => current.filter(id => activeServices.some(item => item.id === id)));
-    } catch (err) { setError(err.message); }
-    finally { setLoading(false); }
+    } catch (err) { if (version === loadVersion.current) setLoadError(err.message); }
+    finally { if (version === loadVersion.current) setLoading(false); }
   }, []);
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  useFocusEffect(useCallback(() => { load(); return () => { loadVersion.current++; }; }, [load]));
   useEffect(() => {
     setSlot(null); setDoctorId(''); setDoctors([]); setTimes([]);
-    if (!serviceIds || !petId) return;
+    if (!serviceIds || !petId) { setSlotsLoading(false); return; }
     let active = true;
     setSlotsLoading(true);
     api.get('/schedules/slots/available', { params: { date, serviceIds, petId } }).then(result => {
@@ -115,7 +135,7 @@ export default function Booking() {
   }, [date, serviceIds, petId, retry]);
   useEffect(() => {
     setDoctors([]); setDoctorId('');
-    if (!slot) return;
+    if (!slot) { setDoctorsLoading(false); return; }
     let active = true; setDoctorsLoading(true);
     api.get('/schedules/doctors/available', { params: { date, serviceIds, petId, slotStart: new Date(slot.startTime).toISOString(), slotEnd: new Date(slot.endTime).toISOString() } })
       .then(result => { if (active) setDoctors(rows(result)); })
@@ -148,7 +168,7 @@ export default function Booking() {
         promotionCode: code.trim() || null, schedulingMode: 'SEQUENTIAL',
         items: selected.map(item => ({ serviceId: item.id, timeSlotId: anchor.slotId,
           slotStart: anchor.startTime, resourceId: anchor.resourceId ?? null, preferredStaffId: doctorId || null })) });
-      setSlot(null); setDoctorId(''); setCode(''); setPromotion(null); setStep(0);
+      setSlot(null); setDoctorId(''); setCode(''); setPromotion(null); setNotes(''); setNotice(''); setSelectedIds([]); setDate(localDate()); setStep(0);
       router.replace({ pathname: '/(customer)/appointments', params: { createdBookingId: created.id } });
     } catch (err) {
       if ([409, 422].includes(err.status)) { setSlot(null); setStep(1); setRetry(value => value + 1); }
@@ -157,21 +177,27 @@ export default function Booking() {
       else setError(err.status === 409 ? 'Giờ này vừa được đặt. Vui lòng chọn giờ khác.' : err.message);
     } finally { setBusy(false); }
   };
-  return <Page title="Đặt lịch cho bé" subtitle="Một buổi hẹn chăm sóc, dành riêng cho bé." scrollKey={step} footer={!loading && <View style={S.row}>
+  return <Page title="Đặt lịch cho bé" subtitle="Một buổi hẹn chăm sóc, dành riêng cho bé." scrollKey={step} footer={!loading && !loadError && <View style={S.row}>
     {step > 0 && <View style={{ flex: 1 }}><Button title="Quay lại" secondary disabled={busy} onPress={() => { setStep(value => value - 1); setError(''); }} /></View>}
     <View style={{ flex: step > 0 ? 1.5 : 1 }}>{step < 2 ? <Button title={step === 0 ? 'Chọn ngày và giờ' : 'Xem xác nhận'} disabled={step === 0 ? !petId || !serviceIds : !slot || slotsLoading || doctorsLoading} onPress={() => { setStep(value => value + 1); setError(''); }} /> : <Button title={busy ? 'Đang đặt lịch...' : 'Xác nhận đặt lịch'} disabled={busy || slotsLoading || doctorsLoading || !slot || !petId} onPress={submit} />}</View>
   </View>}>
-    <Message loading={loading} error={error} retry={load} />
-    {!loading && <>
+    <Message loading={loading} error={loadError || error} retry={!loadError && step === 1 ? () => { setError(''); setRetry(value => value + 1); } : load} />
+    {!loading && loadError && repeatId ? <Button title="Chọn dịch vụ cho lịch mới" secondary onPress={() => {
+      pendingRepeat.current = ''; router.setParams({ repeatId: '' });
+      setStep(0); setSelectedIds([]); setPetId(''); setSlot(null); setNotice(''); setNotes(''); setCode(''); setPromotion(null); setDate(localDate());
+      load();
+    }} /> : null}
+    {!loading && !loadError && <>
       <View style={{ flexDirection: 'row', gap: 12 }} accessibilityLabel={`Bước ${step + 1} trên 3`}>
         {['Dịch vụ', 'Ngày & giờ', 'Xác nhận'].map((label, index) => <View key={label} style={{ flex: 1, borderBottomWidth: 2, borderBottomColor: index <= step ? C.sky : C.border, paddingBottom: 12, gap: 8 }}>
           <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: index <= step ? C.navy : C.selected, alignItems: 'center', justifyContent: 'center' }}>{index < step ? <Ionicons name="checkmark" size={17} color={C.white} /> : <Text style={[S.label, { color: index === step ? C.white : C.muted }]}>{index + 1}</Text>}</View><Text style={[S.label, { fontSize: 12, color: index === step ? C.navy : C.muted }]}>{label}</Text>
         </View>)}
       </View>
       {step === 0 && <>
+      {notice ? <Text style={S.body} accessibilityLiveRegion="polite">{notice}</Text> : null}
       <Text style={S.heading}>Thú cưng</Text>
       {pets.length ? pets.map(pet => <Choice key={pet.id} title={pet.name} detail={speciesLabel(pet.species)} selected={petId === pet.id} onPress={() => setPetId(pet.id)} />)
-        : <View style={S.card}><Text style={S.body}>Thêm hồ sơ thú cưng trước khi đặt lịch.</Text><Button title="Thêm thú cưng" secondary onPress={() => router.push('/(customer)/pets')} /></View>}
+        : !error && <View style={S.card}><Text style={S.body}>Thêm hồ sơ thú cưng trước khi đặt lịch.</Text><Button title="Thêm thú cưng" secondary onPress={() => router.navigate({ pathname: '/(customer)/pets', params: { create: 'booking' } })} /></View>}
       {services.length ? groupServices(services, categories).filter(group => group.items.length).map(group => <View key={group.id} style={{ gap: 10 }}>
         <Text style={S.heading}>{group.title}</Text>
         {group.items.map(item => <Choice key={item.id} role="checkbox" title={item.name}
@@ -194,7 +220,7 @@ export default function Booking() {
             {item.branchName && <Text style={S.body}>{item.branchName}</Text>}
           </Pressable>)}
         </View>}
-        {slot && <><Text style={S.heading}>Người phụ trách (tùy chọn)</Text><Message loading={doctorsLoading} empty={!doctorsLoading && !doctors.length ? 'Chưa có người phụ trách để chọn theo giờ này. Cơ sở sẽ sắp xếp cho bé.' : null} />
+        {slot && <><Text style={S.heading}>Người phụ trách chăm sóc (tùy chọn)</Text><Message loading={doctorsLoading} empty={!doctorsLoading && !doctors.length ? 'Chưa có người phụ trách để chọn theo giờ này. Cơ sở sẽ sắp xếp cho bé.' : null} />
           <Choice title="Để cơ sở sắp xếp" selected={!doctorId} onPress={() => setDoctorId('')} />
           {doctors.filter(item => staffSlots.some(candidate => candidate.staffId === item.staffId && slotGroupKey(candidate) === slotGroupKey(slot))).map(item => <Choice key={item.staffId} title={item.staffName} selected={doctorId === item.staffId} onPress={() => setDoctorId(item.staffId)} />)}
         </>}

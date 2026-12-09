@@ -9,6 +9,7 @@ import MyShifts from '../../components/MyShifts';
 import PaymentReviews from '../../components/PaymentReviews';
 import PaymentSummary from '../../components/PaymentSummary';
 import { appointmentTimeRange } from './appointmentLifecycle';
+import { paymentStatusLabel } from './bookingPayment';
 import { Card, Button, Badge, Table, Input, Select, Modal } from '../../design-system/components';
 
 const INVOICE_STATUS = {
@@ -29,12 +30,6 @@ const BOOKING_STATUS = {
   CANCELLED: { label: 'Đã hủy', cls: 'bg-slate-100 text-slate-500 border-slate-200' },
 };
 
-const BOOKING_PAYMENT = {
-  PARTIALLY_PAID: { label: 'Thanh toán một phần' },
-  UNPAID: { label: 'Chưa thanh toán', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
-  PAID: { label: 'Đã thanh toán', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-  REFUNDED: { label: 'Đã hoàn tiền', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
-};
 const clinicDay = value => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value));
 
 export default function StaffDashboard({ user, token, activeTab, setActiveTab }) {
@@ -291,7 +286,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
               </div> },
               { key: 'dateTime', header: 'Thời gian' },
               { key: 'amount', header: 'Số tiền', render: value => value.toLocaleString('vi-VN') + ' đ' },
-              { key: 'paymentStatus', header: 'Thanh toán', render: value => BOOKING_PAYMENT[value]?.label || value },
+              { key: 'paymentStatus', header: 'Thanh toán', render: paymentStatusLabel },
               { key: 'status', header: 'Trạng thái', render: value => BOOKING_STATUS[value]?.label || value },
               { key: 'actions', header: 'Thao tác', sortable: false, render: (_, b) => <div className="flex flex-col gap-1.5">
                 <Button size="xs" variant="outline" onClick={() => setDetailBookingId(b.id)}>Chi tiết</Button>
@@ -354,8 +349,8 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
           </div>}
           {cashierBookingId && <div className="pc-light pc-panel space-y-2">
             <div className="flex flex-wrap justify-between gap-2"><strong>Đang xử lý: {focusedBooking ? `${focusedBooking.customerName} · ${focusedBooking.petName}` : `Lịch ${cashierBookingId.slice(0, 8)}`}</strong><button className="pc-text-button" onClick={() => setCashierBookingId('')}>Xem tất cả</button></div>
-            {focusedBooking && <PaymentSummary source={focusedBooking} />}
-            {focusedBooking && <p>Giá lịch: {focusedBooking.amount.toLocaleString('vi-VN')} đ · {focusedBooking.paymentStatus === 'PAID' ? 'Đã thanh toán' : 'Chưa thanh toán'} · {BOOKING_STATUS[focusedBooking.status]?.label || focusedBooking.status}</p>}
+            {focusedBooking && <><p>{BOOKING_STATUS[focusedBooking.status]?.label || focusedBooking.status} · {paymentStatusLabel(focusedBooking.paymentStatus)}</p>
+              <PaymentSummary source={focusedBooking} cashier /></>}
             {focusedInvoice ? <p>Hóa đơn {focusedInvoice.number}: {INVOICE_STATUS[focusedInvoice.status]?.label || focusedInvoice.status}.</p>
               : focusedBooking?.status === 'COMPLETED' ? <button className="pc-button pc-button--small" onClick={() => { setNewInvoice({ bookingId: cashierBookingId }); setShowAddInvoiceModal(true); }}>Phát hành hóa đơn</button>
                 : <p className="pc-muted">Hóa đơn được phát hành sau khi nhân viên hoàn tất dịch vụ.</p>}
@@ -366,22 +361,17 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
           <Table
             columns={[
               { key: 'number', header: 'Số HĐ', width: '140px' },
-              { key: 'bookingId', header: 'Lịch hẹn', width: '120px' },
+              { key: 'bookingId', header: 'Lịch hẹn', width: '120px', render: id => `#${String(id).slice(0, 8)}` },
               { key: 'items', header: 'Chi tiết dịch vụ & Thuốc', minWidth: '280px' },
-              { key: 'total', header: 'Số tiền', width: '160px' },
-              { key: 'issuedAt', header: 'Ngày phát hành', width: '160px' },
-              { key: 'status', header: 'Trạng thái', width: '140px' },
+              { key: 'total', header: 'Số tiền', minWidth: '240px', render: (_, invoice) => <PaymentSummary source={invoice} cashier compact /> },
+              { key: 'issuedAt', header: 'Ngày phát hành', width: '160px', render: formatDateTime },
+              { key: 'status', header: 'Trạng thái', width: '140px', render: status => INVOICE_STATUS[status]?.label || status },
               { key: 'actions', header: 'Thao tác', sortable: false, render: (_, inv) =>
-                !['PAID', 'CANCELLED', 'REFUNDED'].includes(inv.status) && <Button variant="info" size="xs"
+                !['PAID', 'CANCELLED', 'REFUNDED'].includes(inv.status) && !inv.payment?.reviewRequired
+                && Number(inv.payment?.remainingAmount ?? inv.total) > 0 && <Button variant="info" size="xs"
                   leftIcon={<QrCode className="w-3.5 h-3.5" />} onClick={() => setPayingInvoice(inv)}>VietQR</Button> },
             ]}
-            data={cashierInvoices.map(inv => ({
-              ...inv,
-              bookingId: `#${String(inv.bookingId).slice(0, 8)}`,
-              totalAmount: inv.total,
-              total: `${inv.total.toLocaleString('vi-VN')} ${inv.currency}`,
-              issuedAt: formatDateTime(inv.issuedAt),
-            }))}
+            data={cashierInvoices}
             keyField="id"
             loading={invoicesLoading}
             emptyMessage={invoicesError ? 'Không tải được hóa đơn.' : 'Chưa có hóa đơn nào.'}
@@ -393,7 +383,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
           <VietQrPaymentModal
             open={Boolean(payingInvoice)}
             invoice={payingInvoice}
-            onClose={() => setPayingInvoice(null)}
+            onClose={() => { setPayingInvoice(null); fetchInvoices(); fetchBookings(); }}
             onPaid={() => { fetchInvoices(); fetchBookings(); setTimeout(fetchInvoices, 2500); }}
           />
 

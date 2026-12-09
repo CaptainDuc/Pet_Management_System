@@ -23,18 +23,15 @@ export function appointmentTimeRange(booking) {
   return { start: starts.length ? Math.min(...starts) : null, end: ends.length ? Math.max(...ends) : null };
 }
 
-export function appointmentSection(booking, now = Date.now()) {
+export function appointmentSection(booking) {
   if (!isActiveAppointment(booking.status)) return 'history';
-  const { start, end } = appointmentTimeRange(booking);
-  if (start !== null && start > now && ['PENDING', 'CONFIRMED'].includes(booking.status)) return 'upcoming';
-  if (start !== null && end !== null && start <= now && now < end) return 'ongoing';
-  return 'history';
+  return booking.status === 'IN_PROGRESS' ? 'ongoing' : 'upcoming';
 }
 
-export function groupAppointments(bookings, now = Date.now()) {
+export function groupAppointments(bookings) {
   const groups = { upcoming: [], ongoing: [], history: [] };
   const created = booking => timestamp(booking.createdAt) ?? appointmentTimeRange(booking).start ?? 0;
-  for (const booking of [...bookings].sort((a, b) => created(b) - created(a))) groups[appointmentSection(booking, now)].push(booking);
+  for (const booking of [...bookings].sort((a, b) => created(b) - created(a))) groups[appointmentSection(booking)].push(booking);
   return groups;
 }
 

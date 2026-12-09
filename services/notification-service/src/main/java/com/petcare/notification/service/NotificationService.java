@@ -136,13 +136,13 @@ public class NotificationService {
                             + (reason.isBlank() ? "" : " Người phụ trách: " + reason + ".")};
             case "booking.confirmed" -> new String[]{
                     "Lịch hẹn đã được xác nhận",
-                    "Phòng khám đã xác nhận lịch hẹn " + services + " lúc " + time + "."};
+                    "PetCare Studio đã xác nhận lịch hẹn " + services + " lúc " + time + "."};
             case "booking.started" -> new String[]{
                     "Buổi hẹn đã bắt đầu",
                     "Lịch hẹn " + services + " của bạn đang được thực hiện."};
             case "booking.completed" -> new String[]{
                     "Lịch hẹn đã hoàn thành",
-                    "Cảm ơn bạn đã sử dụng dịch vụ " + services + " của PetCare."};
+                    "Cảm ơn bạn đã sử dụng dịch vụ " + services + " của PetCare Studio."};
             case "booking.reminder-24h" -> new String[]{
                     "Nhắc lịch hẹn sắp tới",
                     "Lịch hẹn " + services + " sẽ diễn ra lúc " + time + ". Hãy chuẩn bị cho bé nhé."};
@@ -154,7 +154,7 @@ public class NotificationService {
                     "Buổi chăm sóc " + services + " sẽ bắt đầu lúc " + time + ". Hãy chuẩn bị đưa bé đến đúng giờ nhé."};
             case "booking.no-show" -> new String[]{
                     "Lịch hẹn được ghi nhận là vắng mặt",
-                    "Phòng khám đã ghi nhận bé không đến lịch hẹn " + services + " lúc " + time + "."};
+                    "PetCare Studio đã ghi nhận bé không đến lịch hẹn " + services + " lúc " + time + "."};
             case "booking.cancelled" -> new String[]{
                     "Lịch hẹn đã bị hủy",
                     "Lịch hẹn " + services + " lúc " + time + " đã bị hủy."
@@ -164,7 +164,7 @@ public class NotificationService {
                     "Lịch hẹn " + services + " lúc " + time + " đã được thanh toán "
                             + formatAmount(data.get("totalAmount")) + "."};
             case "booking.issue" -> new String[]{
-                    "Phòng khám cần trao đổi về lịch hẹn",
+                    "PetCare Studio cần trao đổi về lịch hẹn",
                     "Về lịch hẹn " + services + " lúc " + time + ": " + reason};
             default -> null;
         };
