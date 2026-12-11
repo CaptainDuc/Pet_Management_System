@@ -82,13 +82,87 @@ class BookingChatTest extends IntegrationTestBase {
         String tips = "/api/v1/ai/tips";
         var chosen = json(send(HttpMethod.POST, tips, s.customer().token(), Map.of("question", q, "petId", s.petId())));
         assertThat(chosen.at("/data/answer").asText()).isEqualTo(result.path("answer").asText());
+        assertThat(chosen.at("/data/petId").asText()).isEqualTo(s.petId().toString());
+        assertThat(chosen.at("/data/serviceIds")).extracting(JsonNode::asText)
+                .containsExactlyInAnyOrder(nail.toString(), s.serviceId().toString());
         assertThat(json(send(HttpMethod.POST, tips, s.customer().token(), Map.of("question", q)))
                 .at("/data/mode").asText()).isEqualTo("care_history_pet");
         assertThat(send(HttpMethod.POST, tips, stranger.token(), Map.of("question", q, "petId", s.petId())).getStatusCode())
                 .isEqualTo(HttpStatus.FORBIDDEN);
+        var latest = json(send(HttpMethod.POST, tips, s.customer().token(), Map.of(
+                "question", "Xem ghi nhận lần chăm sóc gần nhất của Mimi", "petId", s.petId()))).path("data");
+        assertThat(latest.path("mode").asText()).isEqualTo("care_history");
+        assertThat(latest.path("answer").asText()).contains("Ghi nhận lần gần nhất của Mimi", "Gỡ rối ở đuôi", "Cần nghỉ giữa hai chân")
+                .doesNotContain("Ghi chú chưa hoàn tất", "Ghi chú tháng trước");
         jdbc.update("update booking_items set care_result=null where service_id=? and booking_id=?", nail, booking);
         assertThat(turn(s, null, "MESSAGE", "Lần cắt móng trước của Mimi có lưu ý gì?", null, null)
                 .path("answer").asText()).contains("chưa để lại ghi chú").doesNotContain("Gỡ rối", "tháng trước");
+    }
+
+    @Test void careHandoffPreservesPetAndTimeAndLeavesAnExistingDraftAlone() {
+        var s = newScenario("VETERINARIAN");
+        var old = draft(s);
+        UUID bong = createPet(s.customer().token());
+        jdbc.update("update pets set name='Bông' where id=?", bong);
+        String message = "Vậy sáng mai đặt lại cho Bông nhé";
+        var tips = json(send(HttpMethod.POST, "/api/v1/ai/tips", s.customer().token(),
+                Map.of("question", message, "petId", s.petId()))).path("data");
+        assertThat(tips.path("mode").asText()).isEqualTo("booking");
+        assertThat(tips.path("petId").asText()).isEqualTo(bong.toString());
+        String path = "/api/v1/ai/booking-chat";
+        var body = new HashMap<String,Object>();
+        body.put("action","FROM_CARE"); body.put("message",message);
+        body.put("requestId",UUID.randomUUID()); body.put("choiceId",bong);
+        body.put("serviceIds",List.of(s.serviceId()));
+        var result = send(HttpMethod.POST,path,s.customer().token(),body);
+        assertThat(result.getStatusCode()).as(result.getBody()).isEqualTo(HttpStatus.OK);
+        var slots = json(result).path("data");
+        assertThat(slots.path("slots")).isNotEmpty();
+        assertThat(slots.at("/slots/0/startTime").asText()).startsWith(s.date().toString());
+        var review = turn(s,slots,"SLOT",null,UUID.fromString(slots.at("/slots/0/id").asText()),null);
+        assertThat(review.at("/draft/petId").asText()).isEqualTo(bong.toString());
+        assertThat(review.at("/draft/items/0/serviceId").asText()).isEqualTo(s.serviceId().toString());
+        var original = json(send(HttpMethod.GET,path+"/"+old.path("conversationId").asText(),s.customer().token(),null));
+        assertThat(original.at("/data/draft/id").asText()).isEqualTo(draftId(old).toString());
+        body.put("serviceIds",List.of(s.serviceId(), UUID.fromString("ca4e1000-0000-4000-8000-000000000009")));
+        var multiple=json(send(HttpMethod.POST,path,s.customer().token(),body)).path("data");
+        assertThat(multiple.path("stage").asText()).isEqualTo("SERVICE");
+        assertThat(multiple.path("choices")).filteredOn(c -> c.path("selected").asBoolean()).hasSize(2);
+        jdbc.update("update services set name='Dưỡng lông mượt bàn giao' where id=?",s.serviceId());
+        String priceQuestion = "Giá Dưỡng lông mượt bàn giao cho Bông sáng mai là bao nhiêu?";
+        var price = json(send(HttpMethod.POST,"/api/v1/ai/tips",s.customer().token(),Map.of("question",priceQuestion))).path("data");
+        assertThat(price.path("petId").asText()).isEqualTo(bong.toString());
+        assertThat(price.path("serviceIds")).extracting(JsonNode::asText).contains(s.serviceId().toString());
+        body.put("message","Vậy đặt lại nhé"); body.put("previousQuestion",priceQuestion);
+        body.put("serviceIds",List.of(s.serviceId()));
+        var fromPrice=json(send(HttpMethod.POST,path,s.customer().token(),body)).path("data");
+        assertThat(fromPrice.path("slots")).isNotEmpty();
+        assertThat(fromPrice.at("/slots/0/startTime").asText()).startsWith(s.date().toString());
+        body.put("choiceId",createPet(newUser("CUSTOMER").token()));
+        assertThat(send(HttpMethod.POST,path,s.customer().token(),body).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(count(s)).isZero();
+    }
+
+    @Test void customerQuotesByNameOrAliasAndChoosesAmongRealAlternatives() {
+        var s = newScenario("STAFF");
+        String tips = "/api/v1/ai/tips";
+        var basic = json(send(HttpMethod.POST,tips,s.customer().token(),Map.of("question","Cắt móng bao nhiêu?"))).path("data");
+        assertThat(basic.path("answer").asText()).contains("Cắt móng: 50.000 đ · 30 phút").doesNotContain("mài dũa");
+        assertThat(basic.path("serviceIds")).extracting(JsonNode::asText).containsExactly("ca4e1000-0000-4000-8000-000000000004");
+        var polish = json(send(HttpMethod.POST,tips,s.customer().token(),Map.of("question","mai mong bao nhieu?"))).path("data");
+        assertThat(polish.path("answer").asText()).contains("Cắt & mài dũa móng: 40.000 đ · 15 phút");
+        assertThat(polish.path("serviceIds")).extracting(JsonNode::asText).containsExactly("ca4e1000-0000-4000-8000-000000000010");
+        var combos = json(send(HttpMethod.POST,tips,s.customer().token(),Map.of("question","Combo nào?"))).path("data");
+        assertThat(combos.path("serviceOptions")).hasSizeGreaterThan(1).allMatch(c -> c.path("name").asText().startsWith("Combo"));
+        assertThat(combos.has("serviceIds")).isFalse();
+        var start = turn(s,null,"MESSAGE","Làm móng giá bao nhiêu?",null,null);
+        assertThat(start.path("stage").asText()).isEqualTo("PRICE");
+        assertThat(start.path("choices")).hasSize(2);
+        var next = turn(s,start,"MESSAGE","2",null,null);
+        var menu = turn(s,next,"EDIT_SERVICES",null,null,null);
+        assertThat(menu.path("choices")).filteredOn(c -> c.path("selected").asBoolean())
+                .extracting(c -> c.path("id").asText()).containsExactly(start.at("/choices/1/id").asText());
+        assertThat(count(s)).isZero();
     }
 
     @Test void readingHistoryKeepsTheDraftAndShowsItAgainBeforeBooking() {
@@ -101,6 +175,31 @@ class BookingChatTest extends IntegrationTestBase {
         assertThat(count(s)).isZero();
         assertThat(draftId(returned)).isEqualTo(draftId(review));
         assertThat(turn(s, returned, "CONFIRM", null, null, draftId(returned)).path("booking").isObject()).isTrue();
+    }
+
+    @Test void sharedConversationKeepsAQuoteAndBookingProgressAcrossQuestions() {
+        var s = newScenario("VETERINARIAN");
+        var hello = turn(s,null,"MESSAGE","Chào shop ơi!",null,null);
+        assertThat(hello.path("answer").asText()).contains("Chào bạn").doesNotContain("triệu chứng");
+        var price = turn(s,hello,"MESSAGE","cat mong bao nhieu?",null,null);
+        var hours = turn(s,price,"MESSAGE","Studio mở cửa mấy giờ?",null,null);
+        assertThat(hours.path("answer").asText()).contains("08:00", "16:30");
+        assertThat(hours.path("choices")).isEqualTo(price.path("choices"));
+        var slots = turn(s,hours,"MESSAGE","Vậy đặt cho Mimi sáng mai nhé",null,null);
+        assertThat(slots.path("slots")).isNotEmpty();
+        var aside = turn(s,slots,"MESSAGE","Hotline studio là gì?",null,null);
+        assertThat(aside.path("slots")).isEqualTo(slots.path("slots"));
+        var review = turn(s,aside,"SLOT",null,UUID.fromString(aside.at("/slots/0/id").asText()),null);
+        assertThat(review.at("/draft/items/0/name").asText()).isEqualTo("Cắt móng");
+        var after = turn(s,review,"MESSAGE","Cảm ơn bạn",null,null);
+        assertThat(draftId(after)).isEqualTo(draftId(review));
+        var saved = json(send(HttpMethod.GET,"/api/v1/ai/booking-chat/"+after.path("conversationId").asText(),s.customer().token(),null)).path("data");
+        assertThat(saved.path("messages")).isEqualTo(after.path("messages"));
+        assertThat(saved.path("messages").toString()).contains("/#gio-cham-soc", "/#dich-vu");
+        assertThat(count(s)).isZero();
+        var symptoms = turn(s,after,"MESSAGE","Mèo bị ói",null,null);
+        assertThat(symptoms.path("stage").asText()).isEqualTo("TRIAGE");
+        assertThat(symptoms.path("draft").isNull()).isTrue();
     }
 
     @Test void greetingAndTwoServicesLeadToOneSequentialBookingAfterChangingTheTime() {

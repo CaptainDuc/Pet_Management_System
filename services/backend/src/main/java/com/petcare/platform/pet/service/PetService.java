@@ -24,13 +24,13 @@ public class PetService {
     private final PetRepository petRepository;
     private final JdbcClient jdbc;
 
-    public record CareVisit(UUID itemId, UUID bookingId, String serviceName, String staffName, Instant visitAt, String careResult) {}
+    public record CareVisit(UUID itemId, UUID bookingId, UUID serviceId, String serviceName, String staffName, Instant visitAt, String careResult) {}
 
     @Transactional(readOnly = true)
     public List<CareVisit> careHistory(UUID userId, UUID petId) {
         findAccessible(userId, petId);
         return jdbc.sql("""
-                select i.id as item_id, b.id as booking_id, svc.name as service_name, u.full_name as staff_name,
+                select i.id as item_id, b.id as booking_id, svc.id as service_id, svc.name as service_name, u.full_name as staff_name,
                        coalesce(i.completed_at, t.start_time) as visit_at, i.care_result
                 from bookings b join booking_items i on i.booking_id=b.id
                 join services svc on svc.id=i.service_id

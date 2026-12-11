@@ -38,11 +38,20 @@ const bookingHref = id => '/dashboard?tab=bookings&book=1' + (id ? '&serviceId='
 
 export function LandingPage() {
   const [catalog, setCatalog] = useState(null);
+  const [hours, setHours] = useState('');
   const [feed, setFeed] = useState(null);
   const [catalogError, setCatalogError] = useState(false);
   const [reviewError, setReviewError] = useState(false);
   useEffect(() => {
+    if (catalog || catalogError) {
+      document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+    }
+  }, [catalog, catalogError]);
+  useEffect(() => {
     let active = true;
+    clinicApi.serviceHours().then(value => {
+      if (active) setHours(value + ' hằng ngày');
+    }).catch(() => { if (active) setHours('Vui lòng liên hệ studio để xác nhận giờ chăm sóc.'); });
     Promise.all([clinicApi.listAllServices(), clinicApi.serviceCategories()]).then(([services, categories]) => {
       if (active) setCatalog(groupServices(services, categories));
     }).catch(() => { if (active) setCatalogError(true); });
@@ -71,7 +80,7 @@ export function LandingPage() {
           <div className="flex items-center gap-5">
             <span className="flex items-center gap-2 text-white/60">
               <Clock className="h-3.5 w-3.5" />
-              08:00–11:30 và 13:00–16:30 hằng ngày
+              {hours}
             </span>
             <a href={isAuthenticated ? '/dashboard' : '/login'} className="flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1 font-semibold text-white/80 transition hover:border-brand-peach hover:text-brand-peach">
               <Users className="h-3.5 w-3.5" />
@@ -174,7 +183,7 @@ export function LandingPage() {
                 className="flex items-center justify-center gap-2 rounded-xl border border-brand-blue/20 bg-sky-50 px-4 py-3 text-sm font-bold text-brand-blue"
               >
                 <Sparkles className="h-4 w-4" />
-                Tư vấn sức khỏe & đặt lịch
+                Hỏi về chăm sóc & đặt lịch
               </a>
             </div>
           </div>
@@ -288,6 +297,9 @@ export function LandingPage() {
               </p>
 
               <div className="mt-8 space-y-4">
+                <p id="gio-cham-soc" className="scroll-mt-24 flex items-center gap-3 font-semibold">
+                  <Clock aria-hidden="true" className="h-5 w-5" /> Giờ chăm sóc: {hours || 'Đang tải…'}
+                </p>
                 <a href={studioPhoneUrl} className="flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 transition hover:bg-white/10">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-blue/20 text-brand-blue">
                     <Phone className="h-5 w-5" />

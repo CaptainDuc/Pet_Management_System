@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.net.URI;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
@@ -61,9 +62,17 @@ public class AiChatOrchestrator {
                     List.of());
         }
 
+        String social = BookingChatLanguage.socialReply(q);
+        if (social != null) return base("faq", social, id);
         if (CareHistoryChat.asked(q)) {
             Pet target = CareHistoryChat.resolve(q, ownedPets, petId);
-            if (target != null) return base("care_history", history.answer(userId, target, q), id);
+            if (target != null) {
+                var summary = history.summary(userId, target, q);
+                var result = base("care_history", summary.answer(), id);
+                result.put("petId", target.getId());
+                result.put("serviceIds", summary.serviceIds());
+                return result;
+            }
             return base("care_history_pet", ownedPets.isEmpty() ? "Bạn chưa có hồ sơ thú cưng để tra lịch sử chăm sóc."
                     : "Bạn muốn xem ghi nhận của bé nào? Chọn một hồ sơ và gửi lại câu hỏi. Nếu có ghi tên bé, bạn kiểm tra giúp mình tên trong hồ sơ nhé.", id);
         }
@@ -131,18 +140,27 @@ public class AiChatOrchestrator {
                 if (directSources.isEmpty()) {
                     answer.put("answer", "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. "
                             + "Hãy mang sổ tiêm đến cơ sở thú y để bác sĩ thú y xem và lập lịch riêng cho thú cưng.");
-                    answer.put("sources", List.of(Map.of("sourceFile", "clinic-vaccination-demo-v1.md")));
+                    answer.put("sources", List.of(ClinicFaq.VACCINATION));
+                }
+            }
+            if (answer.get("sources") instanceof List<?> sources && sources.contains(ClinicFaq.CATALOG)) {
+                var target = CareHistoryChat.resolve(q, ownedPets, petId);
+                answer.put("petId", target == null ? null : target.getId());
+                for (String field : List.of("serviceIds", "serviceOptions")) {
+                    if (faqAnswer.get().containsKey(field)) answer.put(field, faqAnswer.get().get(field));
                 }
             }
             return answer;
         }
 
         String normalized = TriageClassifier.normalize(q);
-        boolean bookingIntent = normalized.matches(".*(dat lich|dat hen|book lich).*");
+        boolean bookingIntent = normalized.matches(".*(dat lich|dat hen|dat lai|book lich).*");
         if (bookingIntent) {
-            return base("booking", ownedPets.isEmpty()
+            var result = base("booking", ownedPets.isEmpty()
                     ? "Bạn cần thêm hồ sơ thú cưng trước khi đặt lịch chăm sóc."
-                    : "Chọn mục Đặt lịch qua chat để chọn thú cưng, dịch vụ và giờ còn trống.", id);
+                    : "Bạn có thể tiếp tục sang đặt lịch để kiểm tra dịch vụ và giờ còn trống.", id);
+            addBookingContext(result, q, ownedPets, petId, catalog);
+            return result;
         }
         if (clinicalReviewReady && CareIntentClassifier.isCareQuestion(q)) {
             var result = base("care", "", id);
@@ -152,23 +170,44 @@ public class AiChatOrchestrator {
         return base("faq", "Chưa có tài liệu phù hợp đã được duyệt. PetCare hỗ trợ các câu hỏi về dịch vụ chăm sóc. Với vấn đề sức khỏe, hãy liên hệ bác sĩ thú y.", id);
     }
 
+    private void addBookingContext(Map<String, Object> result, String question, List<Pet> ownedPets, UUID petId, List<CareService> catalog) {
+        var target = CareHistoryChat.resolve(question, ownedPets, petId);
+        result.put("petId", target == null ? null : target.getId());
+        var active = catalog == null ? List.<CareService>of() : catalog.stream().filter(CareService::isActive)
+                .filter(s -> !ClinicFaq.isClinicalService(s.getName())).toList();
+        var mentions = BookingChatSelection.mentions(question, active);
+        if (!mentions.clarify() && !mentions.services().isEmpty())
+            result.put("serviceIds", mentions.services().stream().map(CareService::getId).toList());
+    }
+
     private void appendCare(Map<String, Object> result, String question, Pet selected) {
         String prefix = String.valueOf(result.get("answer"));
         if (CareIntentClassifier.asksForTreatment(question)) {
             result.put("answer", (prefix.isBlank() ? "" : prefix + " ")
                     + "Thuốc và liều dùng cần bác sĩ thú y quyết định theo từng thú cưng; vui lòng hỏi bác sĩ trước khi sử dụng.");
-            result.put("sources", List.of(Map.of("sourceFile", MEDICATION_SOURCE, "header", "FDA Medications for Your Pet")));
+            result.put("sources", List.of(ClinicFaq.source("FDA – Những câu nên hỏi bác sĩ về thuốc cho thú cưng", MEDICATION_SOURCE)));
             return;
         }
         Map<String, Object> knowledge = existingAi.askPublicCare(question, selected == null ? null : selected.getSpecies());
         Object sourceValue = knowledge.get("sources");
-        if (sourceValue instanceof List<?> sources && sources.stream().anyMatch(source ->
-                source instanceof Map<?, ?> item && String.valueOf(item.get("sourceFile")).startsWith("https://"))
-                && !CareIntentClassifier.containsDose(String.valueOf(knowledge.get("answer")))) {
-            result.put("answer", prefix.isBlank() ? knowledge.get("answer") : prefix + "\n\nThông tin chăm sóc chung: " + knowledge.get("answer"));
+        if (sourceValue instanceof List<?> sources && !sources.isEmpty() && sources.stream().allMatch(AiChatOrchestrator::hasPublicLink)
+                && knowledge.get("answer") instanceof String advice && !advice.isBlank() && !CareIntentClassifier.containsDose(advice)) {
+            result.put("answer", prefix.isBlank() ? advice : prefix + "\n\nThông tin chăm sóc chung: " + advice);
             result.put("sources", sources);
         } else {
             result.put("answer", prefix.isBlank() ? NO_CARE_SOURCE : prefix + "\n\n" + NO_CARE_SOURCE);
+        }
+    }
+
+    private static boolean hasPublicLink(Object source) {
+        if (!(source instanceof Map<?, ?> item)) return false;
+        Object value = item.containsKey("sourceUrl") ? item.get("sourceUrl") : item.get("sourceFile");
+        if (!(value instanceof String link)) return false;
+        try {
+            URI uri = URI.create(link);
+            return "https".equals(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null;
+        } catch (IllegalArgumentException invalidUrl) {
+            return false;
         }
     }
 

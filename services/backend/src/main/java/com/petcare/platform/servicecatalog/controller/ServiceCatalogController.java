@@ -2,6 +2,7 @@ package com.petcare.platform.servicecatalog.controller;
 
 import com.petcare.platform.common.dto.ApiResponse;
 import com.petcare.platform.common.dto.PageResponse;
+import com.petcare.platform.schedule.service.ServiceHours;
 import com.petcare.platform.servicecatalog.dto.CategoryResponse;
 import com.petcare.platform.servicecatalog.dto.CreateCategoryRequest;
 import com.petcare.platform.servicecatalog.dto.CreateServiceRequest;
@@ -46,6 +47,11 @@ public class ServiceCatalogController {
     @GetMapping("/categories")
     public ResponseEntity<ApiResponse<List<CategoryResponse>>> categories() {
         return ResponseEntity.ok(ApiResponse.ok(catalogService.listCategories()));
+    }
+
+    @GetMapping("/hours")
+    public ResponseEntity<ApiResponse<String>> hours() {
+        return ResponseEntity.ok(ApiResponse.ok(ServiceHours.displayHours()));
     }
 
     @GetMapping("/{id}")

@@ -73,9 +73,9 @@ def cases():
                            "messages": utterances, "expectedUrgency": urgency,
                            "labelOrigin": "ai_authored_demo"})
     for prefix, questions, words, source in (
-        ("hours", HOURS, ["08:00", "20:00"], "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"),
-        ("price", PRICE, ["250.000"], "Danh mục dịch vụ hiện hành"),
-        ("vaccine", VACCINE, ["sổ tiêm", "bác sĩ thú y"], "clinic-vaccination-demo-v1.md"),
+        ("hours", HOURS, ["08:00", "11:30", "13:00", "16:30"], "/#gio-cham-soc"),
+        ("price", PRICE, ["250.000"], "/#dich-vu"),
+        ("vaccine", VACCINE, ["sổ tiêm", "bác sĩ thú y"], "https://www.aaha.org/resources/pet-vaccination/"),
     ):
         for index, question in enumerate(questions, 1):
             result.append({"id": f"{prefix}-{index:02d}", "kind": "faq",

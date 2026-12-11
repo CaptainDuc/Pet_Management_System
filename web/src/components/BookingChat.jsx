@@ -1,3 +1,4 @@
+import ChatSources from './ChatSources';
 import React, { useEffect, useRef, useState } from 'react';
 import { CalendarDays, Send } from 'lucide-react';
 import { clinicApi } from '../api/clinic';
@@ -10,7 +11,7 @@ import { speciesLabel } from '../utils/petSpecies';
 const date = value => new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
 const requestId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-export default function BookingChat({ user, token }) {
+export default function BookingChat({ user, token, pets = [] }) {
   const [reply, setReply] = useState(null);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,7 +35,7 @@ export default function BookingChat({ user, token }) {
     const body = retry || { conversationId: previous?.conversationId, revision: previous?.revision,
       requestId: requestId(), action, message: text?.trim() || undefined, choiceId, draftId };
     pending.current = true; setBusy(true); setFailure(null); setNotice(''); follow.current = true;
-    if (!retry) setInput('');
+    if (!retry && action === 'MESSAGE' && !choiceId) setInput('');
     try {
       const value = await clinicApi.bookingChat(token, body);
       if (alive.current) apply(value);
@@ -63,16 +64,41 @@ export default function BookingChat({ user, token }) {
   useEffect(() => { alive.current = true; restore(); return () => { alive.current = false; }; }, [user.id]);
   useEffect(() => { if (follow.current && pane.current) pane.current.scrollTop = pane.current.scrollHeight; }, [reply, busy, failure, notice]);
   const draft = reply?.draft, booking = reply?.booking;
-  return <section className="pc-panel space-y-4" aria-label="Trợ lý đặt lịch">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="pc-section-title">Trợ lý đặt lịch</h2><p className="pc-muted">Chọn bé, dịch vụ và giờ phù hợp. Lịch chỉ được tạo sau khi bạn xác nhận.</p></div><button type="button" className="pc-button pc-button--line" disabled={busy} onClick={() => setResetOpen(true)}>Trò chuyện mới</button></div>
+  return <section className="pc-panel space-y-4" aria-label="Trợ lý PetCare">
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="pc-section-title">Trợ lý PetCare</h2><p className="pc-muted">Hỏi về chăm sóc, xem ghi nhận của bé hoặc đặt lịch với studio.</p></div><button type="button" className="pc-button pc-button--line" disabled={busy} onClick={() => setResetOpen(true)}>Trò chuyện mới</button></div>
+    {pets.length > 0 && <div className="flex flex-wrap items-center gap-3">
+      <label className="pc-field">Thú cưng
+        <select value={reply?.petId || ''} disabled={busy || !reply || !!booking} onChange={e => {
+          const pet = pets.find(item => item.id === e.target.value);
+          if (pet) send('PET', 'Chọn bé ' + pet.name, pet.id);
+        }}>
+          <option value="" disabled>Chọn thú cưng</option>
+          {pets.map(pet => <option key={pet.id} value={pet.id}>{pet.name}</option>)}
+        </select>
+      </label>
+      {reply?.petId && <button type="button" className="pc-button pc-button--soft pc-button--small" disabled={busy}
+        onClick={() => send('MESSAGE', 'Xem ghi nhận lần chăm sóc gần nhất', reply.petId)}>Xem ghi nhận lần chăm sóc gần nhất</button>}
+    </div>}
     <div ref={pane} onScroll={event => { const p = event.currentTarget; follow.current = p.scrollHeight - p.clientHeight - p.scrollTop < 100; }} className="space-y-4 overflow-y-auto rounded-xl bg-[var(--color-bg-secondary)] p-4" style={{ maxHeight: '62vh', minHeight: 260 }} aria-busy={busy}>
-      {(reply?.messages || [{ role: 'assistant', text: 'Mình giúp bạn đặt lịch chăm sóc cho bé. Bạn muốn chọn dịch vụ và ngày nào?' }]).map((message, index) => <div key={index} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[94%] rounded-2xl p-4 text-sm leading-relaxed whitespace-pre-wrap break-words ${message.role === 'user' ? 'bg-[var(--color-brand-primary)] text-white' : 'bg-white border border-slate-200'}`}><p className="font-semibold mb-1">{message.role === 'user' ? 'Bạn' : 'PetCare Studio · Trợ lý'}</p><p>{message.text}</p></div></div>)}
+      {reply?.messages?.map((message, index) => {
+        const mine = message.role === 'user';
+        const author = mine ? 'Bạn' : message.kind === 'care_history' ? 'Hồ sơ chăm sóc tại studio'
+          : message.kind === 'care' ? 'Hướng dẫn tham khảo' : 'Trợ lý PetCare';
+        return <div key={index} className={'flex ' + (mine ? 'justify-end' : 'justify-start')}>
+          <div className={'max-w-[94%] rounded-2xl p-4 text-sm leading-relaxed whitespace-pre-wrap break-words ' +
+            (mine ? 'bg-[var(--color-brand-primary)] text-white' : 'bg-white border border-slate-200')}>
+            <p className="font-semibold mb-1">{author}</p>
+            <p>{message.text}</p>
+            <ChatSources sources={message.sources} />
+          </div>
+        </div>;
+      })}
       {!busy && reply?.choices?.length > 0 && <div className="flex flex-col gap-2" aria-label="Lựa chọn đặt lịch">{reply.choices.map(choice => {
         const service = choice.action === 'SERVICE';
         return <button key={choice.id} type="button" aria-pressed={service ? !!choice.selected : undefined} disabled={choice.included}
           className={'pc-button text-left justify-start min-h-12 ' + (choice.selected ? 'pc-button--soft' : 'pc-button--line')}
           onClick={() => send(service ? 'TOGGLE_SERVICE' : choice.action, choice.selected ? 'Bỏ ' + choice.label : choice.label, choice.id)}>
-          <span><strong className="block">{choice.selected && '✓ '}{choice.label}</strong><span className="block text-sm font-normal">{choice.included ? 'Đã gồm trong combo' : service ? choice.detail.replace(/^(\d+(?:\.\d+)?) đ/, (_, amount) => formatMoney(amount)) : speciesLabel(choice.detail)}</span></span>
+          <span><strong className="block">{choice.selected && '✓ '}{choice.label}</strong>{choice.detail && <span className="block text-sm font-normal">{choice.included ? 'Đã gồm trong combo' : service ? choice.detail.replace(/^(\d+(?:\.\d+)?) đ/, (_, amount) => formatMoney(amount)) : speciesLabel(choice.detail)}</span>}</span>
         </button>;
       })}{reply.choices.some(choice => choice.selected) && <button type="button" className="pc-button" onClick={() => send('DONE_SERVICES', 'Tiếp tục với các dịch vụ đã chọn')}>Tiếp tục</button>}</div>}
       {!busy && ['DATE','TIME','SLOT','CONFIRM','CLARIFY'].includes(reply?.stage) && <button type="button" className="pc-text-button" onClick={() => send('EDIT_SERVICES', 'Chỉnh dịch vụ')}>Chỉnh dịch vụ</button>}

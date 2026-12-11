@@ -45,14 +45,17 @@ class CareHistoryChat {
                 : owned.stream().filter(p -> p.getId().equals(selectedId)).findFirst().orElse(null);
     }
 
-    String answer(UUID user, Pet pet, String question) {
+    record Summary(String answer, List<UUID> serviceIds) {}
+
+    Summary summary(UUID user, Pet pet, String question) {
         String q = fold(question).replaceAll("(?<![a-z0-9])" + Pattern.quote(fold(pet.getName())) + "(?![a-z0-9])", " ");
         // Match the service on the completed item. A note on a combo belongs to the whole combo.
         var terms = serviceTerms(q);
-        var rows = pets.careHistory(user, pet.getId()).stream()
+        var visits = pets.careHistory(user, pet.getId());
+        var rows = visits.stream()
                 .filter(row -> terms.isEmpty() || terms.stream().anyMatch(term -> names(row.serviceName(), term))).toList();
-        if (rows.isEmpty()) return "Hồ sơ của " + pet.getName() + (terms.isEmpty()
-                ? " chưa có dịch vụ đã hoàn tất." : " chưa có dịch vụ đã hoàn tất khớp với câu hỏi này.");
+        if (rows.isEmpty()) return new Summary("Hồ sơ của " + pet.getName() + (terms.isEmpty()
+                ? " chưa có dịch vụ đã hoàn tất." : " chưa có dịch vụ đã hoàn tất khớp với câu hỏi này."), List.of());
         boolean history = names(q, "lich su");
         var latest = rows.getFirst().bookingId();
         var reply = new StringBuilder(history ? "Các dịch vụ gần nhất của " : "Ghi nhận lần gần nhất của ")
@@ -66,7 +69,8 @@ class CareHistoryChat {
                     reply.append("\n").append(row.careResult() == null || row.careResult().isBlank()
                             ? "Nhân viên chưa để lại ghi chú cho dịch vụ này." : "Nhân viên ghi: “" + row.careResult() + "”");
                 });
-        return reply.toString();
+        return new Summary(reply.toString(), visits.stream().filter(row -> row.bookingId().equals(latest))
+                .map(PetService.CareVisit::serviceId).distinct().toList());
     }
 
     private static List<String> serviceTerms(String q) {

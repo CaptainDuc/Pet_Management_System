@@ -28,7 +28,7 @@ export default function PublicAiChat() {
         <div className="flex items-center gap-2 font-semibold text-slate-900"><Sparkles size={17} />Trợ lý PetCare</div>
         <button type="button" onClick={() => setOpen(false)} aria-label="Đóng" className="text-slate-500"><X size={18} /></button>
       </div>
-      <p className="text-sm text-slate-600">Đăng nhập để tư vấn sức khỏe thú cưng hoặc đặt lịch qua chat.</p>
+      <p className="text-sm text-slate-600">Đăng nhập để hỏi Trợ lý PetCare về dịch vụ, xem ghi nhận chăm sóc hoặc đặt lịch cho bé.</p>
       <a href={LOGIN_FOR_CHAT} className="mt-4 inline-flex rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white">Đăng nhập để tiếp tục</a>
     </div>}
     <button type="button" onClick={handleOpen} aria-label="Mở trợ lý PetCare"

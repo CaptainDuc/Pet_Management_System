@@ -67,12 +67,12 @@ class AiServiceTriageTest {
         assertThat(result.get("followUpQuestions")).isEqualTo(List.of("tuổi", "thời gian triệu chứng kéo dài"));
     }
 
-    @Test void demoVaccinationFaqUsesFrozenClinicDocument() {
+    @Test void vaccinationFaqLinksToPublicGuidance() {
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
         var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, mock(CareHistoryChat.class), false, true);
         var result = readyAi.respond(user, "Lịch tiêm phòng cho chó con?", conversation, null);
         assertThat(result.get("answer").toString()).contains("sổ tiêm", "bác sĩ thú y");
-        assertThat(result.get("sources").toString()).contains("clinic-vaccination-demo-v1.md");
+        assertThat(result.get("sources").toString()).contains("sourceUrl=https://www.aaha.org/resources/pet-vaccination/");
         verifyNoInteractions(existingAi);
     }
 
@@ -165,6 +165,20 @@ class AiServiceTriageTest {
         var result = readyAi.respond(user, question, null, null);
         assertThat(result.get("answer").toString()).contains("Chưa có tài liệu phù hợp");
         assertThat(result.get("sources")).isEqualTo(List.of());
+    }
+
+    @Test void careRequiresUsableLinksForEveryCitedSource() {
+        String question = "Mèo nên uống nước như thế nào?";
+        var supported = java.util.Map.of("sourceUrl", "https://example.org/water");
+        when(existingAi.askPublicCare(question, null))
+                .thenReturn(java.util.Map.of("answer", "Nước sạch.", "sources", List.of(supported)))
+                .thenReturn(java.util.Map.of("answer", "Không đủ nguồn.", "sources",
+                        List.of(supported, java.util.Map.of("sourceFile", "https:///broken"))));
+        var readyAi = new AiChatOrchestrator(existingAi, pets, services, store, mock(CareHistoryChat.class), false, true);
+        assertThat(readyAi.respond(user, question, null, null).get("sources")).isEqualTo(List.of(supported));
+        var unsupported = readyAi.respond(user, question, null, null);
+        assertThat(unsupported.get("sources")).isEqualTo(List.of());
+        assertThat(unsupported.get("answer").toString()).contains("Chưa có tài liệu phù hợp");
     }
 
     @Test void emergencyNeverAddsCareEvenWhenQuestionAsksForIt() {

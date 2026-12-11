@@ -34,6 +34,9 @@ public class BookingChatService {
     private final BookingService bookings;
     private final LoyaltyService loyalty;
     private final CareHistoryChat history;
+    private final AiChatOrchestrator care;
+    private final TriageClassifier triage = new TriageClassifier();
+    private final ClinicFaq faq = new ClinicFaq();
 
     public static class DraftUnavailable extends RuntimeException {
         public DraftUnavailable(Throwable cause) { super(cause); }
@@ -47,7 +50,8 @@ public class BookingChatService {
                 .stream().findFirst().orElseThrow(()->new ResourceNotFoundException("Conversation",id));
     }
     private <T> T decode(String value, Class<T> type) {
-        try { return json.readValue(value,type); } catch (Exception ex) { throw new IllegalStateException("Invalid chat data",ex); }
+        try { return json.readerFor(type).without(com.fasterxml.jackson.databind.DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE).readValue(value); }
+        catch (Exception ex) { throw new IllegalStateException("Invalid chat data",ex); }
     }
     private String encode(Object value) {
         try { return json.writeValueAsString(value); } catch (Exception ex) { throw new IllegalStateException("Cannot save chat",ex); }
@@ -84,37 +88,55 @@ public class BookingChatService {
 
     @Transactional
     public Response turn(UUID user, Request request) {
+        boolean fromCare = "FROM_CARE".equals(request.action());
+        if (fromCare && request.conversationId()!=null)
+            throw new BusinessException("Hãy mở cuộc đặt lịch riêng cho yêu cầu từ tư vấn.");
         Session session;
         if(request.conversationId()==null) {
-            if(!Set.of("START","MESSAGE").contains(request.action())) throw new BusinessException("Vui lòng mở cuộc trò chuyện trước.");
+            if(!fromCare && !Set.of("START","MESSAGE").contains(request.action())) throw new BusinessException("Vui lòng mở cuộc trò chuyện trước.");
             UUID id=UUID.randomUUID();
             jdbc.update("INSERT INTO booking_chat_sessions(id,customer_id,expires_at) VALUES (?,?,now()+interval '24 hours')",id,user);
             session=lock(user,id);
         } else session=lock(user,request.conversationId());
         if(request.requestId().equals(session.lastRequest()) && session.lastResponse()!=null) return decode(session.lastResponse(),Response.class);
         State s=session.state();
-        boolean message = "MESSAGE".equals(request.action());
-        boolean emergency = message && "emergency".equals(new TriageClassifier().evaluate(request.message(),null,null,0,false).urgency());
+        boolean message = "MESSAGE".equals(request.action()) || fromCare;
+        if (message && (request.message()==null || request.message().isBlank())) throw new BusinessException("Bạn nhập nội dung tin nhắn nhé.");
+        boolean emergency = message && "emergency".equals(triage.evaluate(request.message(),null,null,0,false).urgency());
         boolean emergencyInquiry = message && ClinicFaq.asksEmergency(request.message());
         boolean vetRequest = emergencyInquiry || (message && ClinicFaq.requestsVetService(request.message(), true));
-        if(s.bookingId!=null && !emergency && !vetRequest) return finish(session,request,"Lịch đã được tạo. Bạn có thể xem chi tiết hoặc mở cuộc trò chuyện mới để đặt lịch khác.",List.of(),List.of(),bookings.get(user,s.bookingId),List.of());
+        if(s.bookingId!=null && (!message || confirms(request.message())) && !emergency && !vetRequest) return finish(session,request,"Lịch đã được tạo. Bạn có thể xem chi tiết hoặc mở cuộc trò chuyện mới để đặt lịch khác.",List.of(),List.of(),bookings.get(user,s.bookingId),List.of());
         if(session.expiresAt().isBefore(Instant.now())) throw new ConflictException("CHAT_EXPIRED: Vui lòng mở cuộc trò chuyện mới.");
         if(request.conversationId()!=null && (request.revision()==null || request.revision()!=session.revision()))
             throw new ConflictException("CHAT_CHANGED: Cuộc trò chuyện đã thay đổi. Vui lòng cập nhật trước khi tiếp tục.");
         List<String> tools=new ArrayList<>();
         List<Pet> owned=getUserPets(user,tools);
-        if("MESSAGE".equals(request.action()) && (request.message()==null || request.message().isBlank())) throw new BusinessException("Bạn nhập nội dung tin nhắn nhé.");
+        if (s.petId != null && owned.stream().noneMatch(p -> p.getId().equals(s.petId))) {
+            s.petId = null;
+            s.careConversationId = null;
+            invalidate(s);
+        }
+        if (s.petId == null && owned.size() == 1 && session.revision() == 0) s.petId = owned.getFirst().getId();
         if(request.message()!=null && !request.message().isBlank()) s.messages.add(new Message("user",request.message().trim()));
         if (emergency || vetRequest) {
+            s.careConversationId=null;
             s.historyQuestion=null;
             invalidate(s); s.serviceIds.clear(); s.period=null; s.date=null; s.minute=null; s.untilMinute=null; s.awaiting="TRIAGE";
             String reply = emergencyInquiry ? ClinicFaq.EMERGENCY_INFO : ClinicFaq.VET_REFERRAL;
             return finish(session,request,emergency ? ClinicFaq.EMERGENCY : reply,List.of(),List.of(),null,tools);
         }
+        if (message) {
+            String social = socialReply(request.message());
+            if (social != null) return aside(session, request, social, List.of(), tools);
+        }
         String question = s.historyQuestion;
-        s.historyQuestion = null;
         if (message && CareHistoryChat.asked(request.message())) {
             question = request.message();
+            if (request.choiceId() != null && "MESSAGE".equals(request.action())) {
+                var chosen = owned.stream().filter(p -> p.getId().equals(request.choiceId())).findFirst()
+                        .orElseThrow(() -> new ResourceNotFoundException("Pet", request.choiceId()));
+                return historyReply(session, request, user, owned, question, chosen, tools);
+            }
             return historyReply(session, request, user, owned, question, CareHistoryChat.resolve(question, owned, s.petId), tools);
         }
         if (question != null && "PET".equals(request.action())) {
@@ -133,9 +155,61 @@ public class BookingChatService {
             }
         }
         List<CareService> catalog=getServices(tools);
-        boolean thanks="MESSAGE".equals(request.action()) && fold(request.message()).matches("(cam on|thanks|thank you)( (ban|shop|nhe|a))*[.!]*");
-        boolean greeting="START".equals(request.action()) || thanks || ("MESSAGE".equals(request.action()) && BookingChatLanguage.greeting(request.message()));
-        String welcome=thanks ? "Rất vui được giúp bạn! " : greeting ? "Chào bạn! " : "";
+        if ("MESSAGE".equals(request.action())) {
+            String text = request.message();
+            boolean symptoms = triage.looksLikeSymptoms(text);
+            boolean careQuestion = CareIntentClassifier.isCareQuestion(text) &&
+                    (fold(text).matches(".*\\b(nen|tai sao|lam sao|the nao|an gi|thuoc|bao quan|can chu y|co can|duoc khong|bao lau mot lan|dinh duong|thuc an|nuoc uong|uong nuoc|khay cat)\\b.*"))
+                    && !fold(text).matches(".*\\b(dat|book|chon gio)\\b.*");
+            if (symptoms || s.careConversationId != null || CareIntentClassifier.asksForTreatment(text) || careQuestion) {
+                var reply = care.respond(user, text, s.careConversationId, s.petId);
+                if ("triage".equals(reply.get("mode"))) {
+                    invalidate(s);
+                    s.awaiting = "TRIAGE";
+                    s.careConversationId = reply.get("urgency") == null ? (UUID) reply.get("conversationId") : null;
+                    return finish(session,request,(String) reply.get("answer"),List.of(),List.of(),null,tools,"TRIAGE",links(reply));
+                }
+                s.careConversationId = null;
+                if ("care".equals(reply.get("mode"))) tools.add("public_care");
+                if (!"booking".equals(reply.get("mode")))
+                    return aside(session,request,(String) reply.get("answer"),links(reply),tools);
+            }
+        }
+        if ("MESSAGE".equals(request.action()) && !CareIntentClassifier.asksForTreatment(request.message())) {
+            var quote = ClinicFaq.priceQuote(request.message(), catalog);
+            if (quote.isPresent()) {
+                var price = quote.get();
+                s.historyQuestion = null;
+                var choices = (price.options().isEmpty() ? price.selected() : price.options()).stream()
+                        .map(v -> new Choice(v.getId(), "Đặt lịch " + v.getName(), "", "MESSAGE")).toList();
+                return finish(session, request, price.answer(), choices, List.of(), null, tools, "PRICE",
+                        List.of(new Source(ClinicFaq.CATALOG.get("header"), ClinicFaq.CATALOG.get("sourceUrl"))));
+            }
+            var info = faq.answer(request.message(),catalog);
+            if (info.isPresent()) return aside(session,request,(String)info.get().get("answer"),links(info.get()),tools);
+        }
+        if (s.bookingId != null) return finish(session,request,"Lịch đã được tạo. Bạn có thể mở cuộc trò chuyện mới để đặt lịch khác.",List.of(),List.of(),bookings.get(user,s.bookingId),tools);
+        s.historyQuestion = null;
+        boolean reviewPrevious = false;
+        if (fromCare) {
+            if (request.choiceId()!=null && owned.stream().noneMatch(p -> p.getId().equals(request.choiceId())))
+                throw new ResourceNotFoundException("Pet", request.choiceId());
+            s.petId=request.choiceId();
+            if (request.previousQuestion()!=null) {
+                var timing=parse(request.previousQuestion(),LocalDate.now(ZONE));
+                if (timing.error()==null) {
+                    s.date=timing.date(); s.period=timing.period();
+                    s.minute=timing.minute(); s.untilMinute=timing.untilMinute();
+                }
+            }
+            if (request.serviceIds()!=null && !request.serviceIds().isEmpty()) {
+                var previous=BookingChatSelection.selected(request.serviceIds(),catalog);
+                previous.forEach(item -> BookingChatSelection.add(s.serviceIds,item,catalog));
+                reviewPrevious=request.serviceIds().size()>1 || previous.size()!=request.serviceIds().size();
+            }
+        }
+        boolean greeting="START".equals(request.action());
+        String welcome=greeting && session.revision()==0 ? "Chào bạn! " + HELP + " " : "";
         if(owned.isEmpty()) { s.petId=null; s.draft=null; return finish(session,request,welcome+"Bạn thêm hồ sơ chó hoặc mèo trong mục Thú cưng trước, rồi quay lại đặt lịch nhé.",List.of(),List.of(),null,tools); }
         if(catalog.isEmpty()) return finish(session,request,"Cơ sở chưa có dịch vụ khả dụng. Bạn liên hệ cơ sở để được hỗ trợ nhé.",List.of(),List.of(),null,tools);
         if(owned.stream().noneMatch(p->p.getId().equals(s.petId))) { s.petId=null; s.draft=null; }
@@ -144,14 +218,14 @@ public class BookingChatService {
             return serviceMenu(session,request,catalog,tools,"Một dịch vụ vừa ngừng nhận lịch. Bạn kiểm tra lại lựa chọn nhé. ");
         }
         String autoPet=welcome;
-        if(s.petId==null && owned.size()==1 && session.revision()==0) { s.petId=owned.getFirst().getId(); autoPet+="Mình chọn bé "+owned.getFirst().getName()+" trong hồ sơ của bạn. "; }
+        if (greeting && session.revision()==0 && owned.size()==1) autoPet+="Mình chọn bé "+owned.getFirst().getName()+" trong hồ sơ của bạn. ";
         if(greeting) {
             if(s.draft!=null) return finish(session,request,welcome+"Bạn có thể kiểm tra bản nháp hoặc chỉnh dịch vụ bên dưới.",List.of(),List.of(),null,tools);
             return suggest(session,request,user,owned,catalog,tools,autoPet);
         }
         boolean confirm="CONFIRM".equals(request.action()) || ("MESSAGE".equals(request.action()) && confirms(request.message()));
         if (confirm && s.draft != null && session.lastResponse() != null
-                && "CARE_HISTORY".equals(decode(session.lastResponse(), Response.class).stage())) return draftResponse(session, request, tools);
+                && Set.of("CARE_HISTORY","PRICE").contains(decode(session.lastResponse(), Response.class).stage())) return draftResponse(session, request, tools);
         if(confirm && "TRIAGE".equals(s.awaiting))
             return finish(session,request,"Lượt đặt lịch đã dừng. Hãy ưu tiên đưa bé đến cơ sở thú y đang tiếp nhận.",List.of(),List.of(),null,tools);
         if(confirm) return confirm(session,request,user,owned,catalog,tools);
@@ -161,7 +235,7 @@ public class BookingChatService {
         }
         if("PET".equals(request.action())) {
             if(owned.stream().noneMatch(p->p.getId().equals(request.choiceId()))) throw new ResourceNotFoundException("Pet",request.choiceId());
-            s.petId=request.choiceId(); invalidate(s);
+            s.petId=request.choiceId(); s.careConversationId=null; invalidate(s);
         } else if("EDIT_SERVICES".equals(request.action())) {
             invalidate(s);
             return serviceMenu(session,request,catalog,tools,"");
@@ -180,7 +254,7 @@ public class BookingChatService {
             if(selected==null) { invalidate(s); return suggest(session,request,user,owned,catalog,tools,"Khung giờ vừa hết chỗ. "); }
             s.draft=prepare(s,pet(s,owned),catalog,selected,user,tools); s.awaiting="CONFIRM";
             return draftResponse(session,request,tools);
-        } else if("MESSAGE".equals(request.action())) {
+        } else if(message) {
             String text=request.message();
             if(fold(text).startsWith("khong ") || fold(text).matches(".*\\bkhong (chon|phai|muon)\\b.*")) {
                 invalidate(s);
@@ -197,7 +271,22 @@ public class BookingChatService {
             }
             // A number refers only to the choices most recently presented by this conversation.
             var number=java.util.regex.Pattern.compile("^(?:chon |lay |khung |gio )?([1-9][0-9]?)$").matcher(fold(text));
-            if(number.matches() && s.awaiting!=null) {
+            var last = session.lastResponse() == null ? null : decode(session.lastResponse(), Response.class);
+            if (last != null && "PRICE".equals(last.stage()) && (request.choiceId() != null || number.matches())) {
+                UUID chosen = request.choiceId();
+                if (chosen == null) {
+                    int index = Integer.parseInt(number.group(1)) - 1;
+                    if (index < last.choices().size()) chosen = last.choices().get(index).id();
+                }
+                UUID id = chosen;
+                if (id == null || last.choices().stream().noneMatch(c -> c.id().equals(id)))
+                    return finish(session, request, "Bạn chọn dịch vụ theo tên bên dưới nhé.", last.choices(), List.of(), null, tools, "PRICE");
+                if (catalog.stream().noneMatch(v -> v.getId().equals(id)))
+                    return serviceMenu(session,request,catalog,tools,"Dịch vụ vừa ngừng nhận lịch. ");
+                invalidate(s);
+                s.serviceIds.clear();
+                s.serviceIds.add(id);
+            } else if(number.matches() && s.awaiting!=null) {
                 int index=Integer.parseInt(number.group(1))-1;
                 if("PET".equals(s.awaiting) && index<owned.size()) { s.petId=owned.get(index).getId(); invalidate(s); }
                 else if("SERVICE".equals(s.awaiting) && index<catalog.size()) { BookingChatSelection.add(s.serviceIds,catalog.get(index),catalog); invalidate(s); }
@@ -210,6 +299,7 @@ public class BookingChatService {
             } else {
                 invalidate(s);
                 var petMatches=owned.stream().filter(p->names(text,p.getName())).toList();
+                UUID priorPet=s.petId;
                 if(petMatches.size()==1) s.petId=petMatches.getFirst().getId();
                 else if(petMatches.size()>1) s.petId=null;
                 else {
@@ -217,8 +307,25 @@ public class BookingChatService {
                     if(named.find() && !Set.of("be","cho","meo","toi","minh","di","vao","ngay","buoi").contains(named.group(1))) s.petId=null;
                 }
                 var mentions=BookingChatSelection.mentions(text,catalog);
+                if(fromCare && priorPet!=null && !Objects.equals(priorPet,s.petId)) {
+                    s.serviceIds.clear();
+                    reviewPrevious=false;
+                }
                 boolean serviceMentioned=!mentions.services().isEmpty();
                 String q=fold(text);
+                if (!serviceMentioned && q.matches(".*\\b(dat|book|hen)\\b.*") && last != null) {
+                    if ("PRICE".equals(last.stage()) && !last.choices().isEmpty()) {
+                        if (last.choices().size() > 1) return finish(session,request,"Bạn muốn đặt dịch vụ nào trong báo giá?",last.choices(),List.of(),null,tools,"PRICE");
+                        UUID id = last.choices().getFirst().id();
+                        s.serviceIds.clear();
+                        if (catalog.stream().anyMatch(v -> v.getId().equals(id))) s.serviceIds.add(id);
+                    } else if ("CARE_HISTORY".equals(last.stage()) && q.contains("dat lai") && s.historyPetId != null
+                            && (petMatches.isEmpty() || s.historyPetId.equals(s.petId))) {
+                        s.petId = s.historyPetId;
+                        s.serviceIds.clear();
+                        BookingChatSelection.selected(s.historyServiceIds,catalog).forEach(v -> BookingChatSelection.add(s.serviceIds,v,catalog));
+                    }
+                }
                 boolean mixedEdit = (q.matches(".*\\b(bo|go|bot)\\b.*\\b(them|giu)\\b.*")
                         || q.matches(".*\\b(doi|thay)\\b.*\\b(sang|bang|thanh)\\b.*")) && mentions.services().size()>1;
                 if(serviceMentioned && !mixedEdit) {
@@ -241,7 +348,9 @@ public class BookingChatService {
                 }
                 if(s.petId!=null && (mixedEdit || mentions.clarify() || q.contains("doi dich vu") || q.contains("dich vu khac")))
                     return serviceMenu(session,request,catalog,tools,"Bạn chọn lại các dịch vụ muốn đặt nhé. ");
-                if(petMatches.isEmpty() && !serviceMentioned && !details.dateMentioned() && !details.timeMentioned()
+                if(reviewPrevious && !serviceMentioned)
+                    return serviceMenu(session,request,catalog,tools,"Bạn kiểm tra các dịch vụ còn nhận đặt từ lần trước, rồi chọn những món muốn làm lại nhé. ");
+                if(!fromCare && petMatches.isEmpty() && !serviceMentioned && !details.dateMentioned() && !details.timeMentioned()
                         && s.petId!=null && !s.serviceIds.isEmpty() && s.date!=null && s.period!=null) {
                     s.awaiting="CLARIFY";
                     return finish(session,request,"Mình chưa rõ thông tin bạn muốn đổi. Bạn nhắn tên bé, tên dịch vụ, ngày hoặc buổi/giờ cụ thể giúp mình nhé; bản nháp cũ đã được bỏ để tránh đặt nhầm.",List.of(),List.of(),null,tools);
@@ -256,11 +365,19 @@ public class BookingChatService {
                 List.of(), List.of(), null, tools, "CARE_HISTORY");
         if (target == null) {
             session.state().historyQuestion = question;
+            session.state().historyPetId = null;
+            session.state().historyServiceIds = List.of();
             var choices = owned.stream().map(p -> new Choice(p.getId(), p.getName(), p.getSpecies(), "PET")).toList();
             return finish(session, request, "Bạn muốn xem ghi nhận của bé nào?", choices, List.of(), null, tools, "CARE_HISTORY");
         }
         tools.add("get_care_history");
-        return finish(session, request, history.answer(user, target, question), List.of(), List.of(), null, tools, "CARE_HISTORY");
+        session.state().historyQuestion = null;
+        var summary = history.summary(user, target, question);
+        session.state().historyPetId = target.getId();
+        session.state().historyServiceIds = summary.serviceIds();
+        var choices = summary.serviceIds().isEmpty() || session.state().bookingId != null ? List.<Choice>of()
+                : List.of(new Choice(target.getId(), "Đặt lại dịch vụ cho " + target.getName(), "", "MESSAGE"));
+        return finish(session, request, summary.answer(), choices, List.of(), null, tools, "CARE_HISTORY");
     }
 
     private void invalidate(State s) { s.draft=null; s.offers=new ArrayList<>(); }
@@ -333,6 +450,21 @@ public class BookingChatService {
                 && Objects.equals(a.staffName(),b.staffName())
                 && a.startTime().toInstant().equals(b.startTime().toInstant()) && a.endTime().toInstant().equals(b.endTime().toInstant());
     }
+    private static List<Source> links(Map<String,Object> reply) {
+        if (!(reply.get("sources") instanceof List<?> sources)) return List.of();
+        return sources.stream().filter(Map.class::isInstance).map(item -> {
+            Map<?,?> source = (Map<?,?>) item;
+            Object url = source.get("sourceUrl") == null ? source.get("sourceFile") : source.get("sourceUrl");
+            return new Source(Objects.toString(source.get("header"), Objects.toString(url, "")), Objects.toString(url, ""));
+        }).toList();
+    }
+
+    private Response aside(Session session, Request request, String answer, List<Source> sources, List<String> tools) {
+        var last = session.lastResponse() == null ? null : decode(session.lastResponse(), Response.class);
+        return finish(session,request,answer,last == null ? List.of() : last.choices(),
+                last == null ? List.of() : last.slots(),last == null ? null : last.booking(),tools,
+                last == null ? "COLLECTING" : last.stage(),sources);
+    }
     @Transactional
     public Response recover(UUID user,Request request) {
         Session session=lock(user,request.conversationId());
@@ -349,17 +481,21 @@ public class BookingChatService {
         Response response=decode(values.getFirst(),Response.class);
         if(response.booking()==null) return response;
         return new Response(response.conversationId(),response.revision(),OffsetDateTime.now(ZONE),response.stage(),response.answer(),
-                response.choices(),response.slots(),response.draft(),bookings.get(user,response.booking().id()),response.messages(),response.tools());
+                response.choices(),response.slots(),response.draft(),bookings.get(user,response.booking().id()),response.messages(),response.tools(),response.petId());
     }
     private Response finish(Session session,Request request,String answer,List<Choice> choices,List<Slot> slots,BookingResponse booking,List<String> tools) {
         return finish(session,request,answer,choices,slots,booking,tools,
                 session.state().awaiting==null?"COLLECTING":session.state().awaiting);
     }
     private Response finish(Session session,Request request,String answer,List<Choice> choices,List<Slot> slots,BookingResponse booking,List<String> tools,String stage) {
-        State s=session.state(); s.messages.add(new Message("assistant",answer));
+        return finish(session,request,answer,choices,slots,booking,tools,stage,List.of());
+    }
+    private Response finish(Session session,Request request,String answer,List<Choice> choices,List<Slot> slots,BookingResponse booking,List<String> tools,String stage,List<Source> sources) {
+        State s=session.state(); s.messages.add(new Message("assistant",answer,
+                tools.contains("get_care_history") ? "care_history" : tools.contains("public_care") ? "care" : null,sources));
         if(s.messages.size()>40) s.messages=new ArrayList<>(s.messages.subList(s.messages.size()-40,s.messages.size()));
         Response response=new Response(session.id(),session.revision()+1,OffsetDateTime.now(ZONE),stage,answer,choices,slots,
-                "CARE_HISTORY".equals(stage) ? null : s.draft,booking,List.copyOf(s.messages),List.copyOf(tools));
+                Set.of("CARE_HISTORY","PRICE").contains(stage) ? null : s.draft,booking,List.copyOf(s.messages),List.copyOf(tools),s.petId);
         jdbc.update("UPDATE booking_chat_sessions SET revision=?,state=?,last_request_id=?,last_response=?,confirmed_booking_id=?,updated_at=now() WHERE id=?",
                 response.revision(),encode(s),request.requestId(),encode(response),s.bookingId,session.id());
         return response;

@@ -10,9 +10,10 @@ public final class BookingChat {
     private BookingChat() {}
     public record Request(UUID conversationId, Long revision,
                           @NotBlank @Size(max=80) String requestId,
-                          @Size(max=1000) String message,
-                          @NotBlank @Pattern(regexp="START|MESSAGE|PET|SERVICE|EDIT_SERVICES|TOGGLE_SERVICE|DONE_SERVICES|SLOT|CONFIRM") String action,
-                          UUID choiceId, UUID draftId) {}
+                          @Size(max=2000) String message,
+                          @NotBlank @Pattern(regexp="START|FROM_CARE|MESSAGE|PET|SERVICE|EDIT_SERVICES|TOGGLE_SERVICE|DONE_SERVICES|SLOT|CONFIRM") String action,
+                          UUID choiceId, UUID draftId, @Size(max=100) List<@NotNull UUID> serviceIds,
+                          @Size(max=2000) String previousQuestion) {}
     public record Choice(UUID id, String label, String detail, String action, boolean selected, boolean included) {
         public Choice(UUID id, String label, String detail, String action) { this(id,label,detail,action,false,false); }
     }
@@ -22,10 +23,13 @@ public final class BookingChat {
                         Slot slot, BigDecimal subtotal, BigDecimal discount, BigDecimal total,
                         int durationMinutes, String careNotes, Instant expiresAt, List<DraftItem> items) {}
     public record DraftItem(UUID serviceId, String name, BigDecimal price, int minutes) {}
-    public record Message(String role, String text) {}
+    public record Source(String label, String url) {}
+    public record Message(String role, String text, String kind, List<Source> sources) {
+        public Message(String role, String text) { this(role, text, null, List.of()); }
+    }
     public record Response(UUID conversationId, long revision, OffsetDateTime currentDatetime,
                            String stage, String answer, List<Choice> choices, List<Slot> slots,
-                           Draft draft, BookingResponse booking, List<Message> messages, List<String> tools) {}
+                           Draft draft, BookingResponse booking, List<Message> messages, List<String> tools, UUID petId) {}
     public static class State {
         public UUID petId;
         @com.fasterxml.jackson.annotation.JsonAlias("serviceId")
@@ -38,6 +42,9 @@ public final class BookingChat {
         public Integer untilMinute;
         public String awaiting;
         public String historyQuestion;
+        public UUID historyPetId;
+        public List<UUID> historyServiceIds = new ArrayList<>();
+        public UUID careConversationId;
         public List<Slot> offers = new ArrayList<>();
         public Draft draft;
         public UUID bookingId;

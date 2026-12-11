@@ -24,8 +24,18 @@ public final class BookingChatLanguage {
     public static boolean greeting(String text) {
         return fold(text).replaceAll("[.!?,]+$", "").matches("(xin chao|chao|hello|hi|alo)( (shop|ban|petcare|bot|ad|minh|a|nhe|nha|oi))*");
     }
+    static final String HELP = "Mình có thể báo giá, xem ghi nhận chăm sóc của bé và giúp bạn đặt lịch. Bạn muốn bắt đầu từ đâu?";
+
+    static String socialReply(String text) {
+        String q = fold(text).replaceAll("[.!?,]+$", "");
+        if (greeting(text)) return "Chào bạn! " + HELP;
+        if (q.matches("(cam on|thanks|thank you)( (ban|shop|nhe|a|nhieu))*")) return "Rất vui được giúp bạn!";
+        if (q.matches("(tam biet|bye|hen gap lai)( (ban|shop|nhe|a))*")) return "Tạm biệt bạn, hẹn gặp lại ở PetCare!";
+        if (q.matches("(ban giup (duoc )?gi|ban (co the )?lam (duoc )?gi|ban la ai|huong dan su dung)( cho (toi|minh))?( vay| a)?")) return HELP;
+        return null;
+    }
     public static Details parse(String message, LocalDate today) {
-        String t = fold(message.toLowerCase(Locale.ROOT).replace("mài", "dũa")).replaceAll("\\bmai dua\\b", "dua");
+        String t = fold(message.toLowerCase(Locale.ROOT).replace("mài", "dũa")).replaceAll("\\bmai (?=dua\\b|mong\\b)", "");
         LocalDate date = null;
         String period = null, error = null;
         Integer minute = null, until = null;

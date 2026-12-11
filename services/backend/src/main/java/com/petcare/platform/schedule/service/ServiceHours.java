@@ -14,6 +14,10 @@ public final class ServiceHours {
 
     private ServiceHours() {}
 
+    public static String displayHours() {
+        return OPEN + "–" + BREAK + " và " + RESUME + "–" + CLOSE;
+    }
+
     public static boolean contains(Instant start, Instant end) {
         var from = start.atZone(ZONE);
         var until = end.atZone(ZONE);

@@ -22,7 +22,9 @@ public final class TriageClassifier {
     public record Decision(String urgency, List<String> missing, String reason) {}
 
     public boolean looksLikeSymptoms(String text) {
-        String normalized = normalize(text).replaceAll("\\bo dau\\b", "o_dau")
+        String normalized = normalize(text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("(?U)\\bơi\\b", " "))
+                .replaceAll("\\b(shop|ban|ad|petcare|bot|studio) oi\\b", "$1")
+                .replaceAll("\\bo dau\\b", "o_dau")
                 .replaceAll("\\bchich ngua\\b", "tiem_phong")
                 .replaceAll("\\bthuoc giam dau\\b", "thuoc_giam_dau")
                 .replaceAll("\\bho so\\b", "ho_so")

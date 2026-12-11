@@ -2,12 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { Award, CheckCircle2, RefreshCw, Gift } from 'lucide-react';
 
 import BookingChat from '../../components/BookingChat';
-import HealthChat from './HealthChat';
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 
 export default function CustomerExtras({ user, token, pets = [], activeTab, onApiLog }) {
-  const [chatMode, setChatMode] = useState('booking');
   // Loyalty state
   const [loyaltyData, setLoyaltyData] = useState({
     points: 0,
@@ -111,20 +109,7 @@ export default function CustomerExtras({ user, token, pets = [], activeTab, onAp
         </>}
       </>}
 
-      <div hidden={activeTab !== 'ai-chat'} className="space-y-4">
-        <div className="pc-panel flex flex-wrap gap-2 p-2" role="tablist" aria-label="Chọn chức năng trợ lý">
-          <button type="button" role="tab" aria-selected={chatMode === 'health'}
-            className={`pc-button ${chatMode === 'health' ? '' : 'pc-button--line'}`}
-            onClick={() => setChatMode('health')}>Tư vấn sức khỏe</button>
-          <button type="button" role="tab" aria-selected={chatMode === 'booking'}
-            className={`pc-button ${chatMode === 'booking' ? '' : 'pc-button--line'}`}
-            onClick={() => setChatMode('booking')}>Đặt lịch qua chat</button>
-        </div>
-        <div hidden={chatMode !== 'health'}>
-          <HealthChat token={token} pets={pets} onApiLog={onApiLog} onSwitchToBooking={() => setChatMode('booking')} />
-        </div>
-        {chatMode === 'booking' && <BookingChat user={user} token={token} />}
-      </div>
+      {activeTab === 'ai-chat' && <BookingChat key={user.id} user={user} token={token} pets={pets} />}
     </div>
   );
 }

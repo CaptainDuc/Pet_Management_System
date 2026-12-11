@@ -24,7 +24,7 @@ final class BookingChatSelection {
         ids.add(service.getId());
     }
 
-    record Mentions(List<CareService> services, boolean clarify) {}
+    record Mentions(List<CareService> services, List<CareService> alternatives, boolean clarify) {}
 
     static Mentions mentions(String text, List<CareService> catalog) {
         String remaining = fold(text).replace("&", "va");
@@ -39,15 +39,28 @@ final class BookingChatSelection {
             }
         }
         boolean clarify = false;
-        for (String alias : List.of("tam", "cat tia", "cao long", "mong", "combo")) {
+        var alternatives = new LinkedHashSet<CareService>();
+        for (String alias : List.of("mai mong", "dua mong", "ve sinh tai", "nho long tai", "ve sinh rang",
+                "chai long", "go roi", "tuyen hoi", "tam", "cat tia", "cao long", "mong", "combo")) {
             var match = Pattern.compile("\\b" + alias + "\\b").matcher(remaining);
             if (!match.find()) continue;
             boolean wantCombo = alias.equals("combo");
             var candidates = catalog.stream().filter(s -> wantCombo ? !s.getIncludedServiceIds().isEmpty() : s.getIncludedServiceIds().isEmpty())
-                    .filter(s -> BookingChatLanguage.names(s.getName(), alias)).toList();
+                    .filter(s -> switch (alias) {
+                        case "combo" -> true;
+                        case "mai mong", "dua mong" -> BookingChatLanguage.names(s.getName(), "mong")
+                                && (BookingChatLanguage.names(s.getName(), "mai") || BookingChatLanguage.names(s.getName(), "dua"));
+                        case "ve sinh tai", "nho long tai" -> BookingChatLanguage.names(s.getName(), "tai");
+                        default -> BookingChatLanguage.names(s.getName(), alias);
+                    }).toList();
             if (candidates.size() == 1) found.put(match.start(), candidates.getFirst());
-            else clarify = true;
+            else {
+                clarify = true;
+                alternatives.addAll(candidates);
+            }
+            remaining = match.replaceAll(" ".repeat(alias.length()));
         }
-        return new Mentions(List.copyOf(found.values()), clarify || remaining.matches(".*\\b(nhuom|tiem phong|kham benh)\\b.*"));
+        return new Mentions(found.values().stream().distinct().toList(), List.copyOf(alternatives),
+                clarify || remaining.matches(".*\\b(nhuom|tiem phong|kham benh)\\b.*"));
     }
 }

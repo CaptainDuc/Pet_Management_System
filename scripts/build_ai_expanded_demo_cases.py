@@ -77,47 +77,47 @@ HOME_MONITOR = [
 
 FAQ = {
     "hours": (
-        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng", ["08:00", "20:00"],
+        "/#gio-cham-soc", ["08:00", "11:30", "13:00", "16:30"],
         ["Cuối tuần phòng khám mở từ mấy giờ?", "PetCare tối nay đóng lúc mấy giờ?",
          "Hôm nay PetCare làm việc đến khi nào?", "Khung giờ làm việc của phòng khám là gì?",
          "Ngày thường PetCare mở cửa lúc nào?"]),
     "price": (
-        "Danh mục dịch vụ hiện hành", ["250.000"],
+        "/#dich-vu", ["250.000"],
         ["Khám tổng quát cho bé giá hiện tại là bao nhiêu?", "Cho hỏi phí dịch vụ Khám tổng quát?",
          "Bảng giá hiện nay của Khám tổng quát?", "Tôi trả bao nhiêu cho Khám tổng quát?",
          "Dịch vụ Khám tổng quát niêm yết mấy tiền?"]),
     "phone": (
-        "clinic-operations-demo-v1.md", ["0898"],
+        "/#dat-lich", ["0898"],
         ["Số liên hệ của phòng khám là số nào?", "Mình có thể gọi PetCare qua số mấy?",
          "Hotline PetCare là gì?", "Cho tôi số điện thoại của PetCare",
          "Cần gọi cho phòng khám thì gọi số nào?"]),
     "booking_steps": (
-        "clinic-operations-demo-v1.md", ["hồ sơ"],
+        "/dashboard?tab=bookings&book=1", ["hồ sơ"],
         ["Để hẹn khám cho chó cần chuẩn bị tài khoản thế nào?", "Chưa có hồ sơ thú cưng thì đặt lịch được không?",
          "Các bước để chọn ngày khám trên web là gì?", "Muốn chọn giờ khám còn trống thì cần làm gì?",
          "Đặt lịch trong tài khoản PetCare cần thông tin gì?"]),
     "booking_confirm": (
-        "clinic-operations-demo-v1.md", ["xác nhận"],
+        "/dashboard?tab=bookings&book=1", ["xác nhận"],
         ["Bot gợi ý lịch là đã giữ chỗ cho tôi chưa?", "Tôi bấm xem giờ trống là đã đặt thành công chưa?",
          "Lời gợi ý đặt lịch của AI có phải lịch đã xác nhận không?", "Chưa xác nhận phiếu thì có lịch hẹn chưa?",
          "Chatbot đưa ngày khám rồi, đã đặt xong chưa?"]),
     "vaccine": (
-        "clinic-vaccination-demo-v1.md", ["sổ tiêm"],
+        "https://www.aaha.org/resources/pet-vaccination/", ["sổ tiêm"],
         ["Lịch tiêm cho cún phụ thuộc những gì?", "Mèo cần lịch vaccine cá thể thế nào?",
          "Có thể chốt ngày chích ngừa qua chat không?", "Tư vấn lịch tiêm phòng cho chó con?",
          "Bé cần tiêm chủng mấy mũi, hỏi ai?"]),
     "vaccine_book": (
-        "clinic-operations-demo-v1.md", ["sổ tiêm"],
+        "https://www.aaha.org/resources/pet-vaccination/", ["sổ tiêm"],
         ["Đi tư vấn tiêm phòng cần mang giấy tờ gì?", "Khi khám lịch tiêm nên cầm theo gì?",
          "Mang sổ tiêm của chó tới khám có cần không?", "Mình có nên chuẩn bị lịch sử chích ngừa?",
          "Tới phòng khám hỏi vaccine thì mang thông tin mũi cũ không?"]),
     "after_hours": (
-        "clinic-operations-demo-v1.md", ["cơ sở"],
+        None, ["cơ sở"],
         ["Có chuyện khẩn cấp lúc phòng khám đóng cửa thì đi đâu?", "Sau 20 giờ có ca cấp cứu thì làm gì?",
          "PetCare đóng cửa mà thú cưng nguy kịch thì sao?", "Ngoài giờ cần khám gấp nên đến đâu?",
          "Cấp cứu ban đêm có đợi lịch PetCare không?"]),
     "no_slot": (
-        "clinic-operations-demo-v1.md", ["sáng"],
+        "/dashboard?tab=bookings&book=1", ["sáng"],
         ["Hôm nay không còn giờ khám thì chọn lúc nào?", "Hết slot trong ngày, mai có thể xem lịch không?",
          "Ngày hôm nay kín lịch, tôi nên làm gì?", "Không còn khung giờ trống hôm nay thì sao?",
          "Buổi chiều hết lịch khám, có gợi ý sáng mai không?"]),
@@ -196,7 +196,7 @@ def build_cases():
                 "kind": "faq",
                 "messages": [prompt],
                 "answerContains": keywords,
-                "expectedSources": [source_file],
+                "expectedSources": [source_file] if source_file else [],
                 "labelOrigin": "ai_authored_demo",
             })
     for card_id, prompt, keywords in CARE:

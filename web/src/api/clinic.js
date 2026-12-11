@@ -82,6 +82,7 @@ export const clinicApi = {
   paymentReviews: token => request('/bookings/payment-reviews', { token }),
   recordRefund: (id, token, body) => request(`/bookings/${id}/record-refund`, { token, method: 'POST', body }),
   publicReviews: () => request('/reviews/public'),
+  serviceHours: () => request('/services/hours'),
   myReview: (id, token) => request('/reviews/' + id, { token }),
   submitReview: (id, token, body) => request('/reviews/' + id, { token, method: 'POST', body }),
   myAttendance(token) {

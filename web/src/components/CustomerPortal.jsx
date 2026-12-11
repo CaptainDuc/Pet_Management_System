@@ -11,7 +11,7 @@ const tabs = [
   ['bookings', 'Lịch hẹn', CalendarDays], ['services', 'Dịch vụ chăm sóc', Scissors],
   ['invoices', 'Hóa đơn', Receipt], ['loyalty', 'Điểm thưởng', Gift],
   ['promotions', 'Ưu đãi của tôi', Gift], ['health', 'Lịch sử chăm sóc', HeartPulse],
-  ['ai-chat', 'Trợ lý AI', MessageCircle], ['profile', 'Hồ sơ cá nhân', UserRound],
+  ['ai-chat', 'Trợ lý PetCare', MessageCircle], ['profile', 'Hồ sơ cá nhân', UserRound],
 ];
 const searchText = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
 
