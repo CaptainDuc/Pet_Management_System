@@ -104,6 +104,23 @@ class AiServiceTriageTest {
         verifyNoInteractions(existingAi);
     }
 
+    @Test void routineCareUsesRagWhileClinicalReviewRemainsDisabled() {
+        when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
+        String question = "Nên giữ túi thức ăn thú cưng không?";
+        when(existingAi.askPublicCare(question, null)).thenReturn(java.util.Map.of(
+                "answer", "Giữ bao bì gốc và mã lô của thức ăn.",
+                "sources", List.of(java.util.Map.of("sourceUrl", "https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats"))));
+        var result = ai.respond(user, question, null, null);
+        assertThat(result.get("mode")).isEqualTo("care");
+        assertThat(result.get("answer").toString()).contains("bao bì gốc");
+        verify(existingAi).askPublicCare(question, null);
+    }
+
+    @Test void routineWordsDoNotBypassClinicalControlsForMedicationOrSymptoms() {
+        for (String q : List.of("Bảo quản thuốc điều trị bệnh thế nào?", "Chải lông khi mèo bị ngứa?", "Vệ sinh tai có vết thương?"))
+            assertThat(CareIntentClassifier.isRoutineCareQuestion(q)).as(q).isFalse();
+    }
+
     @Test void generalPetEducationWithoutApprovalDoesNotUseLegacyRag() {
         when(pets.findByOwnerIdAndActiveTrue(user)).thenReturn(List.of());
         var result = ai.respond(user, "Chó nên ăn gì?", null, null);

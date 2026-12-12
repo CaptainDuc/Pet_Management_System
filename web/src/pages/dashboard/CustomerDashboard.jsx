@@ -3,6 +3,7 @@ import { PawPrint, Plus, CalendarDays, ArrowRight, ArrowUpRight, Clock3, Phone, 
 import { studioPhone, studioPhoneUrl } from '../../utils/studioContact';
 import { clinicApi } from '../../api/clinic';
 import BookingReview from '../../components/BookingReview';
+import ServiceRecommendations from '../../components/ServiceRecommendations';
 import { Avatar, Modal } from '../../design-system/components';
 import BookingWizard, { formatMoney, formatTime, localDate } from '../../components/BookingWizard';
 import { componentLabel, groupServices, rebookingDraft } from '../../components/bookingSelection';
@@ -288,6 +289,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
         <>
           {activeTab === 'overview' && <section className="pc-welcome"><div className="pc-welcome-copy"><h2>Một buổi hẹn, thêm niềm vui cho bé.</h2><p>Tắm sấy, cắt tỉa và chăm sóc thường ngày. Chọn dịch vụ, xem giá và tìm giờ hẹn phù hợp cho bé.</p><div className="pc-form-actions"><button type="button" className="pc-button" onClick={() => book()}><Plus />Đặt lịch hẹn mới</button><button type="button" className="pc-button pc-button--soft" onClick={() => setActiveTab('services')}><Scissors />Khám phá dịch vụ</button></div></div><img src="/images/customer-clinic.jpg" alt="Không gian chăm sóc thú cưng" /></section>}
           {activeTab === 'services' && <>
+            <ServiceRecommendations pets={pets} token={token} onBook={book} onAddPet={() => editPet(null)} />
             <div className="pc-segments" role="group" aria-label="Nhóm dịch vụ chăm sóc">
               {serviceGroups.map(group => <button type="button" key={group.id} aria-pressed={group.id === serviceGroupId} onClick={() => setServiceGroupId(group.id)}>
                 {group.id === 'combo' ? 'Chăm sóc combo' : 'Chăm sóc cơ bản'} ({group.items.length})

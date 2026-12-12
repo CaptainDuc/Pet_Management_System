@@ -162,7 +162,7 @@ public class AiChatOrchestrator {
             addBookingContext(result, q, ownedPets, petId, catalog);
             return result;
         }
-        if (clinicalReviewReady && CareIntentClassifier.isCareQuestion(q)) {
+        if ((clinicalReviewReady && CareIntentClassifier.isCareQuestion(q)) || CareIntentClassifier.isRoutineCareQuestion(q)) {
             var result = base("care", "", id);
             appendCare(result, q, selected);
             return result;

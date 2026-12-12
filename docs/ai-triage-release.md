@@ -1,5 +1,11 @@
 # Chatbot triage PetCare: demo và điều kiện phát hành thật
 
+## RAG trong luồng chăm sóc thường ngày
+
+Backend gọi dịch vụ `ai/rag` cho các câu hỏi thường ngày về bảo quản thức ăn, giữ bao bì gốc, bát/khay và chải lông hoặc vệ sinh cơ bản. Bộ định tuyến chỉ mở nhóm câu hỏi thường ngày không có từ ngữ về bệnh, thuốc, triệu chứng hoặc vết thương; không yêu cầu bật `AI_CLINICAL_REVIEW_READY`. Nội dung vẫn phải có nguồn HTTPS và qua kiểm tra câu trả lời của backend. Các câu hỏi dinh dưỡng/điều trị rộng hơn, nhánh triệu chứng và theo dõi tại nhà tiếp tục chịu các cờ/quy tắc lâm sàng bên dưới.
+
+Luồng gọi: web/mobile → `/api/v1/ai/booking-chat` hoặc `/api/v1/ai/tips` → `AiChatOrchestrator` → `AiService` → `ai-rag:8002/query` → nội dung và nguồn. Docker healthcheck xác nhận tiến trình RAG phản hồi; `/health` báo riêng trạng thái cấu hình, database và chỉ mục. Khi chưa có khóa/dữ liệu, RAG báo `degraded`; các luồng đặt lịch vẫn có thể chạy. Việc thêm kết nối này không huấn luyện lại mô hình.
+
 ## Chế độ demo môn học
 
 Nhóm chưa có bác sĩ thú y hoặc đại diện phòng khám xác nhận. Xem
@@ -58,8 +64,7 @@ try {
 ```
 
 Test đăng nhập bằng khách thử trong PostgreSQL của Testcontainers, hỏi có nên giữ túi thức ăn
-và kiểm tra câu trả lời cùng đường dẫn FDA qua `POST /api/v1/ai/tips`. Chế độ hiển thị
-nội dung tham khảo chỉ bật trong backend kiểm thử. Truy vấn chăm sóc dùng Groq chọn bài
+và kiểm tra câu trả lời cùng đường dẫn FDA qua `POST /api/v1/ai/tips`, với cả hai cờ lâm sàng ở `false`. Truy vấn chăm sóc dùng Groq chọn bài
 trong danh mục; truy vấn vector trên kho gốc dùng Gemini để tìm đoạn liên quan.
 
 ## Trạng thái duyệt nội dung
@@ -69,7 +74,7 @@ Quy tắc lâm sàng và lịch tiêm trong tính năng này **chưa được b�
 Giữ hai cờ này ở `false` cho đến khi bác sĩ ký duyệt bộ quy tắc, tài liệu nguồn và
 bộ đánh giá. Khi đó mới bật cờ trong môi trường triển khai. Với mặc định hiện tại,
 triệu chứng chưa rõ được khuyên khám trong ngày; bot không đưa lời khuyên theo dõi
-tại nhà và không hiển thị giải thích từ kho RAG chưa duyệt.
+tại nhà và không bổ sung giải thích RAG vào kết luận triệu chứng chưa duyệt. Nhóm chăm sóc thường ngày ở đầu tài liệu hoạt động riêng với các cờ này.
 
 Người duyệt lâm sàng: **chưa xác nhận**. Ngày duyệt: **chưa xác nhận**.
 Người duyệt thông tin phòng khám: **chưa xác nhận**. Ngày duyệt: **chưa xác nhận**.

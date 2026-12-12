@@ -42,6 +42,10 @@ Khách có thể đổi dịch vụ hoặc hủy lịch theo thời hạn **ít 
 
 ## Trợ lý PetCare
 
+Trong **Dịch vụ chăm sóc → Tìm dịch vụ cho bé**, khách có thể chọn nhu cầu, ngân sách và thời gian để nhận gợi ý dịch vụ/combo từ danh mục thật. Backend xác thực và lấy dữ liệu, dịch vụ Python `ai/recommendation` tính điểm/xếp hạng, backend kiểm tra kết quả rồi chuyển phương án khách chọn sang đặt lịch. Mô hình không cần training hoặc khóa mô hình; hai dịch vụ dùng khóa nội bộ để giao tiếp. [Thuật toán, API và kiểm thử gợi ý](docs/recommendations.md)
+
+Các câu hỏi thường ngày như giữ bao bì thức ăn, bảo quản và chải lông có thể đi qua `ai/rag` để lấy nội dung có nguồn ngay khi hai cờ lâm sàng vẫn ở `false`. Các nhánh triệu chứng, điều trị và theo dõi tại nhà tiếp tục dùng quy tắc riêng. `ai/rag` cần khóa nhà cung cấp và tài liệu đã nạp; xem [cấu hình và kiểm thử RAG](docs/ai-triage-release.md).
+
 Trên web, khách dùng **một cuộc trò chuyện** để hỏi về dịch vụ, xem ghi nhận chăm sóc và đặt lịch. Chẳng hạn, khách nhắn **“cat mong bao nhieu?”**, hỏi xen **“Studio mở cửa mấy giờ?”**, rồi nhắn **“Vậy đặt cho Bông sáng mai nhé”**. Trợ lý lấy giá từ danh mục đang hoạt động, giữ dịch vụ vừa hỏi và tra giờ còn trống. **Bản nháp chỉ trở thành lịch hẹn khi khách xác nhận.**
 
 Nút **Xem ghi nhận lần chăm sóc gần nhất** lấy các dịch vụ đã hoàn tất và ghi chú của nhân viên cho bé đang chọn. Đối với câu hỏi chăm sóc chung, phần hướng dẫn từ kho tài liệu có thể đính kèm nguồn để khách đọc tiếp. Hai tùy chọn `AI_CLINICAL_REVIEW_READY` và `AI_HOME_MONITORING_APPROVED` mặc định là `false`. [Cấu hình và kiểm thử phần tư vấn](docs/ai-triage-release.md)

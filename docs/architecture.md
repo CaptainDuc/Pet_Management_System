@@ -136,7 +136,8 @@ Core backend owns invoices. Payment stores `invoice_id`, `owner_id`, `booking_id
 | API Gateway | Spring Cloud Gateway | 4.x |
 | API Docs | SpringDoc OpenAPI | 2.x |
 | Security | Spring Security 6 + JWT | HS256, Stateless |
-| AI Microservices | Python 3.11 + FastAPI | RAG có mã xử lý và cần cấu hình khóa/dữ liệu; agent, vision, recommendation hiện là stub |
+| AI Microservices | Python 3.11 + FastAPI | RAG truy xuất/chọn tài liệu có nguồn; Recommendation sinh phương án và tính điểm thật; Agent và Vision hiện là stub |
+| Gợi ý dịch vụ | Core Backend → ai-recommendation:8004 | Java xác thực, lấy dữ liệu và kiểm tra kết quả; Python so sánh dịch vụ lẻ/combo và xếp hạng. Xem [thuật toán và API](recommendations.md) |
 | Web Frontend | React 18 + Vite 5 + TailwindCSS 3 | Port 80 |
 | Mobile | React Native 0.74 + Expo SDK 51 | Expo Router |
 | Observability | Prometheus + Grafana | 9090 / 3001 |

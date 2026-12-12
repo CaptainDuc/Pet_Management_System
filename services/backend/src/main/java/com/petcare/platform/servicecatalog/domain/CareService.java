@@ -52,9 +52,13 @@ public class CareService extends BaseEntity {
     private Set<UUID> includedServiceIds = new HashSet<>();
 
     public Set<UUID> coveredServiceIds() {
-        var covered = new HashSet<>(includedServiceIds);
+        return expandCoverage(includedServiceIds);
+    }
+
+    public static Set<UUID> expandCoverage(Set<UUID> serviceIds) {
+        var covered = new HashSet<>(serviceIds);
         COVERED_BASIC_SERVICES.forEach((step, basic) -> {
-            if (includedServiceIds.contains(step)) covered.add(basic);
+            if (serviceIds.contains(step)) covered.add(basic);
         });
         return covered;
     }

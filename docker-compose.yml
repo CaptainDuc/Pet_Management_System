@@ -361,6 +361,12 @@ services:
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
       RAG_TOP_K: ${RAG_TOP_K:-5}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=8)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
     depends_on:
       backend-postgres:
         condition: service_healthy
@@ -384,13 +390,16 @@ services:
     container_name: petcare-ai-recommendation
     restart: unless-stopped
     mem_limit: 100m
-    ports:
-      - "8004:8004"
+    expose:
+      - "8004"
     environment:
-      DATABASE_URL: postgresql://${BACKEND_DB_USER:-petcare}:${BACKEND_DB_PASSWORD:-petcare123}@backend-postgres:5432/${BACKEND_DB_NAME:-petcare}
-    depends_on:
-      backend-postgres:
-        condition: service_healthy
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-petcare_internal_dev_key}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json,urllib.request; d=json.load(urllib.request.urlopen('http://localhost:8004/health', timeout=3)); assert d['status']=='ok'"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
 
 volumes:
   backend_postgres_data:

@@ -50,9 +50,8 @@ def check(url, expected_status=200, *, field=None, value=None, origin=None):
 for port in (8080, 8082, 8083, 8000):
     check(f"http://localhost:{port}/actuator/health", field="status", value="UP")
 
-# Chat-related AI services are internal-only; do not probe ports 8001/8002 from the host.
-for port in (8003, 8004):
-    check(f"http://localhost:{port}/openapi.json", field="openapi", value="3.1.0")
+# Agent, RAG and Recommendation are internal-only; customers use the core API.
+check("http://localhost:8003/openapi.json", field="openapi", value="3.1.0")
 
 for port in (80, 3000):
     check(f"http://localhost:{port}/")
@@ -70,6 +69,7 @@ for port in (8080, 8000):
     check(f"{base}/api-docs/swagger-config", field="url", value="/api-docs")
     # A protected endpoint must reject a request without a bearer token.
     check(f"{base}/api/v1/pets", 401, field="success", value=False)
+    check(f"{base}/api/v1/ai/recommendations/options", 401, field="success", value=False)
     check(f"{base}/api/v1/internal/bookings/00000000-0000-0000-0000-000000000000/payable",
           401, field="status", value=401)
     for origin in ("http://localhost", "http://localhost:3000",

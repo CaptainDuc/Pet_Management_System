@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @EnabledIfEnvironmentVariable(named = "PETCARE_TEST_RAG_URL", matches = ".+")
 @TestPropertySource(properties = {
         "AI_RAG_URL=${PETCARE_TEST_RAG_URL}",
-        "app.ai.clinical-review-ready=true",
+        "app.ai.clinical-review-ready=false",
         "app.ai.home-monitoring-approved=false"
 })
 class LiveCareRagTest extends IntegrationTestBase {

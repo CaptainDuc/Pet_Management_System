@@ -76,6 +76,8 @@ async function listAll(endpoint, token) {
 }
 
 export const clinicApi = {
+  recommendationOptions: token => request('/ai/recommendations/options', { token }),
+  recommendServices: (token, body) => request('/ai/recommendations', { token, method: 'POST', body }),
   auditPage: (page, dateTo, token) => request('/audit' + query({ page, size: 30, dateTo }), { token }),
   bookingChat: (token, body) => request('/ai/booking-chat', { token, method: 'POST', body }),
   getBookingChat: (id, token) => request(`/ai/booking-chat/${id}`, { token }),
