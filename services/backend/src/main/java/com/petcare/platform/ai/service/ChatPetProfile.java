@@ -23,8 +23,11 @@ final class ChatPetProfile {
 
     static String collect(Profile p, String text, boolean initial) {
         String normalized = fold(text);
-        boolean dog = text.matches("(?isU).*\\b(dog|cún|cun|chó)\\b.*") || normalized.equals("cho");
-        boolean cat = text.matches("(?isU).*\\b(cat|mèo|meo)\\b.*");
+        boolean awaitingAllergies = !initial && p.name != null && p.species != null && !p.askedAllergies;
+        // A cat can be allergic to "lông chó". The allergen is not a species correction.
+        String identity = text.split("(?iU)\\b(?:dị ứng|di ung)\\b", 2)[0];
+        boolean dog = identity.matches("(?isU).*\\b(dog|cún|cun|chó)\\b.*") || normalized.equals("cho");
+        boolean cat = identity.matches("(?isU).*\\b(cat|mèo|meo)\\b.*");
         if (dog != cat) {
             String species = dog ? "DOG" : "CAT";
             if (!species.equals(p.species)) p.breed = null;
@@ -58,18 +61,55 @@ final class ChatPetProfile {
             breed = capture(text, Pattern.quote(name) + "\\s*,\\s*([\\p{L} -]+)(?=,|$)");
         if (breed != null && !fold(breed).matches("duc|cai|cho|meo|di ung.*")) p.breed = breed;
 
-        String allergies = capture(text, "\\bdị ứng\\s*(?:với\\s+)?[:=]?\\s*(.+)$");
-        if (normalized.matches("(be )?khong( co)?( di ung.*)?[.!]?")) {
-            p.allergies = null;
-            p.askedAllergies = true;
-        } else if (normalized.matches("chua ro|khong biet|chua biet")) {
-            p.askedAllergies = true;
-        } else if (allergies != null || (!initial && !p.askedAllergies && name == null && !dog && !cat
-                && weight == null && age == null && breed == null && p.name != null && p.species != null
-                && text.matches("[\\p{L} ,;-]+") && !normalized.matches("ok|co|xac nhan|dong y|chua ro|khong biet"))) {
-            if (allergies == null) allergies = text.strip();
-            if (allergies.length() > 500) return "Thông tin dị ứng tối đa 500 ký tự.";
-            p.allergies = allergies;
+        return collectAllergies(p, text, awaitingAllergies);
+    }
+
+    // Split contrasting statements and profile fields, but keep lists such as "cá, tôm" intact.
+    private static final Pattern CLAUSE = Pattern.compile(
+            "(?iU)\\s*(?:\\b(?:nhưng|nhung)\\b|[;!\\n]|\\.(?!\\d)|"
+            + "(?:,|\\bvà\\b)\\s*(?=(?:bé|không|chưa|dị ứng|giống|nặng|đực|cái|tên)\\b|\\d)|"
+            + "(?=\\bnặng\\s+\\d))\\s*");
+    private static final Pattern SHORT_ALLERGEN = Pattern.compile(
+            "(?:thit )?(?:ga|bo|vit|cuu|heo|lon|tho)|ca(?: hoi| ngu| trang)?|hai san|tom|cua|muc|"
+            + "trung(?: ga| vit)?|sua(?: bo)?|lua mi|dau nanh|dau phong|lac|gao|ngo|gluten|phan hoa|bui");
+    private static final String CLARIFY = "Bạn ghi rõ chất gây dị ứng nhé, ví dụ “Dị ứng thịt gà, tôm”. "
+            + "Nếu bé không có dị ứng, hãy nhắn “Không dị ứng”.";
+
+    private static String collectAllergies(Profile p, String text, boolean awaiting) {
+        List<String> positives = new ArrayList<>();
+        boolean none = false;
+        for (String raw : CLAUSE.split(text)) {
+            String clause = raw.strip();
+            String q = fold(clause).replaceFirst("\\s+(?:a|nhe|nha)$", "");
+            if (q.isBlank()) continue;
+            if (awaiting && q.matches("(?:be )?(?:khong(?: co| bi)?|chua (?:ro|biet)|khong biet)")) {
+                none = true;
+                continue;
+            }
+            if (q.contains("di ung")) {
+                if (q.indexOf("di ung") != q.lastIndexOf("di ung") || clause.contains("?")
+                        || q.matches(".*\\b(?:chua ro|chua biet|khong biet|khong ro|khong chac)\\b.*"))
+                    return CLARIFY;
+                String before = q.substring(0, q.indexOf("di ung")).strip();
+                if (before.matches(".*\\b(?:khong|chua)(?: tung| thay| ghi nhan)?(?: co| bi)?$")) {
+                    if (q.matches(".*\\b(?:tru|ngoai|chi|con)\\b.*")) return CLARIFY;
+                    none = true;
+                    continue;
+                }
+                String item = capture(clause, "\\b(?:dị ứng|di ung)\\b\\s*[:=]?\\s*(?:(?:với|voi)\\s+)?(.+)$");
+                if (item == null || fold(item).matches("(?:gi|gi ca|khong|voi|nao|chua ro|chua biet)")
+                        || fold(item).matches(".*\\b(?:khong|chua)\\b.*")) return CLARIFY;
+                positives.add(item);
+            } else if (awaiting && !text.contains("?") && Arrays.stream(q.split("\\s*(?:,|/|\\bva\\b)\\s*", -1))
+                    .allMatch(item -> SHORT_ALLERGEN.matcher(item).matches())) {
+                // A bare response must look like an ingredient list, never arbitrary conversation.
+                positives.add(clause);
+            }
+        }
+        if (none || !positives.isEmpty()) {
+            String result = String.join(", ", positives);
+            if (result.length() > 500) return "Thông tin dị ứng tối đa 500 ký tự.";
+            p.allergies = result.isEmpty() ? null : result;
             p.askedAllergies = true;
         }
         return null;
