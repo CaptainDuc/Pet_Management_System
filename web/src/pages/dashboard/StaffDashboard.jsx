@@ -32,7 +32,7 @@ const BOOKING_STATUS = {
 
 const clinicDay = value => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(value));
 
-export default function StaffDashboard({ user, token, activeTab, setActiveTab }) {
+export default function StaffDashboard({ user, token, activeTab, setActiveTab, onShop }) {
   // Billing / Invoices state
   const [invoices, setInvoices] = useState([]);
   const [invoicesLoading, setInvoicesLoading] = useState(false);
@@ -238,6 +238,18 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
     }
   };
 
+  const [addons, setAddons] = useState([]);
+  useEffect(() => {
+    if (activeTab !== 'bookings') return;
+    let live = true;
+    const load = () => clinicApi.shopAddons(token).then(list => {
+      if (live) setAddons(list);
+    }).catch(() => { if (live) setAddons([]); });
+    load();
+    const timer = setInterval(load, 15000);
+    return () => { live = false; clearInterval(timer); };
+  }, [activeTab, token]);
+
   const filteredBookings = bookings.filter(b =>
     `${b.customerName} ${b.petName}`.toLocaleLowerCase('vi').includes(bookingSearch.trim().toLocaleLowerCase('vi')));
   const focusedBooking = bookings.find(booking => booking.id === cashierBookingId);
@@ -290,6 +302,10 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab })
               { key: 'petName', header: 'Thú cưng' },
               { key: 'service', header: 'Dịch vụ', render: (value, b) => <div>{value}
                 <small className="block">Phụ trách: {[...new Set(b.items.map(item => item.staffName).filter(Boolean))].join(', ') || 'Chưa phân công'}</small>
+                {addons.filter(order => order.bookingId === b.id).map(order =>
+                  <button key={order.id} className="pc-text-button" onClick={() => onShop(b.id)}>
+                    Mua kèm {order.pickupCode} · {order.status === 'COMPLETED' ? 'Đã nhận' : order.paymentStatus === 'PAID' ? 'Chờ nhận' : 'Chưa thanh toán'}
+                  </button>)}
                 {b.promotionCode && <small className="block">Mã ưu đãi: {b.promotionCode}</small>}
                 {b.staffNote && <small className="block">Ghi chú: {b.staffNote}</small>}
               </div> },

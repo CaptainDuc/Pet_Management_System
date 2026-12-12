@@ -11,7 +11,7 @@ public final class BookingChat {
     public record Request(UUID conversationId, Long revision,
                           @NotBlank @Size(max=80) String requestId,
                           @Size(max=2000) String message,
-                          @NotBlank @Pattern(regexp="START|FROM_CARE|MESSAGE|PET|SERVICE|EDIT_SERVICES|TOGGLE_SERVICE|DONE_SERVICES|SLOT|CONFIRM") String action,
+                          @NotBlank @Pattern(regexp="START|FROM_CARE|MESSAGE|PET|SERVICE|EDIT_SERVICES|TOGGLE_SERVICE|DONE_SERVICES|SLOT|PLAN|CONFIRM") String action,
                           UUID choiceId, UUID draftId, @Size(max=100) List<@NotNull UUID> serviceIds,
                           @Size(max=2000) String previousQuestion) {}
     public record Choice(UUID id, String label, String detail, String action, boolean selected, boolean included) {
@@ -45,6 +45,10 @@ public final class BookingChat {
         public UUID historyPetId;
         public List<UUID> historyServiceIds = new ArrayList<>();
         public UUID careConversationId;
+        public BigDecimal budget;
+        public Integer maxDurationMinutes;
+        public String preferredStaffName;
+        public Recommendation.Response recommendations;
         public List<Slot> offers = new ArrayList<>();
         public Draft draft;
         public UUID bookingId;

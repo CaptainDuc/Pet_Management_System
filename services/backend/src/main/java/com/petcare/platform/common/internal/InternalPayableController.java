@@ -30,6 +30,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class InternalPayableController {
 
+    private final com.petcare.platform.shop.ShopOrders shopOrders;
     private final BookingRepository bookingRepository;
     private final InvoiceRepository invoiceRepository;
     private final LoyaltyService loyaltyService;
@@ -37,6 +38,13 @@ public class InternalPayableController {
 
     @Value("${app.internal.api-key:petcare_internal_dev_key}")
     private String internalApiKey;
+
+    @GetMapping("/orders/{id}/payable")
+    public PayableResponse orderPayable(@PathVariable UUID id,
+            @RequestHeader(value = "X-Internal-Key", required = false) String key) {
+        requireKey(key);
+        return shopOrders.payable(id);
+    }
 
     @GetMapping("/bookings/{id}/payable")
     public PayableResponse bookingPayable(

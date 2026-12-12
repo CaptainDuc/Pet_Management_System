@@ -76,6 +76,14 @@ async function listAll(endpoint, token) {
 }
 
 export const clinicApi = {
+  shopCatalog: token => request('/shop/catalog', { token }),
+  shopOrders: (token, mine = false) => request('/shop/orders' + (mine ? '?mine=true' : ''), { token }),
+  shopAddons: token => request('/shop/addons', { token }),
+  createShopOrder: (body, token) => request('/shop/orders', { method: 'POST', body, token }),
+  changeShopOrder: (id, action, token) => request(`/shop/orders/${id}/${action}`, { method: 'POST', token }),
+  saveShopItem: (type, body, token) => request(`/shop/${type}${body.id ? '/' + body.id : ''}`,
+    { method: body.id ? 'PUT' : 'POST', body, token }),
+  recommendProducts: (body, token) => request('/ai/recommendations/products', { method: 'POST', body, token }),
   recommendationOptions: token => request('/ai/recommendations/options', { token }),
   recommendServices: (token, body) => request('/ai/recommendations', { token, method: 'POST', body }),
   auditPage: (page, dateTo, token) => request('/audit' + query({ page, size: 30, dateTo }), { token }),

@@ -43,6 +43,9 @@ public class Pet extends BaseEntity {
 
     private String notes;
 
+    @Column(length = 500)
+    private String allergies;
+
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 }

@@ -125,7 +125,7 @@ export default function ServiceRecommendations({ pets, token, onBook, onAddPet }
               <strong>{formatMoney(option.totalPrice)}</strong>
               <button type="button" className={`pc-button${index ? ' pc-button--line' : ''}`}
                 aria-label={`Chọn ${option.items.map(item => item.name).join(' và ')} để đặt lịch`}
-                onClick={() => onBook(result.petId, { serviceIds: option.serviceIds })}>Chọn và đặt lịch<ArrowRight size={16} /></button>
+                onClick={() => onBook(result.petId, { serviceIds: option.serviceIds, budget: budget === '' ? null : Number(budget) })}>Chọn và đặt lịch<ArrowRight size={16} /></button>
             </div>
           </article>)}
         </div>}

@@ -23,7 +23,8 @@ public record CreatePetRequest(
         @Size(max = 350000, message = "Ảnh hồ sơ quá lớn")
         @Pattern(regexp = "^(https?://[^\\s]{1,493}|data:image/jpeg;base64,/9j/[A-Za-z0-9+/]*={0,2})?$",
                 message = "Ảnh phải là đường dẫn HTTP/HTTPS hoặc ảnh JPEG hợp lệ") String photoUrl,
-        @Schema(description = "Notes") String notes
+        @Schema(description = "Notes") String notes,
+        @Size(max = 500) String allergies
 ) {
     public CreatePetRequest {
         if (species != null) {

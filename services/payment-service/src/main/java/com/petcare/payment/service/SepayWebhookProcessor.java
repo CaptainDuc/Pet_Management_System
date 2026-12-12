@@ -52,6 +52,7 @@ public class SepayWebhookProcessor {
         if (order != null) {
             Map<String, Object> data = new LinkedHashMap<>();
             data.put("bookingId", order.getBookingId());
+            if (order.getProductOrderId() != null) data.put("orderId", order.getProductOrderId());
             data.put("invoiceId", order.getInvoiceId());
             data.put("orderCode", order.getOrderCode());
             data.put("reference", order.getInvoiceCode());

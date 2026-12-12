@@ -7,7 +7,7 @@ gửi lại và tạo cuộc trò chuyện mới. Thanh điều hướng vẫn g
 
 Luồng đặt lịch gọi `POST /api/v1/ai/booking-chat` qua API client hiện có để giữ
 xác thực và khôi phục phiên. Tin nhắn tối đa 1.000 ký tự; không gửi nội dung
-trắng hoặc gửi đồng thời. Thời gian chờ 30 giây. Gửi lại dùng cùng requestId để
+trắng hoặc gửi đồng thời. Thời gian chờ 60 giây. Gửi lại dùng cùng requestId để
 tránh tạo lịch trùng; hội thoại được giữ ở backend qua nhiều lượt và giữ trên
 màn hình khi đổi tab, không lưu ID xuống thiết bị sau đăng xuất/khởi động lại.
 
@@ -15,28 +15,27 @@ Chat thu thập bé, dịch vụ, ngày và buổi/giờ trước khi tra lịch
 giờ còn trống, xem bản nháp với giá và lưu ý, rồi bấm **Xác nhận đặt lịch** hoặc
 nhắn xác nhận rõ ràng. Backend kiểm tra lại giờ và giá, trả mã lịch thật; khi
 thành công có nút xem lịch và thanh toán. Xem [booking-chat.md](booking-chat.md)
-về các quy tắc, tool, chống trùng và giới hạn ngôn ngữ hiện tại.
+về các quy tắc chống trùng và [booking-agent.md](booking-agent.md) về Agent chọn công cụ.
 
 ## Cấu hình cần có để trả lời tự do
 
-Đặt lịch qua hội thoại chạy độc lập với RAG và không cần khóa mô hình. Phần tư
-vấn tự do ở endpoint cũ `/ai/tips` dùng `ai-rag`, không dùng AI Agent stub. Khi
-kiểm tra ngày 04/12/2026,
-`GET http://localhost:8002/health` trả `degraded`: `docs=0`, `embeddingKey=false`,
-`llmKey=false`. Trả lời tự do chưa sẵn sàng; chức năng đặt lịch mới vẫn dùng dữ
-liệu thật từ Core. Chưa triển khai phần hồ sơ dự đoán/tư vấn sức khỏe trong bước này.
+Tin nhắn tự do dùng `ai-agent` với `AI_AGENT_ENABLED=true` mặc định. LLM chọn
+công cụ tra lịch sử, Recommendation, lịch trống hoặc RAG; backend thực thi
+bằng quyền khách hiện tại. Nút chọn và xác nhận vẫn do backend xử lý. Khi
+thiếu key hoặc provider lỗi, API trả lỗi để gửi lại hoặc dùng biểu mẫu đặt lịch.
+`AI_AGENT_ENABLED=false` bật lại chatbot luật, không cần LLM cho việc đặt lịch.
 
-Điền `OPENROUTER_API_KEY`, `GROQ_API_KEY` trong `.env` cục bộ rồi tạo lại
-container để nhận cấu hình:
+Điền `GROQ_API_KEY`, `INTERNAL_API_KEY` và cấu hình embedding của RAG trong
+`.env` cục bộ rồi tạo lại container để nhận cấu hình:
 
 ```powershell
-docker compose up -d --no-deps --force-recreate ai-rag
+docker compose up -d --build ai-agent ai-rag ai-recommendation backend
 ```
 
 Khóa API phải nằm trong môi trường server, không thêm vào mobile, không gửi
 qua chat hoặc commit Git. Quy trình tạo schema và nạp tài liệu nằm trong
 [merge-ai-payment.md](merge-ai-payment.md). Lệnh nạp embedding gọi nhà cung
-cấp, vì vậy chưa chạy khi thiếu khóa và chưa thống nhất tài liệu.
+cấp; cần có tài liệu trong kho trước khi thử câu hỏi RAG.
 
 ## Kiểm tra
 
@@ -57,5 +56,8 @@ cho hội thoại giới hạn 40 tin. Kết quả nằm ở
 lỗi trong quá trình kiểm tra. Không bấm xác nhận lịch hoặc gửi giao dịch tài
 chính trên dữ liệu đang dùng; chưa kiểm tra toàn bộ bước thanh toán trên Android.
 
-Chưa xác nhận câu trả lời từ mô hình thật vì thiếu cấu hình phía server; chưa
-kiểm tra iPhone thật.
+Các kết quả Android nêu trên là kiểm thử giao diện chatbot trước khi nâng cấp
+Agent. Agent đã được kiểm thử bằng LLM thật qua API với Core trong
+Testcontainers. Bản nâng cấp hiển thị liên kết nguồn từ RAG; Expo web preview
+đã kiểm tra nguồn FDA, vai trò link, vùng chạm tối thiểu 48 px và mở đúng URL.
+Chưa kiểm tra bản nâng cấp trên thiết bị Android/iPhone thật.

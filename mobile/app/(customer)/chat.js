@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,7 +36,7 @@ export default function Chat() {
     setBusy(true); setFailure(null); setNotice(''); follow.current = true;
     if (!retry) setInput('');
     try {
-      const result = await api.post('/ai/booking-chat', body, { signal: controller.signal, timeout: 30000 });
+      const result = await api.post('/ai/booking-chat', body, { signal: controller.signal, timeout: 60000 });
       if (alive.current) apply(result);
     } catch (err) {
       if (!alive.current || controller.signal.aborted) return;
@@ -67,7 +67,7 @@ export default function Chat() {
     { text: 'Trò chuyện mới', onPress: () => { apply(null); setInput(''); setFailure(null); submit('START', ''); } },
   ]);
   const messages = reply?.messages || welcome;
-  const draft = reply?.draft;
+  const draft = failure ? null : reply?.draft;
   const booking = reply?.booking;
   const scrollToEnd = () => { if (follow.current) list.current?.scrollToEnd({ animated: false }); };
   const followAfterGesture = ({ nativeEvent: e }) => { follow.current = e.contentSize.height - e.layoutMeasurement.height - e.contentOffset.y < 100; };
@@ -88,6 +88,12 @@ export default function Chat() {
         return <View key={`${index}-${item.role}`} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '94%', gap: 6 }}>
           <Text style={[S.label, { paddingHorizontal: 4, fontSize: 12 }]}>{mine ? 'Bạn' : 'PetCare Studio · Trợ lý'}</Text>
           <View style={{ backgroundColor: mine ? C.navy : C.white, borderRadius: 22, borderTopRightRadius: mine ? 6 : 22, borderTopLeftRadius: mine ? 22 : 6, padding: 16, borderWidth: mine ? 0 : 1, borderColor: C.border }}><Text selectable style={[S.body, { color: mine ? C.white : C.text }]}>{item.text}</Text></View>
+          {!mine && (item.sources || []).filter(source => /^https?:\/\//i.test(source.url)).map(source =>
+            <Pressable key={source.url} accessibilityRole="link" accessibilityLabel={`Mở nguồn: ${source.label || source.url}`}
+              style={{ minHeight: 48, paddingVertical: 12, paddingHorizontal: 4, justifyContent: 'center' }}
+              onPress={() => Linking.openURL(source.url).catch(() => Alert.alert('Chưa mở được nguồn', 'Bạn kiểm tra kết nối và thử lại nhé.'))}>
+              <Text style={[S.body, { color: C.navy, textDecorationLine: 'underline' }]}>Nguồn: {source.label || source.url}</Text>
+            </Pressable>)}
         </View>;
       })}
       <View style={{ gap: 12 }}>

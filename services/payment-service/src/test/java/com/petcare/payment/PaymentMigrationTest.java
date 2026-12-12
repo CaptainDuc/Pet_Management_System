@@ -69,7 +69,7 @@ class PaymentMigrationTest {
         flyway.migrate();
         flyway.validate();
         var migrations = Arrays.stream(flyway.info().applied()).filter(item -> item.getVersion() != null).toList();
-        assertThat(migrations).hasSize(4);
+        assertThat(migrations).hasSize(5);
         Map<String, Integer> expected = Map.of("1",83097785,"2",-1182131905,"3",1911053231);
         for (var migration : migrations) {
             String version = migration.getVersion().toString();
@@ -92,25 +92,25 @@ class PaymentMigrationTest {
         String schema = schema();
         Flyway.configure().configuration(canonical(schema).getConfiguration()).target("3").load().migrate();
         execute(schema, "INSERT INTO orders (order_code,total_amount) VALUES ('KEEP-ORDER',123456)");
-        String before = query(schema, "SELECT row_to_json(o)::text FROM orders o");
+        String before = query(schema, "SELECT (to_jsonb(o) - 'product_order_id')::text FROM orders o");
         canonical(schema).migrate();
         canonical(schema).validate();
-        assertThat(query(schema, "SELECT row_to_json(o)::text FROM orders o")).isEqualTo(before);
+        assertThat(query(schema, "SELECT (to_jsonb(o) - 'product_order_id')::text FROM orders o")).isEqualTo(before);
     }
 
     @Test void knownLegacyBaselineAdoptsAndCanRepeatWithoutChangingBusinessRows() throws Exception {
         String schema = schema();
         legacy(schema);
         assertThatThrownBy(() -> canonical(schema).validate()).isInstanceOf(FlywayException.class);
-        String order = query(schema, "SELECT row_to_json(o)::text FROM orders o");
+        String order = query(schema, "SELECT (to_jsonb(o) - 'product_order_id')::text FROM orders o");
         String transaction = query(schema, "SELECT row_to_json(t)::text FROM payment_transactions t");
         adopt(schema);
         canonical(schema).migrate();
         canonical(schema).validate();
         adopt(schema);
-        assertThat(query(schema, "SELECT row_to_json(o)::text FROM orders o")).isEqualTo(order);
+        assertThat(query(schema, "SELECT (to_jsonb(o) - 'product_order_id')::text FROM orders o")).isEqualTo(order);
         assertThat(query(schema, "SELECT row_to_json(t)::text FROM payment_transactions t")).isEqualTo(transaction);
-        assertThat(Arrays.stream(canonical(schema).info().applied()).filter(item -> item.getVersion() != null)).hasSize(4);
+        assertThat(Arrays.stream(canonical(schema).info().applied()).filter(item -> item.getVersion() != null)).hasSize(5);
     }
 
     @Test void legacyV1ColumnSettingsAreRestoredForSepayWithoutChangingExistingRows() throws Exception {

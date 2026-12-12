@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PawPrint, LayoutGrid, CalendarDays, Gift, MessageCircle, UserRound, Home, LogOut, ArrowUpRight, HeartPulse, Receipt, Menu, Search, X, Scissors } from 'lucide-react';
+import { PawPrint, LayoutGrid, CalendarDays, Gift, MessageCircle, UserRound, Home, LogOut, ArrowUpRight, HeartPulse, Receipt, Menu, Search, X, Scissors, ShoppingBag } from 'lucide-react';
 import { studioPhoneUrl } from '../utils/studioContact';
 import NotificationBell from './NotificationBell';
 import { Avatar, Modal } from '../design-system/components';
@@ -9,7 +9,7 @@ import '../customer-workspace.css';
 const tabs = [
   ['overview', 'Tổng quan', LayoutGrid], ['pets', 'Thú cưng của tôi', PawPrint],
   ['bookings', 'Lịch hẹn', CalendarDays], ['services', 'Dịch vụ chăm sóc', Scissors],
-  ['invoices', 'Hóa đơn', Receipt], ['loyalty', 'Điểm thưởng', Gift],
+  ['shop', 'Cửa hàng', ShoppingBag], ['invoices', 'Hóa đơn', Receipt], ['loyalty', 'Điểm thưởng', Gift],
   ['promotions', 'Ưu đãi của tôi', Gift], ['health', 'Lịch sử chăm sóc', HeartPulse],
   ['ai-chat', 'Trợ lý PetCare', MessageCircle], ['profile', 'Hồ sơ cá nhân', UserRound],
 ];
@@ -57,7 +57,7 @@ export default function CustomerPortal({ user, token, activeTab, setActiveTab, o
       <main id="customer-main" tabIndex={-1} className="pc-main"><div className="pc-content">{children}</div></main>
       <footer className="pc-workspace-footer"><span>© {new Date().getFullYear()} PetCare Studio. Trao gửi yêu thương.</span><div><a href="/">Trang chủ</a><a href={studioPhoneUrl}>Liên hệ hỗ trợ</a></div></footer>
     </div>
-    <nav className="pc-mobile-nav" aria-label="Điều hướng trên điện thoại">{tabs.filter(([id]) => ['overview', 'pets', 'bookings', 'services', 'profile'].includes(id)).map(([id, label, Icon]) => <button key={id} type="button" aria-current={activeTab === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={20} />{id === 'pets' ? 'Thú cưng' : id === 'profile' ? 'Hồ sơ' : id === 'services' ? 'Dịch vụ' : label}</button>)}</nav>
+    <nav className="pc-mobile-nav" aria-label="Điều hướng trên điện thoại">{tabs.filter(([id]) => ['overview', 'pets', 'bookings', 'services', 'shop', 'profile'].includes(id)).map(([id, label, Icon]) => <button key={id} type="button" aria-current={activeTab === id ? 'page' : undefined} onClick={() => navigate(id)}><Icon size={20} />{id === 'pets' ? 'Thú cưng' : id === 'profile' ? 'Hồ sơ' : id === 'services' ? 'Dịch vụ' : label}</button>)}</nav>
     <Modal isOpen={menuOpen} onClose={() => setMenuOpen(false)} title="PetCare Studio" className="pc-light pc-workspace-dialog pc-menu-dialog">{nav}{userCard}</Modal>
   </div>;
 }

@@ -70,7 +70,7 @@ export default function BookingChat({ user, token, pets = [] }) {
     if (careAnswer) container.scrollTop += careAnswer.getBoundingClientRect().top - container.getBoundingClientRect().top - 16;
     else container.scrollTop = container.scrollHeight;
   }, [reply, busy, failure, notice]);
-  const draft = reply?.draft, booking = reply?.booking;
+  const draft = failure ? null : reply?.draft, booking = reply?.booking;
   return <section className="pc-panel space-y-4" aria-label="Trợ lý PetCare">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="pc-section-title">Trợ lý PetCare</h2><p className="pc-muted">Hỏi về chăm sóc, xem ghi nhận của bé hoặc đặt lịch với studio.</p></div><button type="button" className="pc-button pc-button--line" disabled={busy} onClick={() => setResetOpen(true)}>Trò chuyện mới</button></div>
     {pets.length > 0 && <div className="flex flex-wrap items-center gap-3">
@@ -105,7 +105,7 @@ export default function BookingChat({ user, token, pets = [] }) {
         return <button key={choice.id} type="button" aria-pressed={service ? !!choice.selected : undefined} disabled={choice.included}
           className={'pc-button text-left justify-start min-h-12 ' + (choice.selected ? 'pc-button--soft' : 'pc-button--line')}
           onClick={() => send(service ? 'TOGGLE_SERVICE' : choice.action, choice.selected ? 'Bỏ ' + choice.label : choice.label, choice.id)}>
-          <span><strong className="block">{choice.selected && '✓ '}{choice.label}</strong>{choice.detail && <span className="block text-sm font-normal">{choice.included ? 'Đã gồm trong combo' : service ? choice.detail.replace(/^(\d+(?:\.\d+)?) đ/, (_, amount) => formatMoney(amount)) : speciesLabel(choice.detail)}</span>}</span>
+          <span><strong className="block">{choice.selected && '✓ '}{choice.label}</strong>{choice.detail && <span className="block text-sm font-normal">{choice.included ? 'Đã gồm trong combo' : choice.action === 'PET' ? speciesLabel(choice.detail) : choice.detail.replace(/^(\d+(?:\.\d+)?) đ/, (_, amount) => formatMoney(amount))}</span>}</span>
         </button>;
       })}{reply.choices.some(choice => choice.selected) && <button type="button" className="pc-button" onClick={() => send('DONE_SERVICES', 'Tiếp tục với các dịch vụ đã chọn')}>Tiếp tục</button>}</div>}
       {!busy && ['DATE','TIME','SLOT','CONFIRM','CLARIFY'].includes(reply?.stage) && <button type="button" className="pc-text-button" onClick={() => send('EDIT_SERVICES', 'Chỉnh dịch vụ')}>Chỉnh dịch vụ</button>}

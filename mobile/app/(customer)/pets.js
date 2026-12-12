@@ -90,7 +90,7 @@ export default function Pets() {
     setBusy(true); setError('');
     try {
       const body = { name: form.name.trim(), species, breedId: form.breedId || null, gender: form.gender || null,
-        dateOfBirth: form.dateOfBirth || null, weight: form.weight ? Number(form.weight) : null, photoUrl: form.photoUrl || null, notes: form.notes || null };
+        dateOfBirth: form.dateOfBirth || null, weight: form.weight ? Number(form.weight) : null, photoUrl: form.photoUrl || null, allergies: (form.allergies || '').trim(), notes: form.notes || null };
       const saved = form.id ? await api.put(`/pets/${form.id}`, body) : await api.post('/pets', body);
       setForm(null); setSelected(null);
       if (form.bookingAfterSave) {
@@ -128,7 +128,8 @@ export default function Pets() {
         </View>
         <Field label="Ngày sinh (YYYY-MM-DD)" placeholder="Ví dụ: 2023-08-15" value={form.dateOfBirth || ''} onChangeText={change('dateOfBirth')} editable={!busy} />
         <Field label="Cân nặng (kg)" placeholder="Ví dụ: 4.5" value={String(form.weight || '')} onChangeText={change('weight')} keyboardType="decimal-pad" editable={!busy} />
-        <Field label="Giống và những điều cần lưu ý" placeholder="Giống, dị ứng, thói quen của bé..." value={form.notes || ''} onChangeText={change('notes')} multiline editable={!busy} />
+        <Field label="Dị ứng thực phẩm (cách nhau bằng dấu phẩy)" placeholder="Ví dụ gà, sữa, hải sản" value={form.allergies || ''} onChangeText={change('allergies')} maxLength={500} editable={!busy} />
+        <Field label="Giống và những điều cần lưu ý" placeholder="Giống, thói quen của bé..." value={form.notes || ''} onChangeText={change('notes')} multiline editable={!busy} />
       </View>
       <Button title={busy ? 'Đang lưu...' : form.bookingAfterSave ? 'Lưu và tiếp tục đặt lịch' : 'Lưu hồ sơ của bé'} icon="checkmark-outline" disabled={busy} onPress={save} />
       <Button title="Để sau" secondary disabled={busy} onPress={() => { setForm(null); setError(''); }} />
@@ -139,6 +140,7 @@ export default function Pets() {
           <View style={{ width: 88, height: 88, borderRadius: 16, backgroundColor: C.selected, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>{selected.photoUrl ? <Image source={{ uri: selected.photoUrl }} resizeMode="contain" style={{ width: 88, height: 88 }} /> : <Ionicons name="paw-outline" size={38} color={C.navy} />}</View>
           <View style={{ flex: 1, gap: 7 }}><Text style={S.heading}>{selected.name}</Text><Text style={S.body}>{speciesLabel(selected.species)} · {gender?.label || 'Chưa rõ giới tính'}</Text><Text style={S.body}>{petAge(selected.dateOfBirth)}</Text><Text style={S.body}>{selected.weight ? `${selected.weight} kg` : 'Chưa có cân nặng'}</Text></View>
         </View>
+        {selected.allergies ? <Text style={S.body}>Dị ứng thực phẩm · {selected.allergies}</Text> : null}
         {selected.notes ? <Text style={S.body}>{selected.notes}</Text> : null}
         <Button title="Chỉnh sửa hồ sơ" secondary icon="create-outline" onPress={() => setForm({ ...selected, species: speciesValue(selected.species), weight: selected.weight ? String(selected.weight) : '' })} />
       </View>

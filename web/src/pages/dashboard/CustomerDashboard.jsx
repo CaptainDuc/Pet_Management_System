@@ -3,6 +3,7 @@ import { PawPrint, Plus, CalendarDays, ArrowRight, ArrowUpRight, Clock3, Phone, 
 import { studioPhone, studioPhoneUrl } from '../../utils/studioContact';
 import { clinicApi } from '../../api/clinic';
 import BookingReview from '../../components/BookingReview';
+import Shop from '../../components/shop/Shop';
 import ServiceRecommendations from '../../components/ServiceRecommendations';
 import { Avatar, Modal } from '../../design-system/components';
 import BookingWizard, { formatMoney, formatTime, localDate } from '../../components/BookingWizard';
@@ -19,7 +20,7 @@ import { appointmentProgressLabel } from '../../components/appointmentProgress';
 import { appointmentTimeRange, canChangeAppointment, canChangeAppointmentItem, groupAppointments } from './appointmentLifecycle';
 import { PET_SPECIES, speciesLabel, speciesValue } from '../../utils/petSpecies';
 
-const emptyPet = { name: '', species: '', gender: 'Đực', dateOfBirth: '', weight: '', photoUrl: '', notes: '' };
+const emptyPet = { name: '', species: '', gender: 'Đực', dateOfBirth: '', weight: '', photoUrl: '', allergies: '', notes: '' };
 
 function Status({ booking }) {
   return <span className={`pc-status ${['CONFIRMED', 'COMPLETED'].includes(booking.status) ? 'pc-status--ok' : ['CANCELLED', 'NO_SHOW'].includes(booking.status) ? 'pc-status--cancel' : ''}`}>{booking.status === 'CONFIRMED' && <Check size={13} />}{appointmentProgressLabel(booking)}</span>;
@@ -49,6 +50,13 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [petError, setPetError] = useState('');
   const [bookingPet, setBookingPet] = useState(null);
+  const [shopBooking, setShopBooking] = useState(null);
+  const [lastBooking, setLastBooking] = useState(null);
+  useEffect(() => { if (activeTab !== 'shop') setShopBooking(null); }, [activeTab]);
+  function buyWith(booking) {
+    setShopBooking(booking.id === lastBooking?.id ? lastBooking : booking);
+    setActiveTab('shop');
+  }
   const [bookingSuggestion, setBookingSuggestion] = useState(null);
   const [repeatBooking, setRepeatBooking] = useState(null);
   const [paymentBooking, setPaymentBooking] = useState(null);
@@ -134,7 +142,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
 
   function editPet(pet, bookingAfterSave = null) {
     setPetEditor(pet || { bookingAfterSave });
-    setPetDraft(pet ? { ...emptyPet, ...pet, species: speciesValue(pet.species), weight: pet.weight ?? '', dateOfBirth: pet.dateOfBirth || '', photoUrl: pet.photoUrl || '', notes: pet.notes || '' } : emptyPet);
+    setPetDraft(pet ? { ...emptyPet, ...pet, species: speciesValue(pet.species), weight: pet.weight ?? '', dateOfBirth: pet.dateOfBirth || '', photoUrl: pet.photoUrl || '', allergies: pet.allergies || '', notes: pet.notes || '' } : emptyPet);
     setPetError('');
     setDeletePetError('');
     setConfirmPetDelete(false);
@@ -201,7 +209,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
     const payload = {
       name: petDraft.name.trim(), species, gender: petDraft.gender,
       dateOfBirth: petDraft.dateOfBirth || null, weight: petDraft.weight === '' ? null : Number(petDraft.weight),
-      photoUrl: petDraft.photoUrl.trim() || null, notes: petDraft.notes.trim() || null,
+      photoUrl: petDraft.photoUrl.trim() || null, allergies: petDraft.allergies.trim(), notes: petDraft.notes.trim() || null,
       breedId: species === speciesValue(petEditor.species) ? petEditor.breedId || null : null,
     };
     try {
@@ -268,11 +276,13 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
       <div className="pc-booking-date">{start ? start.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa có ngày'}<strong>{start ? formatTime(start) : '—'}</strong></div>
       <div className="pc-booking-info"><h3>{pets.find(pet => pet.id === booking.petId)?.name || booking.petName || 'Thú cưng'} · {booking.items?.map(item => item.serviceName).join(', ')}</h3><p>Mã hẹn BK-{String(booking.id).slice(0, 8).toUpperCase()}</p>{booking.items?.length > 0 && <ul>{booking.items.map(item => <li key={item.id}>{item.serviceName} · {item.startTime ? new Date(item.startTime).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa có giờ'}{item.endTime && ` – ${formatTime(item.endTime)}`}{item.staffName ? ' · Phụ trách: ' + item.staffName :
             !['CANCELLED', 'NO_SHOW', 'COMPLETED'].includes(booking.status) && ' · Chờ phân công'}{item.preferredStaffName && ' · Mong muốn: ' + item.preferredStaffName}</li>)}</ul>}<Status booking={booking} />{booking.staffNote && <p className="mt-2">PetCare Studio: {booking.staffNote}</p>}<button className="pc-text-button ml-3" onClick={() => setDetailBooking(booking)}>Xem chi tiết<ArrowRight size={14} /></button><button className="pc-text-button ml-3" onClick={() => { setReportBooking(booking); setReportText(''); setReportError(''); }}><MessageSquare size={14} />Nhắn lễ tân</button></div>
-      <div className="pc-booking-end">{repeatButton(booking)}{booking.status === 'COMPLETED' && <BookingReview booking={booking} token={token} />}<strong>{formatMoney(booking.totalAmount)}</strong>{Number(booking.discountAmount) > 0 && <small className="pc-muted">Đã giảm {formatMoney(booking.discountAmount)}{booking.promotionCode ? ` · ${booking.promotionCode}` : ''}</small>}<span className={`pc-status ${booking.paymentStatus === 'PAID' ? 'pc-status--ok' : ''}`}>{booking.paymentStatus === 'PAID' && <Check size={13} />}{paymentStatusLabel(booking.paymentStatus)}</span>{canPayBooking(booking.paymentStatus, booking.status) && !booking.payment?.reviewRequired && <button className="pc-button pc-button--soft pc-button--small" onClick={() => setPaymentBooking({ ...booking, rawAmount: Number(booking.totalAmount), petName: pets.find(pet => pet.id === booking.petId)?.name, code: `BK-${String(booking.id).slice(0, 8).toUpperCase()}` })}>Thanh toán</button>}{['PENDING', 'CONFIRMED'].includes(booking.status) && booking.items?.some(i => canChangeAppointmentItem(booking, i, clock)) && <button className="pc-text-button" onClick={() => setMoveBooking(booking)}>Đổi lịch hẹn</button>}{canCancel && <button className="pc-text-button" onClick={() => { setCancelBooking(booking); setCancelReason(''); setCancelError(''); }}>Hủy lịch hẹn</button>}{['PENDING', 'CONFIRMED'].includes(booking.status) && appointmentStart && !canCancel && <small className="pc-muted">Cần hỗ trợ thay đổi? Vui lòng liên hệ lễ tân.</small>}</div>
+      <div className="pc-booking-end">{['PENDING','CONFIRMED','IN_PROGRESS'].includes(booking.status) && <button className="pc-text-button" onClick={() => buyWith(booking)}>Mua kèm</button>}{repeatButton(booking)}{booking.status === 'COMPLETED' && <BookingReview booking={booking} token={token} />}<strong>{formatMoney(booking.totalAmount)}</strong>{Number(booking.discountAmount) > 0 && <small className="pc-muted">Đã giảm {formatMoney(booking.discountAmount)}{booking.promotionCode ? ` · ${booking.promotionCode}` : ''}</small>}<span className={`pc-status ${booking.paymentStatus === 'PAID' ? 'pc-status--ok' : ''}`}>{booking.paymentStatus === 'PAID' && <Check size={13} />}{paymentStatusLabel(booking.paymentStatus)}</span>{canPayBooking(booking.paymentStatus, booking.status) && !booking.payment?.reviewRequired && <button className="pc-button pc-button--soft pc-button--small" onClick={() => setPaymentBooking({ ...booking, rawAmount: Number(booking.totalAmount), petName: pets.find(pet => pet.id === booking.petId)?.name, code: `BK-${String(booking.id).slice(0, 8).toUpperCase()}` })}>Thanh toán</button>}{['PENDING', 'CONFIRMED'].includes(booking.status) && booking.items?.some(i => canChangeAppointmentItem(booking, i, clock)) && <button className="pc-text-button" onClick={() => setMoveBooking(booking)}>Đổi lịch hẹn</button>}{canCancel && <button className="pc-text-button" onClick={() => { setCancelBooking(booking); setCancelReason(''); setCancelError(''); }}>Hủy lịch hẹn</button>}{['PENDING', 'CONFIRMED'].includes(booking.status) && appointmentStart && !canCancel && <small className="pc-muted">Cần hỗ trợ thay đổi? Vui lòng liên hệ lễ tân.</small>}</div>
     </article>;
   }
 
-  const mainContent = ['health', 'invoices'].includes(activeTab) ? (
+  const mainContent = activeTab === 'shop' ? (
+    <Shop token={token} userId={user.id} pets={pets} bookings={bookings} initialBooking={shopBooking} onPets={() => setActiveTab('pets')} />
+  ) : ['health', 'invoices'].includes(activeTab) ? (
     <CustomerRecords requestedBookingId={invoiceBookingId} tab={activeTab} pets={pets} token={token} requestedPetId={healthPetId} petsLoading={loading} petsError={error} onRetryPets={() => setReload(value => value + 1)} onBook={petId => book(petId)} onAddPet={() => editPet(null)} />
   ) : activeTab === 'promotions' ? (
     <CustomerPromotions token={token} onBook={promotion => book(null, promotion ? { promotionCode: promotion.code } : null)} />
@@ -282,7 +292,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
     <>
       <div className="pc-heading"><div><h1>{activeTab === 'overview' ? `Xin chào, ${user?.fullName?.split(' ').slice(-1)[0] || 'bạn'}!` : activeTab === 'pets' ? 'Thú cưng của tôi' : activeTab === 'services' ? 'Dịch vụ chăm sóc' : 'Lịch hẹn dịch vụ'}</h1><p>{activeTab === 'overview' ? 'Một nơi lưu giữ những điều quan trọng của bé.' : activeTab === 'pets' ? 'Hồ sơ cơ bản để đặt lịch và lưu ý chăm sóc cho từng bé.' : activeTab === 'services' ? 'Chọn dịch vụ phù hợp, xem giá và đặt lịch cho bé.' : 'Theo dõi các buổi chăm sóc, người phụ trách và thanh toán của bé.'}</p></div>{activeTab !== 'overview' && activeTab !== 'services' && <button className="pc-button" disabled={loading} onClick={() => activeTab === 'pets' ? editPet(null) : book()}>{activeTab === 'pets' ? <><Plus />Thêm thú cưng</> : <><Plus />Đặt lịch hẹn mới</>}</button>}</div>
       {error && <div className="pc-notice" role="alert"><AlertCircle size={18} /><span>{error}</span><button className="pc-text-button" onClick={() => setReload(value => value + 1)}><RefreshCw size={16} />Thử lại</button></div>}
-      {success && <div className="pc-notice pc-notice--success" role="status"><Check size={18} />{success}</div>}
+      {success && <div className="pc-notice pc-notice--success" role="status"><Check size={18} />{success}{lastBooking && activeTab === 'bookings' && success.startsWith('Đã giữ giờ') && <button className="pc-text-button" onClick={() => buyWith(lastBooking)}>Mua kèm cho bé</button>}</div>}
       {loading ? (
         <div className="pc-empty" role="status"><RefreshCw /><p>Đang chuẩn bị không gian của bạn...</p></div>
       ) : (
@@ -360,7 +370,8 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
         <div className="pc-form-grid"><label className="pc-field">Loài<select name="petSpecies" required value={petDraft.species} onChange={event => setPetDraft({ ...petDraft, species: event.target.value })}><option value="" disabled>Chọn Chó hoặc Mèo</option>{PET_SPECIES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><label className="pc-field">Giới tính<select name="petGender" value={petDraft.gender || ''} onChange={event => setPetDraft({ ...petDraft, gender: event.target.value })}><option value="">Chưa cập nhật</option>{[...new Set(['Đực', 'Cái', petDraft.gender].filter(Boolean))].map(value => <option key={value}>{value}</option>)}</select></label></div>
         <div className="pc-form-grid"><label className="pc-field">Ngày sinh<input name="petBirthday" type="date" max={localDate()} value={petDraft.dateOfBirth} onChange={event => setPetDraft({ ...petDraft, dateOfBirth: event.target.value })} /></label><label className="pc-field">Cân nặng (kg)<input name="petWeight" type="number" min="0.01" step="0.01" placeholder="Ví dụ: 4.5" value={petDraft.weight} onChange={event => setPetDraft({ ...petDraft, weight: event.target.value })} /></label></div>
         <PhotoInput label="Ảnh của bé" emptyLabel="Kéo ảnh của bé vào đây" name="petPhoto" value={petDraft.photoUrl} onChange={photoUrl => setPetDraft(current => ({ ...current, photoUrl }))} disabled={savingPet} onBusyChange={setPreparingPhoto} />
-        <label className="pc-field">Giống, dị ứng và điều cần lưu ý<textarea name="petNotes" maxLength={2000} value={petDraft.notes} onChange={event => setPetDraft({ ...petDraft, notes: event.target.value })} placeholder="Giống Poodle, dị ứng hải sản, thói quen chăm sóc..." /></label>
+        <label className="pc-field">Dị ứng thực phẩm (cách nhau bằng dấu phẩy)<input name="allergies" maxLength={500} value={petDraft.allergies} onChange={event => setPetDraft({ ...petDraft, allergies: event.target.value })} placeholder="Ví dụ gà, bò, hải sản" /></label>
+        <label className="pc-field">Giống và điều cần lưu ý<textarea name="petNotes" maxLength={2000} value={petDraft.notes} onChange={event => setPetDraft({ ...petDraft, notes: event.target.value })} placeholder="Giống Poodle, thói quen chăm sóc..." /></label>
         <div className="pc-form-actions">{petEditor?.id && <button type="button" className="pc-text-button pc-text-button--danger" disabled={savingPet || preparingPhoto} aria-haspopup="dialog" onClick={() => { setConfirmPetDelete(true); setDeletePetError(''); }}>Xóa hồ sơ</button>}<span className="flex-1" /><button type="button" className="pc-button pc-button--line" disabled={savingPet || preparingPhoto} onClick={() => setPetEditor(null)}>Để sau</button><button type="submit" className="pc-button" disabled={savingPet || preparingPhoto}>{savingPet ? 'Đang lưu...' : preparingPhoto ? 'Đang chuẩn bị ảnh...' : <><Check />{petEditor?.bookingAfterSave ? 'Lưu và tiếp tục đặt lịch' : 'Lưu hồ sơ'}</>}</button></div>
       </form>
     </Modal>
@@ -370,7 +381,7 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
         <div className="pc-form-actions"><button type="button" className="pc-button pc-button--line" disabled={deletingPet} onClick={() => setConfirmPetDelete(false)}>Quay lại</button><button type="button" className="pc-button" disabled={deletingPet} onClick={deletePetProfile}>{deletingPet ? 'Đang xóa...' : 'Xóa hồ sơ'}</button></div>
       </div>
     </Modal>
-    {bookingPet !== null && <BookingWizard pets={pets} services={services} initialPetId={bookingPet} suggestion={bookingSuggestion} token={token} onClose={() => setBookingPet(null)} onBooked={booking => { setBookingPet(null); setBookingFilter('upcoming'); setActiveTab('bookings'); setSuccess(`Đã giữ giờ hẹn. Tổng tiền được hệ thống xác nhận: ${formatMoney(booking.totalAmount)}. PetCare Studio sẽ thông báo khi phân công người phụ trách.`); setReload(value => value + 1); }} />}
+    {bookingPet !== null && <BookingWizard pets={pets} services={services} initialPetId={bookingPet} suggestion={bookingSuggestion} token={token} onClose={() => setBookingPet(null)} onBooked={booking => { setLastBooking({ ...booking, remaining: bookingSuggestion?.budget == null ? null : Math.max(0, bookingSuggestion.budget - booking.totalAmount) }); setBookingPet(null); setBookingFilter('upcoming'); setActiveTab('bookings'); setSuccess(`Đã giữ giờ hẹn. Tổng tiền được hệ thống xác nhận: ${formatMoney(booking.totalAmount)}. PetCare Studio sẽ thông báo khi phân công người phụ trách.`); setReload(value => value + 1); }} />}
     {moveBooking && <RescheduleDialog booking={moveBooking} token={token} customer onClose={() => setMoveBooking(null)} onSaved={() => {
       setMoveBooking(null); setSuccess('Đã cập nhật lịch hẹn.'); setReload(n => n + 1);
     }} />}

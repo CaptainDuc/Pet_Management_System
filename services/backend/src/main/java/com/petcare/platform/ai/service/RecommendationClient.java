@@ -26,9 +26,17 @@ public class RecommendationClient {
     }
 
     public EngineResponse recommend(EngineRequest request) {
+        return call("/recommend",request,EngineResponse.class);
+    }
+
+    public ProductRecommendationService.Result products(ProductRecommendationService.Input request) {
+        return call("/recommend-products",request,ProductRecommendationService.Result.class);
+    }
+
+    private <T> T call(String path, Object request, Class<T> type) {
         try {
-            var response = client.post().uri("/recommend").contentType(MediaType.APPLICATION_JSON)
-                    .body(request).retrieve().body(EngineResponse.class);
+            var response = client.post().uri(path).contentType(MediaType.APPLICATION_JSON)
+                    .body(request).retrieve().body(type);
             if (response == null) throw unavailable();
             return response;
         } catch (RestClientException error) {

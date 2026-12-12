@@ -116,6 +116,7 @@ app:
     home-monitoring-approved: ${AI_HOME_MONITORING_APPROVED:false}
     clinical-review-ready: ${AI_CLINICAL_REVIEW_READY:false}
     agent-url: ${AI_AGENT_URL:http://localhost:8001}
+    agent-enabled: ${AI_AGENT_ENABLED:true}
     rag-url: ${AI_RAG_URL:http://localhost:8002}
     vision-url: ${AI_VISION_URL:http://localhost:8003}
     recommendation-url: ${AI_RECOMMENDATION_URL:http://localhost:8004}

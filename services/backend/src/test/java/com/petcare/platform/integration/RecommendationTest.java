@@ -78,6 +78,15 @@ class RecommendationTest extends IntegrationTestBase {
         var updated = json(send(HttpMethod.POST, path, customer.token(), body)).path("data");
         assertThat(updated.path("recommendations")).isEmpty();
         assertThat(updated.path("message").asText()).contains("tăng ngân sách");
+        jdbc.update("update pets set weight=4,allergies='cá, bò' where id=?",pet);
+        var groups = jdbc.queryForList("select id from product_categories where code in ('FOOD','CLOTHING')",UUID.class);
+        var shop = Map.of("petId",pet,"budget",128000,"categoryIds",groups);
+        assertThat(send(HttpMethod.POST,path+"/products",stranger.token(),shop).getStatusCode().value()).isEqualTo(404);
+        var plans = send(HttpMethod.POST,path+"/products",customer.token(),shop);
+        assertThat(plans.getStatusCode().value()).as(plans.getBody()).isEqualTo(200);
+        assertThat(json(plans).at("/data/recommendations")).hasSize(3);
+        assertThat(json(plans).at("/data/recommendations/0/totalPrice").asInt()).isEqualTo(128000);
+        assertThat(json(plans).at("/data/recommendations/0/reasons").toString()).contains("Size M","cá, bò");
         ENGINE.stop();
         assertThat(send(HttpMethod.POST, path, customer.token(), body).getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
     }

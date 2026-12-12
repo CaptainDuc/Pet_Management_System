@@ -38,11 +38,12 @@ export default function CustomerLayout() {
     tabBarActiveBackgroundColor: C.selected,
     tabBarItemStyle: { borderRadius: 13, marginHorizontal: 2, paddingVertical: 5 },
     tabBarStyle: { backgroundColor: C.white, borderTopColor: C.border, height: 76 + insets.bottom, paddingHorizontal: 4, paddingTop: 7, paddingBottom: Math.max(insets.bottom, 8) },
-    tabBarLabelStyle: { fontFamily: F.bold, fontSize: 12, lineHeight: 17 }, tabBarHideOnKeyboard: true }}>
+    tabBarLabelStyle: { fontFamily: F.bold, fontSize: 10, lineHeight: 17 }, tabBarHideOnKeyboard: true }}>
     <Tabs.Screen name="dashboard" options={{ title: 'Tổng quan', tabBarIcon: icon('home') }} />
     <Tabs.Screen name="pets" options={{ title: 'Thú cưng', tabBarIcon: icon('paw') }} />
     <Tabs.Screen name="booking" options={{ title: 'Đặt lịch', tabBarIcon: () => <View style={{ width: 44, height: 30, borderRadius: 11, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="add" size={23} color={C.white} /></View> }} />
     <Tabs.Screen name="appointments" options={{ title: 'Lịch hẹn', tabBarIcon: icon('time') }} />
+    <Tabs.Screen name="shop" options={{ title: 'Cửa hàng', tabBarIcon: icon('bag-handle') }} />
     <Tabs.Screen name="profile" options={{ title: 'Hồ sơ', tabBarIcon: icon('person') }} />
     <Tabs.Screen name="invoices" options={{ href: null }} />
     <Tabs.Screen name="chat" options={{ href: null }} />

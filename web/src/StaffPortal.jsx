@@ -11,6 +11,7 @@ import CareDashboard from './pages/dashboard/CareDashboard';
 import StaffDashboard from './pages/dashboard/StaffDashboard';
 import OwnerDashboard from './pages/dashboard/OwnerDashboard';
 import ProfileTab from './pages/dashboard/ProfileTab';
+import Shop from './components/shop/Shop';
 import CustomerPortal from './components/CustomerPortal';
 import WorkPortal from './components/WorkPortal';
 
@@ -26,6 +27,7 @@ const ROLE_CONFIGS = {
       { id: 'overview', label: 'Tổng quan' },
       { id: 'pets', label: 'Thú cưng của tôi' },
       { id: 'bookings', label: 'Đặt lịch hẹn' },
+      { id: 'shop', label: 'Cửa hàng' },
       { id: 'loyalty', label: 'Điểm thưởng & Hạng thẻ' },
       { id: 'ai-chat', label: 'Trợ lý chăm sóc thú cưng' },
       { id: 'profile', label: 'Hồ sơ cá nhân' }
@@ -52,6 +54,7 @@ const ROLE_CONFIGS = {
     accentToken: 'var(--color-brand-accent)',
     defaultTab: 'reception',
     tabs: [
+      { id: 'shop', label: 'Đơn hàng tại quầy' },
       { id: 'reception', label: 'Tiếp đón' },
       { id: 'assigned', label: 'Lịch được giao' },
       { id: 'bookings', label: 'Lịch hẹn' },
@@ -69,6 +72,7 @@ const ROLE_CONFIGS = {
     accentToken: 'var(--color-brand-primary)',
     defaultTab: 'analytics',
     tabs: [
+      { id: 'shop', label: 'Cửa hàng & nhận hàng' },
       { id: 'analytics', label: 'Tổng quan kinh doanh' },
       { id: 'payment-reviews', label: 'Đối soát & hoàn tiền' },
       { id: 'promotions', label: 'Khuyến mãi' },
@@ -102,6 +106,7 @@ function AppContent({ initialScreen = 'login' }) {
   const userRoles = getAssignedRoles(user);
   const roleKey = userRoles.join(',');
   const [screen, setScreen] = useState(initialScreen);
+  const [shopFilter, setShopFilter] = useState(null);
   const [activeRole, setActiveRole] = useState(userRoles[0]);
   const [customerData, setCustomerData] = useState(null);
   const [customerTarget, setCustomerTarget] = useState(null);
@@ -109,6 +114,7 @@ function AppContent({ initialScreen = 'login' }) {
   const [activeTab, setActiveTab] = useState(ROLE_CONFIGS[userRoles[0]].defaultTab);
   const role = userRoles.includes(activeRole) ? activeRole : userRoles[0];
   const config = ROLE_CONFIGS[role];
+  useEffect(() => { if (activeTab !== 'shop') setShopFilter(null); }, [activeTab]);
 
   function navigate(target) {
     const next = new URLSearchParams(window.location.search).get('next');
@@ -134,7 +140,7 @@ function AppContent({ initialScreen = 'login' }) {
       if (window.location.pathname !== '/dashboard') window.history.replaceState(null, '', '/dashboard');
       setActiveRole(userRoles[0]);
       const tab = params.get('tab') || (next === 'ai-chat' ? 'ai-chat' : null);
-      setActiveTab(role === 'CUSTOMER' && ['bookings', 'services', 'pets', 'ai-chat'].includes(tab)
+      setActiveTab(role === 'CUSTOMER' && ['bookings', 'services', 'pets', 'ai-chat', 'shop'].includes(tab)
         ? tab : ROLE_CONFIGS[userRoles[0]].defaultTab);
       const appointmentId = params.get('appointmentId');
       if (role === 'CUSTOMER' && appointmentId) {
@@ -159,7 +165,8 @@ function AppContent({ initialScreen = 'login' }) {
   if (screen !== 'dashboard') return loading;
 
   const Dashboard = dashboards[role];
-  const content = activeTab === 'profile' ? <ProfileTab user={user} token={token} /> : <Dashboard user={user} token={token} activeTab={activeTab} setActiveTab={setActiveTab} onDataChange={role === 'CUSTOMER' ? setCustomerData : undefined} target={customerTarget} />;
+  const content = activeTab === 'shop' && ['STAFF','OWNER'].includes(role)
+    ? <Shop key={role} token={token} staff owner={role==='OWNER'} bookingFilter={shopFilter} /> : activeTab === 'profile' ? <ProfileTab user={user} token={token} /> : <Dashboard onShop={id => { setShopFilter(id); setActiveTab('shop'); }} user={user} token={token} activeTab={activeTab} setActiveTab={setActiveTab} onDataChange={role === 'CUSTOMER' ? setCustomerData : undefined} target={customerTarget} />;
   if (role === 'CUSTOMER' && userRoles.length === 1) return <CustomerPortal user={user} token={token} activeTab={activeTab} setActiveTab={setActiveTab} data={customerData} onSearchSelect={target => { setCustomerTarget(target); setActiveTab(target.tab); }} onLogout={async () => { await logout(); window.location.assign('/'); }}>
     {activeTab === 'profile' ? <><div className="pc-heading"><div><h1>Hồ sơ cá nhân</h1><p>Thông tin của bạn, luôn được cập nhật.</p></div></div>{content}</> : content}
   </CustomerPortal>;

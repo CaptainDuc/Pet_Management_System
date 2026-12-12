@@ -109,13 +109,14 @@ public class PetService {
         pet.setWeight(r.weight());
         pet.setPhotoUrl(r.photoUrl());
         pet.setNotes(r.notes());
+        if (r.allergies() != null) pet.setAllergies(r.allergies().strip());
     }
 
     private PetResponse toResponse(Pet p) {
         return new PetResponse(p.getId(), p.getOwnerId(), p.getBreedId(),
                 p.getName(), p.getSpecies(), p.getGender(),
                 p.getDateOfBirth(), p.getWeight(),
-                p.getPhotoUrl(), p.getNotes(),
+                p.getPhotoUrl(), p.getNotes(), p.getAllergies(),
                 p.isActive(), p.getCreatedAt());
     }
 }

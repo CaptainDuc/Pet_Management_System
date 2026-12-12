@@ -1,17 +1,8 @@
 # Đặt lịch qua hội thoại
 
-Web và mobile CUSTOMER dùng chung `POST /api/v1/ai/booking-chat`. Trên web,
-khách đã đăng nhập chọn **Tư vấn sức khỏe** (triage, FAQ, chăm sóc có nguồn)
-hoặc **Đặt lịch qua chat** trong mục Trợ lý AI. Luồng tư vấn gọi
-`POST /api/v1/ai/tips`; cả hai API đều yêu cầu đăng nhập. Mobile hiện có luồng
-đặt lịch qua chat, còn màn tư vấn sức khỏe trên mobile chưa được triển khai.
-Nếu khách hỏi đặt lịch trong mục tư vấn, web hiện nút chuyển sang luồng đặt lịch;
-phần tư vấn không tự chọn dịch vụ hoặc tạo nháp lịch thay khách.
-Backend giữ
-thông tin qua nhiều lượt, không phụ thuộc RAG hay yêu cầu AI tự suy đoán giá,
-nhân viên hoặc chỗ trống. Bộ phân tích hiện xử lý các mẫu tiếng Việt thường
-gặp; câu chưa rõ cần hỏi lại hoặc chọn bằng nút. Chưa tích hợp LLM function
-calling cho việc trích xuất ý định tự do.
+Web và mobile CUSTOMER dùng chung `POST /api/v1/ai/booking-chat` trong Trợ lý PetCare. Với `AI_AGENT_ENABLED=true` (mặc định), tin nhắn tự do đi qua Agent LLM dùng tool calling: mô hình lựa chọn các bước, backend kiểm tra và thực thi bằng dữ liệu thật. Các nút chọn dịch vụ/giờ và xác nhận vẫn dùng nghiệp vụ backend. API `/api/v1/ai/tips` giữ tương thích cho tư vấn riêng. Cả hai API yêu cầu đăng nhập.
+
+Backend giữ thông tin qua nhiều lượt; giá, nhân viên và chỗ trống luôn từ công cụ thật. `AI_AGENT_ENABLED=false` giữ bộ phân tích luật cũ cho kiểm thử hồi quy và môi trường chưa có key. Xem [Agent đặt lịch: kiến trúc, công cụ và kiểm thử](booking-agent.md).
 
 ## Quy trình
 
@@ -46,8 +37,8 @@ qua chat; nếu cần dùng mã, khách dùng biểu mẫu đặt lịch thông 
 
 Request gồm `conversationId` (bỏ trống để bắt đầu), `revision`, `requestId`,
 `action`, `message`, `choiceId`, `draftId`. Các action gồm START, MESSAGE, PET,
-SERVICE (chọn một dịch vụ), TOGGLE_SERVICE, EDIT_SERVICES, DONE_SERVICES, SLOT
-và CONFIRM. Bản nháp có `items` với tên, giá, số phút từng món. Khi khách xác
+SERVICE (chọn một dịch vụ), TOGGLE_SERVICE, EDIT_SERVICES, DONE_SERVICES, SLOT,
+PLAN (chọn phương án Recommendation) và CONFIRM. Bản nháp có `items` với tên, giá, số phút từng món. Khi khách xác
 nhận, backend tạo một lịch liên tiếp cho toàn bộ danh sách. ID lựa chọn được kiểm tra lại phía server, không tin giá hoặc
 chủ sở hữu từ client.
 

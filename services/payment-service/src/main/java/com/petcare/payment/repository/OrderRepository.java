@@ -24,6 +24,9 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     Optional<Order> findFirstByInvoiceIdAndStatusInOrderByCreatedAtDesc(
             UUID invoiceId, java.util.List<OrderStatus> statuses);
 
+    Optional<Order> findFirstByProductOrderIdAndStatusInOrderByCreatedAtDesc(
+            UUID productOrderId, java.util.List<OrderStatus> statuses);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from Order o where o.orderCode = :orderCode")
     Optional<Order> findByOrderCodeForUpdate(@Param("orderCode") String orderCode);

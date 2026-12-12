@@ -33,15 +33,23 @@ public class PayableClient {
     }
 
     public com.fasterxml.jackson.databind.JsonNode accessData(UUID booking, UUID invoice, String authorization) {
-        if (authorization == null || !authorization.startsWith("Bearer ")) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Login required");
-        }
         if (invoice == null && booking == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Booking or invoice required");
         }
+        return access(invoice == null ? "/api/v1/bookings/{id}" : "/api/v1/invoices/{id}",
+                invoice == null ? booking : invoice, authorization);
+    }
+
+    public com.fasterxml.jackson.databind.JsonNode productAccess(UUID id, String authorization) {
+        return access("/api/v1/shop/orders/{id}", id, authorization);
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode access(String path, UUID id, String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Login required");
+        }
         try {
-            String path = invoice == null ? "/api/v1/bookings/{id}" : "/api/v1/invoices/{id}";
-            var response = client.get().uri(path, invoice == null ? booking : invoice)
+            var response = client.get().uri(path, id)
                     .header("Authorization", authorization).retrieve().body(com.fasterxml.jackson.databind.JsonNode.class);
             if (response == null || !response.path("success").asBoolean()) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Core unavailable");
@@ -53,6 +61,10 @@ public class PayableClient {
         } catch (RestClientException ex) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Core unavailable");
         }
+    }
+
+    public PayableInfo productOrder(UUID id) {
+        return fetch("/api/v1/internal/orders/{id}/payable", id);
     }
 
     public PayableInfo booking(UUID bookingId) {
@@ -72,7 +84,7 @@ public class PayableClient {
             }
             return info;
         } catch (RestClientResponseException ex) {
-            if (ex.getStatusCode().value() == 409) throw new ResponseStatusException(HttpStatus.CONFLICT, "Booking cancelled");
+            if (ex.getStatusCode().value() == 409) throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment unavailable");
             if (ex.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
                 throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Payable not found");
             }

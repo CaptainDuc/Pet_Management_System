@@ -35,6 +35,7 @@ import java.util.function.BooleanSupplier;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@org.springframework.test.context.TestPropertySource(properties = "app.ai.agent-enabled=false")
 public abstract class IntegrationTestBase {
 
     // Hai container dùng chung cho mọi lớp test, khởi động một lần
@@ -106,6 +107,7 @@ public abstract class IntegrationTestBase {
         // Reset test-modifiable tables using DELETE (safer than TRUNCATE for tables that may not exist)
         // Order matters due to FK constraints - children first
         String[] tables = {
+            "booking_chat_sessions",
             "booking_status_history",
             "booking_item_slots",
             "booking_items",

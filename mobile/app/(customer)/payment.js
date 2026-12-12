@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Image, Text, View } from 'react-native';
+import VietQrDetails from '../../src/VietQrDetails';
+import { Text, View } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import api from '../../src/api/client';
 import { S, money } from '../../src/theme';
@@ -68,14 +69,7 @@ export default function Payment() {
         <Text style={S.label}>Đã nhận thanh toán cho lịch hẹn của bé.</Text>
         <Button title="Về lịch hẹn" onPress={() => router.replace('/(customer)/appointments')} />
       </> : !order ? <Button title={busy ? 'Đang tạo mã...' : 'Tạo mã VietQR'} disabled={busy} onPress={create} /> : <>
-        {order.qrUrl ? <Image source={{ uri: order.qrUrl }} resizeMode="contain" style={{ height: 260, width: '100%' }} /> : null}
-        <Text style={S.body}>Ngân hàng: {order.bankInfo?.bankCode || '—'}</Text>
-        <Text style={S.body}>Tài khoản: {order.bankInfo?.accountNumber || '—'}</Text>
-        <Text style={S.body}>Người nhận: {order.bankInfo?.accountName || '—'}</Text>
-        <Text style={S.label}>Nội dung: {order.orderCode}</Text>
-        <Text style={S.label}>Số tiền còn cần chuyển: {money(order.amount)}</Text>
-        <Text style={S.body}>Trạng thái: {paymentStatusLabel(status)}</Text>
-        <Text style={S.body}>Ứng dụng tự kiểm tra giao dịch mỗi 5 giây khi màn hình này đang mở.</Text>
+        <VietQrDetails order={order} status={status} />
       </>}
       {error ? <Text style={S.error}>{error}</Text> : null}
     </View>}

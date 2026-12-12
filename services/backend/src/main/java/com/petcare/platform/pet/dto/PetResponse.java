@@ -11,6 +11,6 @@ public record PetResponse(
         UUID id, UUID ownerId, UUID breedId,
         String name, String species, String gender,
         LocalDate dateOfBirth, BigDecimal weight,
-        String photoUrl, String notes,
+        String photoUrl, String notes, String allergies,
         boolean isActive, Instant createdAt
 ) {}

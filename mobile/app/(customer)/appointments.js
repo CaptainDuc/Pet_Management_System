@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import api, { rows } from '../../src/api/client';
 import { C, S, dateLabel, localDate, money } from '../../src/theme';
 import { Badge, Button, Choice, Field, Message, Page } from '../../src/ui';
+import { canAddProducts } from '../../../web/src/utils/shop';
 import { appointmentProgressLabel } from '../../../web/src/components/appointmentProgress';
 import { studioPhone, studioPhoneUrl } from '../../../web/src/utils/studioContact';
 import { paymentStatusLabel } from '../../src/petPresentation';
@@ -140,6 +141,11 @@ export default function Appointments() {
     } },
   ]);
   const groups = groupAppointments(bookings);
+  const justCreated = bookings.find(b => b.id === lastCreated);
+  const addon = booking => canAddProducts(booking) && <Button secondary icon="bag-handle-outline"
+    title={'Mua kèm cho ' + (booking.petName || 'bé')} onPress={() => router.navigate({
+      pathname: '/(customer)/shop', params: { addon: booking.id },
+    })} />;
   const movingItem = selected?.items?.find(item => item.id === movingItemId);
   const editableItems = (selected?.items || []).filter(item => item.timeSlotId && canChangeAppointmentItem(selected, item, now));
   const keyFor = slot => slot.startTime;
@@ -154,6 +160,7 @@ export default function Appointments() {
   return <Page scrollKey={selected?.id || `${filter}:${lastCreated}`} title="Lịch hẹn của tôi" subtitle="Lịch mới đặt hiển thị trước, phân nhóm theo tiến độ chăm sóc." refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { setLinkError(''); load(); }} tintColor={C.navy} colors={[C.navy]} />}>
     <Message loading={loading || opening} error={!selected ? linkError || error : null} retry={() => linkError && lastTarget.current ? router.setParams({ appointmentId: lastTarget.current }) : load()} />
     {!loading && !opening && !selected && <>
+      {filter === 'upcoming' && addon(justCreated)}
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 6, backgroundColor: '#E7EEF8', padding: 5, borderRadius: 18 }}>
         {[{ value: 'upcoming', title: 'Sắp tới' }, { value: 'ongoing', title: 'Đang diễn ra' }, { value: 'history', title: 'Lịch sử' }].map(item => <Pressable key={item.value} accessibilityRole="tab" accessibilityLabel={item.title} aria-selected={filter === item.value} onPress={() => setFilter(item.value)} style={{ flex: 1, minHeight: 48, paddingHorizontal: 4, paddingVertical: 8, justifyContent: 'center', alignItems: 'center', borderRadius: 13, backgroundColor: filter === item.value ? C.white : 'transparent' }}><Text style={[S.label, { textAlign: 'center' }]}>{item.title} ({groups[item.value].length})</Text></Pressable>)}
       </View>
@@ -173,6 +180,7 @@ export default function Appointments() {
       <Badge title={appointmentProgressLabel(selected)} tone={selected.status === 'PENDING' ? 'warm' : ['CANCELLED', 'NO_SHOW'].includes(selected.status) ? 'muted' : 'blue'} />
       <Text style={S.body}>Thanh toán: {paymentStatusLabel(selected.paymentStatus)} · {money(selected.totalAmount)}</Text>
       <PaymentSummary source={selected} />
+      {addon(selected)}
       {selected.status === 'COMPLETED' && <Button title="Đặt lại dịch vụ" icon="refresh-outline" onPress={() => router.navigate({ pathname: '/(customer)/booking', params: { repeatId: selected.id } })} />}
       {selected.status === 'COMPLETED' && <BookingReview key={selected.id} bookingId={selected.id} />}
       {selected.notes ? <Text style={S.body}>Ghi chú: {selected.notes}</Text> : null}

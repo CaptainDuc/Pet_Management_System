@@ -24,6 +24,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class PaymentCompletedListener {
 
+    private final com.petcare.platform.shop.ShopOrders shopOrders;
     private final BookingService bookingService;
     private final com.petcare.platform.invoice.repository.InvoiceRepository invoiceRepository;
 
@@ -37,6 +38,14 @@ public class PaymentCompletedListener {
 
         Object bookingIdRaw = data.get("bookingId");
         try {
+            if (data.get("orderId") != null && bookingIdRaw == null && data.get("invoiceId") == null) {
+                BigDecimal total = parseAmount(data.get("amount"));
+                shopOrders.receive(UUID.fromString(data.get("orderId").toString()),
+                        java.util.Objects.toString(data.get("orderCode"), null), total,
+                        data.containsKey("receivedAmount") ? parseAmount(data.get("receivedAmount")) : total,
+                        parseInstant(data.get("paidAt")));
+                return;
+            }
             if (bookingIdRaw == null && data.get("invoiceId") != null) {
                 var invoice = invoiceRepository.findById(UUID.fromString(data.get("invoiceId").toString()));
                 bookingIdRaw = invoice.orElseThrow(() ->

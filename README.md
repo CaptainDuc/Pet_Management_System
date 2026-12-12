@@ -12,7 +12,7 @@ Cần Docker Desktop đang chạy và Docker Compose v2. Các lệnh PowerShell 
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-**2. Điền cấu hình cho chức năng muốn sử dụng.** Tệp mẫu liệt kê các biến cho PostgreSQL, RabbitMQ, Redis và khóa dùng chung giữa các dịch vụ. Đăng ký khách hàng mới cần cấu hình SMTP để nhận mã xác thực qua email. VietQR và đối soát chuyển khoản cần thông tin tài khoản nhận tiền cùng cấu hình SePay. Có thể thử tra giá, tra lịch và đặt lịch qua chat bằng tài khoản đã xác thực mà không cần khóa LLM. [Mẫu cấu hình](.env.example)
+**2. Điền cấu hình cho chức năng muốn sử dụng.** Tệp mẫu liệt kê các biến cho PostgreSQL, RabbitMQ, Redis và khóa dùng chung giữa các dịch vụ. Đăng ký khách hàng mới cần cấu hình SMTP để nhận mã xác thực qua email. VietQR và đối soát chuyển khoản cần thông tin tài khoản nhận tiền cùng cấu hình SePay. Chat Agent dùng `GROQ_API_KEY` trên server; đặt `AI_AGENT_ENABLED=false` nếu muốn dùng chatbot luật khi chưa có key. Biểu mẫu và các nút đặt lịch không cần khóa LLM. [Mẫu cấu hình](.env.example)
 
 **3. Khởi động hệ thống** và xem trạng thái các container.
 
@@ -41,6 +41,8 @@ docker compose ps
 Khách có thể đổi dịch vụ hoặc hủy lịch theo thời hạn **ít nhất 30 phút trước giờ hẹn**. Khi hủy, hệ thống nhả các ô giờ đã giữ. Khoản tiền đã nhận được đưa vào quy trình đối soát. Nếu cần hoàn, nhân viên chuyển tiền bên ngoài ứng dụng rồi ghi nhận giao dịch. [Vòng đời lịch hẹn](docs/appointment-lifecycle.md) · [Thanh toán, hóa đơn và đối soát](docs/payments.md)
 
 ## Trợ lý PetCare
+
+Chat tự do dùng Agent LLM tại `ai/agent` để lựa chọn công cụ: tra lịch sử, gọi Recommendation/RAG, tra giờ và chuẩn bị nháp. Backend kiểm tra dữ liệu và chỉ tạo booking sau khi khách xác nhận. [Kiến trúc, cấu hình và kiểm thử Agent](docs/booking-agent.md)
 
 Trong **Dịch vụ chăm sóc → Tìm dịch vụ cho bé**, khách có thể chọn nhu cầu, ngân sách và thời gian để nhận gợi ý dịch vụ/combo từ danh mục thật. Backend xác thực và lấy dữ liệu, dịch vụ Python `ai/recommendation` tính điểm/xếp hạng, backend kiểm tra kết quả rồi chuyển phương án khách chọn sang đặt lịch. Mô hình không cần training hoặc khóa mô hình; hai dịch vụ dùng khóa nội bộ để giao tiếp. [Thuật toán, API và kiểm thử gợi ý](docs/recommendations.md)
 

@@ -40,6 +40,9 @@ public class Order {
     @Column(name = "booking_id")
     private UUID bookingId;
 
+    @Column(name = "product_order_id")
+    private UUID productOrderId;
+
     @Column(name = "invoice_id")
     private UUID invoiceId;
 

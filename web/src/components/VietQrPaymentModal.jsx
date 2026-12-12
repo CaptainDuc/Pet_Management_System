@@ -11,7 +11,7 @@ function formatCurrency(value, currency = 'VND') {
   return `${amount.toLocaleString('vi-VN')} ${currency}`;
 }
 
-export default function VietQrPaymentModal({ open, invoice, booking, onClose, onPaid }) {
+export default function VietQrPaymentModal({ open, invoice, booking, productOrder, onClose, onPaid }) {
   const [payment, setPayment] = useState(null);
   const [status, setStatus] = useState('PENDING');
   const [loading, setLoading] = useState(false);
@@ -22,11 +22,11 @@ export default function VietQrPaymentModal({ open, invoice, booking, onClose, on
 
   const orderCode = payment?.orderCode;
   const isBooking = Boolean(booking);
-  const reference = isBooking ? booking?.code : (invoice?.number || invoice?.id);
-  const targetKey = isBooking ? `booking:${booking?.id}` : `invoice:${invoice?.id || invoice?.number || ''}`;
+  const reference = productOrder ? productOrder.pickupCode : isBooking ? booking?.code : (invoice?.number || invoice?.id);
+  const targetKey = productOrder ? `shop:${productOrder.id}` : isBooking ? `booking:${booking?.id}` : `invoice:${invoice?.id || invoice?.number || ''}`;
 
   useEffect(() => {
-    if (!open || (!invoice && !booking)) return undefined;
+    if (!open || (!invoice && !booking && !productOrder)) return undefined;
 
     let cancelled = false;
     paidRef.current = false;
@@ -38,11 +38,12 @@ export default function VietQrPaymentModal({ open, invoice, booking, onClose, on
 
     paymentApi
       .createPayment({
-        amount: Number(isBooking ? booking?.totalAmount : invoice?.totalAmount || invoice?.total || 0),
+        orderId: productOrder?.id,
+        amount: Number(productOrder ? productOrder.totalAmount : isBooking ? booking?.totalAmount : invoice?.totalAmount || invoice?.total || 0),
         bookingId: isBooking ? booking?.id : undefined,
         invoiceId: isBooking ? undefined : invoice?.id,
         invoiceCode: reference,
-        description: isBooking
+        description: productOrder ? `Pet Shop ${reference}` : isBooking
           ? `Thanh toan lich hen ${reference || ''}`.trim()
           : `Thanh toan hoa don ${reference || ''}`.trim(),
       })
@@ -93,11 +94,11 @@ export default function VietQrPaymentModal({ open, invoice, booking, onClose, on
 
   const isPaid = status === 'PAID';
   const closed = ['CANCELLED', 'REFUND_REVIEW', 'EXPIRED', 'REFUNDED', 'CONFIRMING'].includes(status);
-  const statusMessage = { CANCELLED: 'Lịch đã đóng. Liên hệ cơ sở nếu bạn đã chuyển tiền.',
+  const statusMessage = { CANCELLED: 'Giao dịch đã đóng. Liên hệ cơ sở nếu bạn đã chuyển tiền.',
     REFUND_REVIEW: 'Khoản tiền đang chờ cơ sở đối soát hoặc hoàn tiền. Vui lòng không chuyển thêm.',
-    EXPIRED: 'Mã thanh toán đã hết hạn. Vui lòng mở lại từ lịch hẹn.',
+    EXPIRED: 'Mã thanh toán đã hết hạn. Vui lòng kiểm tra trạng thái thanh toán.',
     REFUNDED: 'Cơ sở đã ghi nhận hoàn tiền cho lịch này.',
-    CONFIRMING: 'Đã nhận giao dịch, đang cập nhật lịch hẹn. Vui lòng không chuyển thêm tiền.' };
+    CONFIRMING: 'Đã nhận giao dịch, đang cập nhật trạng thái. Vui lòng không chuyển thêm tiền.' };
   const bankInfo = payment?.bankInfo;
 
   const copy = async (value, field) => {
@@ -175,15 +176,15 @@ export default function VietQrPaymentModal({ open, invoice, booking, onClose, on
                 </span>
               </div>
 
-              <PaymentSummary source={{ ...(booking || invoice), payment: {
-                ...(booking || invoice)?.payment,
+              <PaymentSummary compact={Boolean(productOrder)} source={{ ...(productOrder || booking || invoice), payment: {
+                ...(productOrder || booking || invoice)?.payment,
                 ...(['PENDING', 'PARTIALLY_PAID', 'PAID'].includes(status) ? {
                   remainingAmount: isPaid ? 0 : payment.amount,
-                  paidAmount: isPaid ? Number((booking || invoice)?.totalAmount ?? invoice?.total ?? 0)
-                    : Math.max(0, Number((booking || invoice)?.totalAmount ?? invoice?.total ?? 0) - Number(payment.amount)),
+                  paidAmount: isPaid ? Number((productOrder || booking || invoice)?.totalAmount ?? invoice?.total ?? 0)
+                    : Math.max(0, Number((productOrder || booking || invoice)?.totalAmount ?? invoice?.total ?? 0) - Number(payment.amount)),
                 } : {}),
               } }} />
-              {closed ? <p role="status">{statusMessage[status]}</p> : isPaid ? <p role="status" className="font-semibold">Đã nhận thanh toán cho lịch hẹn của bé.</p> : <div className="flex flex-col sm:flex-row gap-5 items-center">
+              {closed ? <p role="status">{statusMessage[status]}</p> : isPaid ? <p role="status" className="font-semibold">{productOrder ? 'Đã nhận thanh toán cho đơn hàng.' : 'Đã nhận thanh toán cho lịch hẹn của bé.'}</p> : <div className="flex flex-col sm:flex-row gap-5 items-center">
                 <div className={`shrink-0 rounded-2xl border p-2 ${isPaid ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
                     <img
                       src={payment.qrUrl}

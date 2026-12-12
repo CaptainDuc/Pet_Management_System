@@ -53,10 +53,10 @@ async function request(endpoint, { method = "GET", body } = {}) {
 }
 
 export const paymentApi = {
-  createPayment({ amount, bookingId, invoiceId, invoiceCode, description }) {
+  createPayment({ amount, bookingId, orderId, invoiceId, invoiceCode, description }) {
     return request("/payments/create", {
       method: "POST",
-      body: { amount, bookingId, invoiceId, invoiceCode, description },
+      body: { amount, bookingId, orderId, invoiceId, invoiceCode, description },
     });
   },
 

@@ -7,6 +7,7 @@ public record CreatePaymentRequest(
         BigDecimal amount,
         UUID bookingId,
         UUID invoiceId,
+        UUID orderId,
         String invoiceCode,
         String description
 ) {

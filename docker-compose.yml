@@ -131,6 +131,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-your-256-bit-secret-key-change-in-production}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
       AI_AGENT_URL: http://ai-agent:8001
+      AI_AGENT_ENABLED: ${AI_AGENT_ENABLED:-true}
       AI_RAG_URL: http://ai-rag:8002
       AI_HOME_MONITORING_APPROVED: ${AI_HOME_MONITORING_APPROVED:-false}
       AI_CLINICAL_REVIEW_READY: ${AI_CLINICAL_REVIEW_READY:-false}
@@ -334,12 +335,15 @@ services:
     expose:
       - "8001"
     environment:
-      DATABASE_URL: postgresql://${BACKEND_DB_USER:-petcare}:${BACKEND_DB_PASSWORD:-petcare123}@backend-postgres:5432/${BACKEND_DB_NAME:-petcare}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-sk-stub}
-      BACKEND_URL: http://backend:8080/api/v1
-    depends_on:
-      backend-postgres:
-        condition: service_healthy
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-petcare_internal_dev_key}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      AGENT_MODEL: ${AGENT_MODEL:-openai/gpt-oss-20b}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
 
   ai-rag:
     build:

@@ -1,4 +1,5 @@
 """Stateless, knowledge-based recommendations. Core supplies the live catalogue."""
+from products import ProductRequest, rank_products
 import hmac
 import os
 from decimal import Decimal, ROUND_HALF_UP
@@ -147,3 +148,8 @@ def rank(payload: RecommendRequest):
 @app.post("/recommend", dependencies=[Depends(require_internal_key)])
 def recommend(payload: RecommendRequest):
     return rank(payload)
+
+
+@app.post("/recommend-products", dependencies=[Depends(require_internal_key)])
+def recommend_products(payload: ProductRequest):
+    return rank_products(payload)

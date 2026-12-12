@@ -2,6 +2,7 @@ package com.petcare.platform.ai.controller;
 
 import com.petcare.platform.ai.dto.Recommendation.*;
 import com.petcare.platform.ai.service.RecommendationService;
+import com.petcare.platform.ai.service.ProductRecommendationService;
 import com.petcare.platform.common.dto.ApiResponse;
 import com.petcare.platform.common.security.UserPrincipal;
 import jakarta.validation.Valid;
@@ -17,6 +18,15 @@ import java.util.List;
 @PreAuthorize("hasRole('CUSTOMER') and hasAuthority('booking:create')")
 public class RecommendationController {
     private final RecommendationService recommendations;
+
+    private final ProductRecommendationService products;
+
+    @PostMapping("/products")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ApiResponse<ProductRecommendationService.Result> products(@AuthenticationPrincipal UserPrincipal user,
+            @Valid @RequestBody ProductRecommendationService.Request request) {
+        return ApiResponse.ok(products.recommend(user.getId(),request));
+    }
 
     @GetMapping("/options")
     public ApiResponse<List<Item>> options() { return ApiResponse.ok(recommendations.needs()); }

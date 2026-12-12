@@ -21,7 +21,7 @@ public class AiService {
     public AiService(@Value("${app.ai.rag-url:http://localhost:8002}") String ragUrl) {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5_000);
-        factory.setReadTimeout(120_000);
+        factory.setReadTimeout(15_000);
         this.restClient = RestClient.builder()
                 .baseUrl(ragUrl)
                 .requestFactory(factory)

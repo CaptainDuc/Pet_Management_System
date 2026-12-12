@@ -64,7 +64,11 @@ public class LoyaltyService {
                         .build()));
         long earned = jdbc.sql("""
                 select coalesce(sum(floor(total_amount / 10000)), 0)::bigint
-                from bookings where customer_id = :userId and status = 'COMPLETED' and payment_status = 'PAID'
+                from (
+                    select total_amount from bookings where customer_id=:userId and status='COMPLETED' and payment_status='PAID'
+                    union all
+                    select total_amount from product_orders where customer_id=:userId and payment_status='PAID'
+                ) paid
                 """).param("userId", userId).query(Long.class).single();
         TierConfig tier = TIER_CONFIG.get(0);
         for (TierConfig candidate : TIER_CONFIG) {
@@ -90,7 +94,7 @@ public class LoyaltyService {
     }
 
     public LoyaltyAccount adjustPoints(UUID userId, long pointsDelta, String reason) {
-        throw new BusinessException("Điểm thành viên được tính tự động từ lịch đã hoàn tất và thanh toán.");
+        throw new BusinessException("Điểm thành viên được tính tự động từ lịch hoàn tất và đơn hàng đã thanh toán.");
     }
 
     public TierConfig getTierConfig(String tierName) {

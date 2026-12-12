@@ -32,29 +32,36 @@ public class OrderService {
 
     @Transactional
     public CreatePaymentResponse create(CreatePaymentRequest request, String authorization) {
-        if (request.invoiceId() != null && request.bookingId() != null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a booking or invoice");
+        if (java.util.stream.Stream.of(request.bookingId(), request.invoiceId(), request.orderId())
+                .filter(java.util.Objects::nonNull).count() != 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select one payment target");
         }
-        payableClient.requireAccess(request.bookingId(), request.invoiceId(), authorization);
-        PayableInfo payable = request.invoiceId() == null
-                ? payableClient.booking(request.bookingId()) : payableClient.invoice(request.invoiceId());
-        ensureUnpaid(payable);
-        // The booking/invoice already contains the member and voucher discounts.
+        UUID target = request.orderId();
+        if (target != null) {
+            payableClient.productAccess(target, authorization);
+        } else {
+            payableClient.requireAccess(request.bookingId(), request.invoiceId(), authorization);
+            PayableInfo initial = lookup(request);
+            ensureUnpaid(initial);
+            target = initial.bookingId() == null ? request.invoiceId() : initial.bookingId();
+        }
+        orderRepository.lockPayable(target.toString());
+        // A counter payment or cancellation may have committed while we waited for the order lock.
+        PayableInfo payable = lookup(request);
+        UUID bookingId = payable.bookingId();
         BigDecimal amount = payable.amount();
         if (amount == null || amount.signum() <= 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No payable balance");
         }
-        UUID bookingId = payable.bookingId();
-        UUID target = bookingId == null ? request.invoiceId() : bookingId;
-        orderRepository.lockPayable(target.toString());
-        // A counter payment or cancellation may have committed while we waited for the order lock.
-        payable = request.invoiceId() == null ? payableClient.booking(request.bookingId()) : payableClient.invoice(request.invoiceId());
         ensureUnpaid(payable);
         var open = java.util.List.of(OrderStatus.PENDING, OrderStatus.PARTIALLY_PAID, OrderStatus.PAID);
         Optional<Order> existing = bookingId == null ? Optional.empty()
                 : orderRepository.findFirstByBookingIdAndStatusInOrderByCreatedAtDesc(bookingId, open);
         if (existing.isEmpty() && request.invoiceId() != null) {
             existing = orderRepository.findFirstByInvoiceIdAndStatusInOrderByCreatedAtDesc(request.invoiceId(), open);
+        }
+        if (request.orderId() != null) {
+            existing = orderRepository.findFirstByProductOrderIdAndStatusInOrderByCreatedAtDesc(request.orderId(), open);
         }
         if (existing.isPresent()) {
             Order order = existing.get();
@@ -81,6 +88,7 @@ public class OrderService {
         Order order = Order.builder()
                 .orderCode(orderCode)
                 .bookingId(bookingId)
+                .productOrderId(request.orderId())
                 .invoiceId(request.invoiceId())
                 .invoiceCode(reference)
                 .description(description)
@@ -102,7 +110,9 @@ public class OrderService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Order not found: " + orderCode));
 
-        var target = payableClient.accessData(order.getBookingId(),
+        var target = order.getProductOrderId() != null
+                ? payableClient.productAccess(order.getProductOrderId(), authorization)
+                : payableClient.accessData(order.getBookingId(),
                 order.getBookingId() == null ? order.getInvoiceId() : null, authorization);
         String targetStatus = target.path("status").asText();
         String paymentStatus = target.path("paymentStatus").asText(targetStatus);
@@ -139,6 +149,12 @@ public class OrderService {
                 .queryParam("des", order.getOrderCode())
                 .build()
                 .toUriString();
+    }
+
+    private PayableInfo lookup(CreatePaymentRequest request) {
+        if (request.orderId() != null) return payableClient.productOrder(request.orderId());
+        return request.invoiceId() == null ? payableClient.booking(request.bookingId())
+                : payableClient.invoice(request.invoiceId());
     }
 
     private void ensureUnpaid(PayableInfo payable) {
