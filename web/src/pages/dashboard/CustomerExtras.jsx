@@ -5,7 +5,7 @@ import BookingChat from '../../components/BookingChat';
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 
-export default function CustomerExtras({ user, token, pets = [], activeTab, onApiLog }) {
+export default function CustomerExtras({ onPetsLoaded, user, token, pets = [], activeTab, onApiLog }) {
   // Loyalty state
   const [loyaltyData, setLoyaltyData] = useState({
     points: 0,
@@ -109,7 +109,7 @@ export default function CustomerExtras({ user, token, pets = [], activeTab, onAp
         </>}
       </>}
 
-      {activeTab === 'ai-chat' && <BookingChat key={user.id} user={user} token={token} pets={pets} />}
+      {activeTab === 'ai-chat' && <BookingChat onPetsLoaded={onPetsLoaded} key={user.id} user={user} token={token} pets={pets} />}
     </div>
   );
 }

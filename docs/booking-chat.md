@@ -4,6 +4,20 @@ Web và mobile CUSTOMER dùng chung `POST /api/v1/ai/booking-chat` trong Trợ l
 
 Backend giữ thông tin qua nhiều lượt; giá, nhân viên và chỗ trống luôn từ công cụ thật. `AI_AGENT_ENABLED=false` giữ bộ phân tích luật cũ cho kiểm thử hồi quy và môi trường chưa có key. Xem [Agent đặt lịch: kiến trúc, công cụ và kiểm thử](booking-agent.md).
 
+## Tạo hồ sơ đầu tiên trong chat
+
+Khách đã đăng nhập có thể hỏi “Bên mình có dịch vụ gì?” hoặc “Bảng giá dịch vụ” trước khi tạo hồ sơ. Nếu chưa có bé, khách chọn **Tạo hồ sơ thú cưng** hoặc nhắn yêu cầu đặt lịch. Ví dụ, thử các lượt sau trên Web hoặc Mobile.
+
+1. “Tôi muốn tắm cho chó, ngân sách khoảng 300k”.
+2. “Bé tên Milo, Poodle, đực, 5 kg, 2 tuổi”.
+3. “Dị ứng thịt gà”. Khách có thể bỏ qua bước này.
+4. Chọn **Chỉnh sửa** và gửi “Nặng 5,5 kg”. Kiểm tra lại bản nháp rồi chọn **Xác nhận tạo hồ sơ** hoặc **Hủy tạo hồ sơ**.
+5. Sau khi lưu, bấm yêu cầu ban đầu để tiếp tục tư vấn với bé vừa tạo. Việc xác nhận lịch là bước riêng.
+
+Backend thu thập thông tin bằng quy tắc tiếng Việt trong phiên chat, kể cả khi tắt Agent. Tên và loài chó hoặc mèo là bắt buộc. Tuổi được lưu ở ghi chú, không suy ra ngày sinh. Giống chưa có trong danh mục cũng được lưu ở ghi chú.
+
+Chỉ hành động `PROFILE_SAVE` kèm mã lựa chọn của bản nháp đang hiển thị và phiên bản hội thoại hiện tại mới được lưu hồ sơ. Backend lấy chủ sở hữu từ tài khoản đăng nhập, kiểm tra lại xem đã có bé chưa rồi gọi `PetService.create`. Không cần migration. Khi đã có hồ sơ, khách dùng mục Thú cưng để thêm bé tiếp theo.
+
 ## Quy trình
 
 1. `get_user_pets`: chỉ lấy thú cưng đang hoạt động của người đăng nhập. Nếu

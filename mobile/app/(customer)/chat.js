@@ -97,7 +97,10 @@ export default function Chat() {
         </View>;
       })}
       <View style={{ gap: 12 }}>
-        {!busy && (reply?.choices || []).map(choice => <Choice key={choice.id} title={choice.label}
+        {!busy && (reply?.choices || []).map(choice => choice.action.startsWith('PROFILE_') ?
+          <Button key={choice.id} title={choice.label} secondary={choice.action !== 'PROFILE_SAVE'}
+            onPress={() => submit(choice.action, choice.label, choice.id)} /> :
+          <Choice key={choice.id} title={choice.label}
           role={choice.action === 'SERVICE' ? 'checkbox' : 'radio'} selected={choice.selected} disabled={choice.included}
           detail={choice.included ? 'Đã gồm trong combo' : choice.action === 'PET' ? speciesLabel(choice.detail) : choice.detail.replace(/^(\d+(?:\.\d+)?) đ/, (_, amount) => money(amount))}
           onPress={() => submit(choice.action === 'SERVICE' ? 'TOGGLE_SERVICE' : choice.action, choice.selected ? 'Bỏ ' + choice.label : choice.label, choice.id)} />)}

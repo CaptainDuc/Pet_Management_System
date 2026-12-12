@@ -131,11 +131,20 @@ public class BookingChatService {
         if (s.petId == null && owned.size() == 1 && session.revision() == 0) s.petId = owned.getFirst().getId();
         if(request.message()!=null && !request.message().isBlank()) s.messages.add(new Message("user",request.message().trim()));
         if (emergency || vetRequest) {
+            s.profile=null;
             s.careConversationId=null;
             s.historyQuestion=null;
             invalidate(s); s.serviceIds.clear(); s.period=null; s.date=null; s.minute=null; s.untilMinute=null; s.awaiting="TRIAGE";
             String reply = emergencyInquiry ? ClinicFaq.EMERGENCY_INFO : ClinicFaq.VET_REFERRAL;
             return finish(session,request,emergency ? ClinicFaq.EMERGENCY : reply,List.of(),List.of(),null,tools);
+        }
+        boolean profileAction = request.action().startsWith("PROFILE_");
+        boolean profileReply = message && s.profile != null;
+        if (profileAction || profileReply || (message && owned.isEmpty() && ChatPetProfile.requested(request.message()))) {
+            if (profileAction || (!triage.looksLikeSymptoms(request.message()) && !CareIntentClassifier.asksForTreatment(request.message()))) {
+                if (!profileReply || faq.answer(request.message(), getServices(tools)).isEmpty())
+                    return profileTurn(session, request, user, owned, tools);
+            }
         }
         if (message) {
             String social = socialReply(request.message());
@@ -193,6 +202,13 @@ public class BookingChatService {
             }
         }
         if ("MESSAGE".equals(request.action()) && !CareIntentClassifier.asksForTreatment(request.message())) {
+            if (owned.isEmpty() && fold(request.message()).matches(".*\\b(co (nhung )?dich vu (gi|nao)|danh sach dich vu|cac dich vu hien co)\\b.*")
+                    && !catalog.isEmpty()) {
+                var options = catalog.stream().map(item -> new Choice(item.getId(),
+                        "Đặt lịch " + item.getName(), "", "MESSAGE")).toList();
+                return finish(session, request, "Bạn có thể hỏi giá hoặc chọn dịch vụ để bắt đầu đặt lịch.",
+                        options, List.of(), null, tools, "SERVICES");
+            }
             var quote = ClinicFaq.priceQuote(request.message(), catalog);
             if (quote.isPresent()) {
                 var price = quote.get();
@@ -227,7 +243,13 @@ public class BookingChatService {
         }
         boolean greeting="START".equals(request.action());
         String welcome=greeting && session.revision()==0 ? "Chào bạn! " + HELP + " " : "";
-        if(owned.isEmpty()) { s.petId=null; s.draft=null; return finish(session,request,welcome+"Bạn thêm hồ sơ chó hoặc mèo trong mục Thú cưng trước, rồi quay lại đặt lịch nhé.",List.of(),List.of(),null,tools); }
+        if (owned.isEmpty()) {
+            s.petId = null;
+            s.draft = null;
+            if (greeting) return finish(session, request, welcome + "Bạn có thể hỏi giá dịch vụ hoặc tạo hồ sơ bé ngay tại đây.",
+                    List.of(profileChoice("PROFILE_BEGIN", "Tạo hồ sơ thú cưng")), List.of(), null, tools, "NO_PET");
+            return profileTurn(session, request, user, owned, tools);
+        }
         if(catalog.isEmpty()) return finish(session,request,"Cơ sở chưa có dịch vụ khả dụng. Bạn liên hệ cơ sở để được hỗ trợ nhé.",List.of(),List.of(),null,tools);
         if(owned.stream().noneMatch(p->p.getId().equals(s.petId))) { s.petId=null; s.draft=null; }
         if(s.serviceIds.removeIf(id -> catalog.stream().noneMatch(v -> v.getId().equals(id)))) {
@@ -388,6 +410,78 @@ public class BookingChatService {
         }
         return suggest(session,request,user,owned,catalog,tools,autoPet);
     }
+    private static Choice profileChoice(String action, String label) {
+        return new Choice(UUID.randomUUID(), label, "", action);
+    }
+
+    private Response profileTurn(Session session, Request request, UUID user, List<Pet> owned, List<String> tools) {
+        State state = session.state();
+        String action = request.action();
+        Profile p = state.profile;
+        boolean initial = p == null;
+        if (initial && !Set.of("PROFILE_BEGIN", "MESSAGE", "FROM_CARE").contains(action))
+            throw new BusinessException("Không có bản nháp hồ sơ để xác nhận.");
+        if ("PROFILE_CANCEL".equals(action) || fold(request.message()).matches("huy|huy ho so|thoi|khong tao nua")) {
+            state.profile = null;
+            return finish(session, request, "Đã bỏ bản nháp hồ sơ. Bạn vẫn có thể hỏi giá dịch vụ.",
+                    List.of(), List.of(), null, tools, "PROFILE_CANCELLED");
+        }
+        if ("PROFILE_SAVE".equals(action)) {
+            if (p.confirmation == null || !p.confirmation.equals(request.choiceId())
+                    || !"PROFILE_REVIEW".equals(decode(session.lastResponse(), Response.class).stage()))
+                throw new BusinessException("Hãy kiểm tra lại bản nháp trước khi lưu.");
+            // Serialize first-profile confirmations across simultaneous chat sessions.
+            jdbc.queryForObject("SELECT id FROM users WHERE id=? FOR UPDATE", UUID.class, user);
+            owned = getUserPets(user, tools);
+        }
+        if (!owned.isEmpty()) {
+            state.profile = null;
+            return finish(session, request, "Bạn đã có hồ sơ. Chọn bé để tiếp tục, mình chưa tạo thêm hồ sơ nào.",
+                    owned.stream().map(pet -> new Choice(pet.getId(),pet.getName(),pet.getSpecies(),"PET")).toList(),
+                    List.of(), null, tools, "PET");
+        }
+        if (initial) {
+            p = new Profile();
+            state.profile = p;
+            if (!"PROFILE_BEGIN".equals(action) && !ChatPetProfile.requested(request.message()))
+                p.resume = request.message();
+        }
+        var cancel = profileChoice("PROFILE_CANCEL", "Hủy tạo hồ sơ");
+        if ("PROFILE_SAVE".equals(action)) {
+            UUID breedId = p.breed == null ? null : jdbc.query(
+                    "SELECT id FROM breeds WHERE lower(name)=lower(?) AND upper(species)=? ORDER BY id LIMIT 1",
+                    (rs,i) -> rs.getObject(1, UUID.class), p.breed, p.species).stream().findFirst().orElse(null);
+            var saved = petService.create(user, ChatPetProfile.request(p, breedId));
+            state.petId = saved.id();
+            state.profile = null;
+            tools.add("create_pet");
+            var next = p.resume == null ? profileChoice("START", "Chọn dịch vụ")
+                    : new Choice(UUID.randomUUID(), p.resume, "Tiếp tục yêu cầu ban đầu", "MESSAGE");
+            return finish(session, request, "Đã tạo hồ sơ " + saved.name() + ". Bạn muốn tiếp tục đặt lịch cho bé?",
+                    List.of(next), List.of(), null, tools, "PROFILE_SAVED");
+        }
+        p.confirmation = null;
+        if ("PROFILE_EDIT".equals(action))
+            return finish(session, request, "Gửi thông tin cần sửa, ví dụ “Tên Bông, mèo, 4 kg” hoặc “Không dị ứng”.",
+                    List.of(cancel), List.of(), null, tools, "PROFILE_EDIT");
+        String error = null;
+        if ("PROFILE_SKIP".equals(action)) p.askedAllergies = true;
+        else if (!"PROFILE_BEGIN".equals(action)) error = ChatPetProfile.collect(p, request.message(), initial);
+        String prompt = error != null ? error : ChatPetProfile.prompt(p);
+        if (prompt != null) {
+            var choices = new ArrayList<Choice>();
+            if (p.name != null && p.species != null && error == null)
+                choices.add(profileChoice("PROFILE_SKIP", "Bỏ qua thông tin dị ứng"));
+            choices.add(cancel);
+            return finish(session, request, (initial ? "Mình có thể tạo hồ sơ bé ngay tại đây. " : "") + prompt,
+                    choices, List.of(), null, tools, "PROFILE_DETAILS");
+        }
+        p.confirmation = UUID.randomUUID();
+        return finish(session, request, ChatPetProfile.review(p),
+                List.of(new Choice(p.confirmation, "Xác nhận tạo hồ sơ", "", "PROFILE_SAVE"),
+                        profileChoice("PROFILE_EDIT", "Chỉnh sửa"), cancel), List.of(), null, tools, "PROFILE_REVIEW");
+    }
+
     private Response agentTurn(Session session, Request request, UUID user, List<Pet> owned, List<String> tools) {
         State s = session.state();
         // Successful free-text turns invalidate the old draft; failures roll back with the session transaction.

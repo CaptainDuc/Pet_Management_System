@@ -14,6 +14,62 @@ class BookingChatTest extends IntegrationTestBase {
         return scenario;
     }
 
+    @Test void firstProfileRequiresReviewAndResumesOriginalRequest() {
+        var customer = newUser("CUSTOMER");
+        var s = new Scenario(null,customer,null,null,null,null,null,List.of());
+        String message = "Tôi muốn tắm cho chó, ngân sách khoảng 300k";
+        var start = turn(s,null,"MESSAGE",message,null,null);
+        assertThat(start.path("stage").asText()).as(start.toString()).isEqualTo("PROFILE_DETAILS");
+        var details = turn(s,start,"MESSAGE","Bé tên Milo, Poodle, đực, 5kg, 2 tuổi",null,null);
+        assertThat(details.path("answer").asText()).contains("dị ứng");
+        var review = turn(s,details,"MESSAGE","Dị ứng thịt gà",null,null);
+        assertThat(review.path("answer").asText()).contains("Milo","Poodle","5 kg","thịt gà","2 tuổi");
+        var edit = turn(s,review,"PROFILE_EDIT",null,null,null);
+        var revised = turn(s,edit,"MESSAGE","Nặng 5,5 kg",null,null);
+        assertThat(revised.path("answer").asText()).contains("5.5 kg");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pets WHERE owner_id=?",Integer.class,customer.id())).isZero();
+        UUID choice = UUID.fromString(revised.path("choices").get(0).path("id").asText());
+        for (int i=0;i<2;i++) {
+            var result = request(s,revised,"PROFILE_SAVE",null,choice,null,"save",customer.token());
+            assertThat(result.getStatusCode()).as(result.getBody()).isEqualTo(HttpStatus.OK);
+            var saved = json(result).path("data");
+            assertThat(saved.path("choices").get(0).path("label").asText()).isEqualTo(message);
+        }
+        assertThat(jdbc.queryForObject("SELECT name FROM pets WHERE owner_id=? AND species='DOG' AND weight=5.5 AND allergies='thịt gà'",String.class,customer.id())).isEqualTo("Milo");
+    }
+
+    @Test void newCustomerCanBrowseWithoutStartingAProfile() {
+        newScenario("STAFF");
+        var customer = newUser("CUSTOMER");
+        var s = new Scenario(null,customer,null,null,null,null,null,List.of());
+        var services = turn(s,null,"MESSAGE","Bên mình có dịch vụ gì?",null,null);
+        assertThat(services.path("stage").asText()).isEqualTo("SERVICES");
+        var prices = turn(s,services,"MESSAGE","Bảng giá dịch vụ",null,null);
+        assertThat(prices.path("stage").asText()).isEqualTo("PRICE");
+    }
+
+    @Test void firstProfileUnderstandsShortReplies() {
+        var customer = newUser("CUSTOMER");
+        var s = new Scenario(null,customer,null,null,null,null,null,List.of());
+        var start = turn(s,null,"START",null,null,null);
+        var begin = turn(s,start,"PROFILE_BEGIN",null,null,null);
+        var details = turn(s,begin,"MESSAGE","Milo, chó, 5 kg",null,null);
+        var review = turn(s,details,"MESSAGE","Thịt gà",null,null);
+        assertThat(review.path("answer").asText()).contains("Milo · Chó","5 kg","Thịt gà");
+    }
+
+    @Test void firstProfileCanBeCancelledAndCannotBeSavedByText() {
+        var customer = newUser("CUSTOMER");
+        var s = new Scenario(null,customer,null,null,null,null,null,List.of());
+        var start = turn(s,null,"MESSAGE","Tạo hồ sơ mèo tên Bông",null,null);
+        var review = turn(s,start,"PROFILE_SKIP",null,null,null);
+        assertThat(review.path("stage").asText()).isEqualTo("PROFILE_REVIEW");
+        var again = turn(s,review,"MESSAGE","xác nhận",null,null);
+        var cancelled = turn(s,again,"PROFILE_CANCEL",null,null,null);
+        assertThat(cancelled.path("stage").asText()).isEqualTo("PROFILE_CANCELLED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pets WHERE owner_id=?",Integer.class,customer.id())).isZero();
+    }
+
     @Test void askingForAnExamStopsAPendingGroomingDraft() {
         var s = newScenario("STAFF");
         var result = turn(s, draft(s), "MESSAGE", "Đổi sang đặt lịch khám cho Mimi", null, null);

@@ -11,7 +11,7 @@ import { speciesLabel } from '../utils/petSpecies';
 const date = value => new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
 const requestId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-export default function BookingChat({ user, token, pets = [] }) {
+export default function BookingChat({ onPetsLoaded, user, token, pets = [] }) {
   const [reply, setReply] = useState(null);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -27,6 +27,11 @@ export default function BookingChat({ user, token, pets = [] }) {
   const key = `petcare.bookingChat.${user.id}`;
   const apply = value => {
     current.current = value; setReply(value);
+    if (value.stage === 'PROFILE_SAVED') {
+      clinicApi.listAllPets(token).then(onPetsLoaded).catch(() => {
+        if (alive.current) setNotice('Đã lưu hồ sơ. Hãy tải lại trang để cập nhật danh sách thú cưng.');
+      });
+    }
     sessionStorage.setItem(key, value.conversationId);
   };
   async function send(action = 'MESSAGE', text = input, choiceId, draftId, retry) {
@@ -100,10 +105,10 @@ export default function BookingChat({ user, token, pets = [] }) {
           </div>
         </div>;
       })}
-      {!busy && reply?.choices?.length > 0 && <div className="flex flex-col gap-2" aria-label="Lựa chọn đặt lịch">{reply.choices.map(choice => {
+      {!busy && reply?.choices?.length > 0 && <div className="flex flex-col gap-2" aria-label="Lựa chọn tiếp theo">{reply.choices.map(choice => {
         const service = choice.action === 'SERVICE';
         return <button key={choice.id} type="button" aria-pressed={service ? !!choice.selected : undefined} disabled={choice.included}
-          className={'pc-button text-left justify-start min-h-12 ' + (choice.selected ? 'pc-button--soft' : 'pc-button--line')}
+          className={'pc-button text-left justify-start min-h-12 ' + (choice.action === 'PROFILE_SAVE' ? '' : choice.selected ? 'pc-button--soft' : 'pc-button--line')}
           onClick={() => send(service ? 'TOGGLE_SERVICE' : choice.action, choice.selected ? 'Bỏ ' + choice.label : choice.label, choice.id)}>
           <span><strong className="block">{choice.selected && '✓ '}{choice.label}</strong>{choice.detail && <span className="block text-sm font-normal">{choice.included ? 'Đã gồm trong combo' : choice.action === 'PET' ? speciesLabel(choice.detail) : choice.detail.replace(/^(\d+(?:\.\d+)?) đ/, (_, amount) => formatMoney(amount))}</span>}</span>
         </button>;
