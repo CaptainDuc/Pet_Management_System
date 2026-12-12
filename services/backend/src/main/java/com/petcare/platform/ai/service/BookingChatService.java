@@ -7,6 +7,8 @@ import com.petcare.platform.booking.service.BookingService;
 import com.petcare.platform.common.exception.*;
 import com.petcare.platform.loyalty.service.LoyaltyService;
 import com.petcare.platform.pet.domain.Pet;
+import com.petcare.platform.common.security.SecurityUtils;
+import org.springframework.security.access.AccessDeniedException;
 import com.petcare.platform.pet.repository.PetRepository;
 import com.petcare.platform.schedule.service.ScheduleService;
 import com.petcare.platform.servicecatalog.domain.CareService;
@@ -117,7 +119,7 @@ public class BookingChatService {
         boolean emergency = message && "emergency".equals(triage.evaluate(request.message(),null,null,0,false).urgency());
         boolean emergencyInquiry = message && ClinicFaq.asksEmergency(request.message());
         boolean vetRequest = emergencyInquiry || (message && ClinicFaq.requestsVetService(request.message(), true));
-        if(s.bookingId!=null && (!message || confirms(request.message())) && !emergency && !vetRequest) return finish(session,request,"Lịch đã được tạo. Bạn có thể xem chi tiết hoặc mở cuộc trò chuyện mới để đặt lịch khác.",List.of(),List.of(),bookings.get(user,s.bookingId),List.of());
+        if(s.bookingId!=null && !request.action().startsWith("PROFILE_") && s.profileUpdate == null && (!message || confirms(request.message())) && !emergency && !vetRequest) return finish(session,request,"Lịch đã được tạo. Bạn có thể xem chi tiết hoặc mở cuộc trò chuyện mới để đặt lịch khác.",List.of(),List.of(),bookings.get(user,s.bookingId),List.of());
         if(session.expiresAt().isBefore(Instant.now())) throw new ConflictException("CHAT_EXPIRED: Vui lòng mở cuộc trò chuyện mới.");
         if(request.conversationId()!=null && (request.revision()==null || request.revision()!=session.revision()))
             throw new ConflictException("CHAT_CHANGED: Cuộc trò chuyện đã thay đổi. Vui lòng cập nhật trước khi tiếp tục.");
@@ -131,7 +133,7 @@ public class BookingChatService {
         if (s.petId == null && owned.size() == 1 && session.revision() == 0) s.petId = owned.getFirst().getId();
         if(request.message()!=null && !request.message().isBlank()) s.messages.add(new Message("user",request.message().trim()));
         if (emergency || vetRequest) {
-            s.profile=null;
+            s.profile=null; s.profileUpdate=null; s.profileQuestion=null;
             s.careConversationId=null;
             s.historyQuestion=null;
             invalidate(s); s.serviceIds.clear(); s.period=null; s.date=null; s.minute=null; s.untilMinute=null; s.awaiting="TRIAGE";
@@ -139,6 +141,15 @@ public class BookingChatService {
             return finish(session,request,emergency ? ClinicFaq.EMERGENCY : reply,List.of(),List.of(),null,tools);
         }
         boolean profileAction = request.action().startsWith("PROFILE_");
+        boolean updating = s.profileUpdate != null || s.profileQuestion != null;
+        boolean updateAction = profileAction && (updating || Set.of("PROFILE_PICK", "PROFILE_CHANGE").contains(request.action()));
+        boolean profileMessage = "MESSAGE".equals(request.action()) && !owned.isEmpty() && s.profile == null
+                && !triage.looksLikeSymptoms(request.message()) && !CareIntentClassifier.asksForTreatment(request.message())
+                && (ChatProfileUpdate.asks(request.message()) || ChatProfileUpdate.changes(request.message())
+                    || updating && !profileAside(request.message()));
+        if (updateAction || profileMessage) return existingProfile(session, request, user, owned, tools);
+        s.profileUpdate = null;
+        s.profileQuestion = null;
         boolean profileReply = message && s.profile != null;
         if (profileAction || profileReply || (message && owned.isEmpty() && ChatPetProfile.requested(request.message()))) {
             if (profileAction || (!triage.looksLikeSymptoms(request.message()) && !CareIntentClassifier.asksForTreatment(request.message()))) {
@@ -414,6 +425,127 @@ public class BookingChatService {
         return new Choice(UUID.randomUUID(), label, "", action);
     }
 
+    private static boolean profileAside(String text) {
+        return fold(text).matches(".*\\b(dat lich|dich vu|bang gia|lich su|xem ghi nhan|dat lai)\\b.*");
+    }
+
+    private Response existingProfile(Session session, Request request, UUID user, List<Pet> owned, List<String> tools) {
+        State s = session.state();
+        String action = request.action();
+        String text = Objects.toString(request.message(), "");
+        var pending = s.profileUpdate;
+        if (!SecurityUtils.hasPermission("pet:read") || ("PROFILE_SAVE".equals(action) && !SecurityUtils.hasPermission("pet:write")))
+            throw new AccessDeniedException("Bạn không có quyền thực hiện thao tác này.");
+        if (pending != null && "MESSAGE".equals(action)) {
+            String input = text;
+            boolean switching = owned.stream().anyMatch(p -> !p.getId().equals(s.petId) && names(input, p.getName()));
+            if (switching || (ChatProfileUpdate.asks(text) && !ChatProfileUpdate.changes(text))) {
+                s.profileUpdate = null;
+                pending = null;
+            }
+        }
+        var cancel = profileChoice("PROFILE_CANCEL", "Hủy cập nhật");
+        if ("PROFILE_CANCEL".equals(action) || fold(text).matches("huy|huy cap nhat|thoi|khong sua nua")) {
+            s.profileUpdate = null;
+            s.profileQuestion = null;
+            return finish(session, request, "Đã hủy cập nhật. Hồ sơ của bé vẫn giữ nguyên.",
+                    List.of(), List.of(), null, tools, "PROFILE_CANCELLED");
+        }
+
+        Pet target;
+        if (Set.of("PROFILE_PICK", "PROFILE_CHANGE").contains(action)) {
+            if (session.lastResponse() == null || decode(session.lastResponse(), Response.class).choices().stream()
+                    .noneMatch(c -> action.equals(c.action()) && c.id().equals(request.choiceId())))
+                throw new BusinessException("Hãy chọn bé từ danh sách hiện tại.");
+            target = owned.stream().filter(p -> p.getId().equals(request.choiceId())).findFirst()
+                    .orElseThrow(() -> new ResourceNotFoundException("Pet", request.choiceId()));
+            if ("PROFILE_PICK".equals(action)) text = s.profileQuestion;
+        } else if (pending != null) {
+            UUID pendingPetId = pending.petId();
+            target = owned.stream().filter(p -> p.getId().equals(pendingPetId)).findFirst().orElse(null);
+            if (target == null || target.getVersion() != pending.version()) return staleProfile(session, request, tools);
+        } else {
+            if (!"MESSAGE".equals(action)) throw new BusinessException("Không có bản nháp cập nhật.");
+            String input = text;
+            var named = owned.stream().filter(p -> names(input, p.getName())).toList();
+            target = named.size() == 1 ? named.getFirst() : null;
+            if (named.isEmpty() && request.choiceId() != null) {
+                target = owned.stream().filter(p -> p.getId().equals(request.choiceId())).findFirst()
+                        .orElseThrow(() -> new ResourceNotFoundException("Pet", request.choiceId()));
+            } else if (named.isEmpty() && owned.size() == 1) target = owned.getFirst();
+            if (target == null) {
+                if (s.profileQuestion == null || ChatProfileUpdate.changes(text) || ChatProfileUpdate.asks(text))
+                    s.profileQuestion = text;
+                var choices = new ArrayList<Choice>();
+                for (Pet pet : owned) choices.add(new Choice(pet.getId(), pet.getName(),
+                        ("CAT".equals(pet.getSpecies()) ? "Mèo" : "Chó") + " · " + ChatProfileUpdate.weight(pet.getWeight()), "PROFILE_PICK"));
+                choices.add(cancel);
+                return finish(session, request, "Bạn muốn xem hoặc sửa hồ sơ của bé nào?", choices, List.of(), null, tools, "PROFILE_PICK");
+            }
+            if (s.profileQuestion != null && !ChatProfileUpdate.changes(text) && !ChatProfileUpdate.asks(text)) text = s.profileQuestion;
+        }
+        s.profileQuestion = null;
+        if (!Objects.equals(s.petId, target.getId())) {
+            s.petId = target.getId();
+            s.careConversationId = null;
+            s.recommendations = null;
+            invalidate(s);
+        }
+        if ("PROFILE_SAVE".equals(action)) {
+            if (pending == null || pending.confirmation() == null || !pending.confirmation().equals(request.choiceId())
+                    || !"PROFILE_UPDATE_REVIEW".equals(decode(session.lastResponse(), Response.class).stage()))
+                throw new BusinessException("Hãy kiểm tra lại thay đổi trước khi xác nhận.");
+            // Recheck the version under a row lock, even if the persistence context already holds the pet.
+            var versions = jdbc.query("SELECT version FROM pets WHERE id=? AND owner_id=? AND is_active FOR UPDATE",
+                    (rs, i) -> rs.getLong(1), target.getId(), user);
+            if (!versions.equals(List.of(pending.version()))) return staleProfile(session, request, tools);
+            petService.update(user, target.getId(), ChatProfileUpdate.request(target, pending));
+            tools.add("update_pet");
+            s.profileUpdate = null;
+            s.recommendations = null;
+            return finish(session, request, "Đã cập nhật hồ sơ.\n" + ChatProfileUpdate.summary(target),
+                    List.of(), List.of(), null, tools, "PROFILE_SAVED");
+        }
+
+        if (pending != null && pending.confirmation() != null && "MESSAGE".equals(action) && confirms(text)) {
+            var last = decode(session.lastResponse(), Response.class);
+            return finish(session, request, ChatProfileUpdate.review(target, pending) + "\nBấm “Xác nhận cập nhật” để lưu.",
+                    last.choices(), List.of(), null, tools, "PROFILE_UPDATE_REVIEW");
+        }
+        if (!Set.of("MESSAGE", "PROFILE_EDIT", "PROFILE_PICK", "PROFILE_CHANGE").contains(action))
+            throw new BusinessException("Lựa chọn cập nhật không hợp lệ.");
+        if (pending == null && !"PROFILE_CHANGE".equals(action) && !ChatProfileUpdate.changes(text)) {
+            return finish(session, request, ChatProfileUpdate.summary(target),
+                    List.of(new Choice(target.getId(), "Cập nhật hồ sơ", "", "PROFILE_CHANGE")), List.of(), null, tools, "PROFILE_VIEW");
+        }
+        if (pending == null) pending = ChatProfileUpdate.start(target);
+        s.profileUpdate = new ProfileUpdate(pending.petId(), pending.version(), pending.weight(), pending.allergies(), null);
+        String prompt = ChatProfileUpdate.HELP;
+        if (!"PROFILE_CHANGE".equals(action) && !"PROFILE_EDIT".equals(action)) {
+            try {
+                var revised = ChatProfileUpdate.revise(pending, text);
+                String review = ChatProfileUpdate.review(target, revised);
+                if (review != null) {
+                    s.profileUpdate = revised;
+                    return finish(session, request, review,
+                            List.of(new Choice(revised.confirmation(), "Xác nhận cập nhật", "", "PROFILE_SAVE"),
+                                    profileChoice("PROFILE_EDIT", "Chỉnh sửa"), cancel), List.of(), null, tools, "PROFILE_UPDATE_REVIEW");
+                }
+                prompt = "Thông tin này đã có trong hồ sơ. " + ChatProfileUpdate.HELP;
+            } catch (IllegalArgumentException invalid) {
+                prompt = invalid.getMessage();
+            }
+        }
+        return finish(session, request, ChatProfileUpdate.summary(target) + "\n" + prompt,
+                List.of(cancel), List.of(), null, tools, "PROFILE_UPDATE_EDIT");
+    }
+
+    private Response staleProfile(Session session, Request request, List<String> tools) {
+        session.state().profileUpdate = null;
+        return finish(session, request, "Hồ sơ vừa thay đổi ở nơi khác. Mình đã bỏ bản nháp để tránh ghi đè. Bạn xem lại hồ sơ rồi cập nhật nhé.",
+                List.of(), List.of(), null, tools, "PROFILE_STALE");
+    }
+
     private Response profileTurn(Session session, Request request, UUID user, List<Pet> owned, List<String> tools) {
         State state = session.state();
         String action = request.action();
@@ -505,7 +637,7 @@ public class BookingChatService {
             tools.add("agent_step");
             for (var slot : s.offers) if (!refs.containsValue(slot.id())) refs.put("t" + (refs.size() + 1), slot.id());
             var context = agentContext(s);
-            context.put("pets", owned.stream().map(p -> Map.of("id", p.getId(), "name", p.getName(), "species", p.getSpecies())).toList());
+            context.put("pets", owned.stream().map(ChatProfileUpdate::context).toList());
             context.put("catalogColumns", List.of("id", "name", "price", "durationMinutes", "components"));
             context.put("catalog", catalog.stream().map(v -> List.of(v.getId(), v.getName(), v.getBasePrice(),
                     v.getDurationMinutes(), v.getIncludedServiceIds())).toList());
@@ -597,7 +729,7 @@ public class BookingChatService {
         switch (name) {
             case "get_user_pets" -> {
                 agentKeys(args, Set.of()); tools.add(name);
-                return owned.stream().map(p -> Map.of("id", p.getId(), "name", p.getName(), "species", p.getSpecies())).toList();
+                return owned.stream().map(ChatProfileUpdate::context).toList();
             }
             case "get_services" -> {
                 agentKeys(args, Set.of()); tools.add(name);
@@ -909,7 +1041,7 @@ public class BookingChatService {
                 tools.contains("get_care_history") ? "care_history" : tools.contains("public_care") ? "care" : null,sources));
         if(s.messages.size()>40) s.messages=new ArrayList<>(s.messages.subList(s.messages.size()-40,s.messages.size()));
         Response response=new Response(session.id(),session.revision()+1,OffsetDateTime.now(ZONE),stage,answer,choices,slots,
-                Set.of("CARE_HISTORY","PRICE").contains(stage) ? null : s.draft,booking,List.copyOf(s.messages),List.copyOf(tools),s.petId);
+                stage.startsWith("PROFILE_") || Set.of("CARE_HISTORY","PRICE").contains(stage) ? null : s.draft,booking,List.copyOf(s.messages),List.copyOf(tools),s.petId);
         jdbc.update("UPDATE booking_chat_sessions SET revision=?,state=?,last_request_id=?,last_response=?,confirmed_booking_id=?,updated_at=now() WHERE id=?",
                 response.revision(),encode(s),request.requestId(),encode(response),s.bookingId,session.id());
         return response;

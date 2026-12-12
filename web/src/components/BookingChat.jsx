@@ -27,9 +27,9 @@ export default function BookingChat({ onPetsLoaded, user, token, pets = [] }) {
   const key = `petcare.bookingChat.${user.id}`;
   const apply = value => {
     current.current = value; setReply(value);
-    if (value.stage === 'PROFILE_SAVED') {
+    if (['PROFILE_SAVED', 'PROFILE_STALE', 'PROFILE_VIEW'].includes(value.stage)) {
       clinicApi.listAllPets(token).then(onPetsLoaded).catch(() => {
-        if (alive.current) setNotice('Đã lưu hồ sơ. Hãy tải lại trang để cập nhật danh sách thú cưng.');
+        if (alive.current) setNotice('Hãy tải lại trang để cập nhật danh sách thú cưng.');
       });
     }
     sessionStorage.setItem(key, value.conversationId);
@@ -88,6 +88,9 @@ export default function BookingChat({ onPetsLoaded, user, token, pets = [] }) {
           {pets.map(pet => <option key={pet.id} value={pet.id}>{pet.name}</option>)}
         </select>
       </label>
+      <button type="button" className="pc-button pc-button--soft pc-button--small"
+        disabled={busy || !reply || reply.stage?.startsWith('PROFILE_UPDATE_')}
+        onClick={() => send('MESSAGE', 'Xem hồ sơ thú cưng', reply.petId)}>Xem hồ sơ bé</button>
       {reply?.petId && <button type="button" className="pc-button pc-button--soft pc-button--small" disabled={busy}
         onClick={() => send('MESSAGE', 'Xem ghi nhận lần chăm sóc gần nhất', reply.petId)}>Xem ghi nhận lần chăm sóc gần nhất</button>}
     </div>}

@@ -18,6 +18,20 @@ Backend thu thập thông tin bằng quy tắc tiếng Việt trong phiên chat,
 
 Chỉ hành động `PROFILE_SAVE` kèm mã lựa chọn của bản nháp đang hiển thị và phiên bản hội thoại hiện tại mới được lưu hồ sơ. Backend lấy chủ sở hữu từ tài khoản đăng nhập, kiểm tra lại xem đã có bé chưa rồi gọi `PetService.create`. Không cần migration. Khi đã có hồ sơ, khách dùng mục Thú cưng để thêm bé tiếp theo.
 
+## Xem và sửa hồ sơ đã có
+
+Trên Web và Mobile, chọn **Xem hồ sơ bé** hoặc nhắn “Bông hiện tại nặng bao nhiêu kg?” để tra cân nặng và dị ứng mới nhất. Mỗi lượt mới đọc lại hồ sơ đang hoạt động của chính khách hàng. Khi có nhiều bé, chọn tên trong danh sách nếu chưa xác định được bé. Các tin nhắn đã gửi giữ nguyên nội dung tại thời điểm gửi.
+
+Khách có thể chọn **Cập nhật hồ sơ** hoặc nhập thẳng “Bông bây giờ còn 5 kg và hết dị ứng thịt gà rồi, cập nhật giúp tôi”. Chat hiển thị giá trị hiện tại và giá trị đề xuất. **Chỉnh sửa** cho phép sửa lại bản nháp. **Hủy cập nhật** bỏ bản nháp. Chỉ **Xác nhận cập nhật** mới lưu thay đổi.
+
+- Nhập cân nặng hiện tại theo kg, ví dụ “Bông nặng 4,5 kg”. Nếu chỉ biết số kg tăng hoặc giảm, hãy kiểm tra lại cân nặng hiện tại.
+- “Thêm dị ứng tôm” giữ các mục cũ. “Hết dị ứng gà” chỉ bỏ gà và giữ các mục khác. “Xóa tất cả dị ứng” làm trống trường này.
+- “Chưa ghi nhận” nghĩa là hồ sơ hiện không ghi dị ứng. Chat không kết luận bé đã khỏi.
+- Nếu một thiết bị khác đã lưu hồ sơ sau khi tạo bản nháp, backend bỏ bản nháp cũ. Khách cần xem lại dữ liệu mới rồi nhập lại thay đổi. Hồ sơ đã cập nhật được dùng từ lượt tư vấn hoặc yêu cầu gợi ý kế tiếp.
+- Cập nhật trong chat chỉ thay đổi cân nặng và dị ứng. Các trường khác vẫn chỉnh trong mục Thú cưng.
+
+Backend xử lý các câu tra cứu và hành động cập nhật ngay cả khi tắt Agent. Mỗi lần gọi Agent, trường `pets` và công cụ `get_user_pets` cung cấp `weightKg` và `allergies` mới nhất. Agent không có công cụ ghi hồ sơ. Backend kiểm tra quyền, mã bản nháp, phiên bản hội thoại và phiên bản hồ sơ trước khi gọi `PetService.update`.
+
 ## Quy trình
 
 1. `get_user_pets`: chỉ lấy thú cưng đang hoạt động của người đăng nhập. Nếu

@@ -78,7 +78,12 @@ export default function Chat() {
         <View style={{ flex: 1 }}><Text accessibilityRole="header" style={S.heading}>Trợ lý đặt lịch</Text><Text style={S.body}>Chọn giờ thật, xác nhận rõ ràng</Text></View>
         <Pressable accessibilityRole="button" accessibilityLabel="Trò chuyện mới" accessibilityState={{ disabled: busy }} disabled={busy} onPress={reset} style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 13, justifyContent: 'center', alignItems: 'center', backgroundColor: pressed ? C.selected : 'transparent', opacity: busy ? .4 : 1 })}><Ionicons name="create-outline" size={23} color={C.navy} /></Pressable>
       </View>
-      <Text style={[S.body, { fontSize: 12, lineHeight: 18 }]}>Mình chỉ tạo lịch sau khi bạn kiểm tra bản nháp và xác nhận.</Text>
+      {reply && !['NO_PET', 'PROFILE_DETAILS', 'PROFILE_REVIEW', 'PROFILE_PICK', 'PROFILE_UPDATE_REVIEW', 'PROFILE_UPDATE_EDIT'].includes(reply.stage) &&
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => submit('MESSAGE', 'Xem hồ sơ thú cưng', reply.petId)}
+          style={({pressed}) => [S.row, { minHeight: 44, opacity: pressed || busy ? 0.55 : 1 }]}>
+          <Ionicons name="paw-outline" color={C.navy} size={18} />
+          <Text style={S.label}>Xem hồ sơ bé</Text>
+        </Pressable>}
     </View>
     <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, width: '100%', maxWidth: 760, alignSelf: 'center' }}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onContentSizeChange={scrollToEnd} onLayout={scrollToEnd}
@@ -97,7 +102,7 @@ export default function Chat() {
         </View>;
       })}
       <View style={{ gap: 12 }}>
-        {!busy && (reply?.choices || []).map(choice => choice.action.startsWith('PROFILE_') ?
+        {!busy && (reply?.choices || []).map(choice => choice.action.startsWith('PROFILE_') && choice.action !== 'PROFILE_PICK' ?
           <Button key={choice.id} title={choice.label} secondary={choice.action !== 'PROFILE_SAVE'}
             onPress={() => submit(choice.action, choice.label, choice.id)} /> :
           <Choice key={choice.id} title={choice.label}

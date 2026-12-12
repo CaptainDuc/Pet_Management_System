@@ -63,6 +63,28 @@ class BookingAgentTest extends IntegrationTestBase {
         });
     }
 
+    @Test void agentUsesCurrentProfileEvenAfterAnExternalChangeInTheSameChat() {
+        var s = newScenario("STAFF");
+        var round = new AtomicInteger();
+        when(agent.step(anyList(), anyMap(), anyLong())).thenAnswer(call -> {
+            JsonNode context = MAPPER.valueToTree(call.getArgument(1));
+            var pet = context.path("pets").get(0);
+            boolean first = round.getAndIncrement() == 0;
+            assertThat(pet.path("weightKg").doubleValue()).isEqualTo(first ? 8.0 : 5.0);
+            assertThat(pet.path("allergies").toString()).isEqualTo(first ? "[\"gà\"]" : "[]");
+            return answer("Đang tư vấn cho Mimi.");
+        });
+        jdbc.update("update pets set weight=8, allergies='gà' where id=?",s.petId());
+        var first = turn(s,null,"MESSAGE","Tư vấn tắm cho Mimi",null,null);
+        var save = send(HttpMethod.PUT, "/api/v1/pets/" + s.petId(), s.customer().token(),
+                Map.of("name","Mimi","species","CAT","weight",5,"allergies",""));
+        assertThat(save.getStatusCode()).isEqualTo(HttpStatus.OK);
+        var read = turn(s,first,"MESSAGE","Mimi hiện tại nặng bao nhiêu kg?",null,null);
+        assertThat(read.path("answer").asText()).contains("5 kg","Chưa ghi nhận");
+        turn(s,read,"MESSAGE","Tư vấn thêm cho Mimi",null,null);
+        assertThat(round.get()).isEqualTo(2);
+    }
+
     @Test void modelSelectsToolsAndOnlyExplicitCustomerConfirmationCreatesOneBooking() {
         var s = newScenario("STAFF"); draftScript(s);
         var draft = turn(s, null, "MESSAGE", "Tìm giờ rồi chuẩn bị nháp giúp tôi", null, null);

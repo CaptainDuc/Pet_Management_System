@@ -21,6 +21,19 @@ final class ChatPetProfile {
         return fold(text).matches(".*\\b(tao|them|dang ky) (moi )?(ho so|thu cung|be|cho|meo)\\b.*");
     }
 
+    static BigDecimal weightIn(String text) {
+        String weight = capture(text, "(?<![\\d.,+-])(\\d+(?:[.,]\\d+)?)\\s*(?:kg|ký|kí)\\b");
+        if (weight == null && text.matches("(?isU).*\\d\\s*(kg|ký|kí)\\b.*"))
+            throw new IllegalArgumentException("Hãy kiểm tra lại cân nặng, ví dụ 4,5 kg.");
+        if (weight != null) {
+            BigDecimal value = new BigDecimal(weight.replace(',', '.'));
+            if (value.signum() <= 0 || value.scale() > 2 || value.compareTo(BigDecimal.valueOf(9999.99)) > 0)
+                throw new IllegalArgumentException("Hãy nhập cân nặng dương với tối đa hai chữ số thập phân, ví dụ 4,5 kg.");
+            return value;
+        }
+        return null;
+    }
+
     static String collect(Profile p, String text, boolean initial) {
         String normalized = fold(text);
         boolean awaitingAllergies = !initial && p.name != null && p.species != null && !p.askedAllergies;
@@ -34,14 +47,11 @@ final class ChatPetProfile {
             p.species = species;
         }
 
-        String weight = capture(text, "(?<![\\d.,+-])(\\d+(?:[.,]\\d+)?)\\s*(?:kg|ký|kí)\\b");
-        if (weight == null && text.matches("(?isU).*\\d\\s*(kg|ký|kí)\\b.*"))
-            return "Hãy kiểm tra lại cân nặng, ví dụ 4,5 kg.";
-        if (weight != null) {
-            BigDecimal value = new BigDecimal(weight.replace(',', '.'));
-            if (value.signum() <= 0 || value.scale() > 2 || value.compareTo(BigDecimal.valueOf(9999.99)) > 0)
-                return "Hãy nhập cân nặng dương với tối đa hai chữ số thập phân, ví dụ 4,5 kg.";
-            p.weight = value;
+        try {
+            BigDecimal weight = weightIn(text);
+            if (weight != null) p.weight = weight;
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
         }
         String name = capture(text, "\\b(?:tên|ten)(?: là)?\\s*[:=]?\\s+([\\p{L}\\p{M}0-9 -]+?)(?=\\s+(?:là|nặng|giống|chó|mèo|đực|cái|dị ứng|\\d)|[,.;!\\n]|$)");
         if (!initial && name == null && p.name == null) {

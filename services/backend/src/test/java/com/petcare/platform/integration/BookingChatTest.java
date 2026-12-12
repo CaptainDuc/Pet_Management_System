@@ -14,6 +14,83 @@ class BookingChatTest extends IntegrationTestBase {
         return scenario;
     }
 
+    private UUID firstProfileChoice(JsonNode reply) {
+        return UUID.fromString(reply.path("choices").get(0).path("id").asText());
+    }
+
+    private void updatePet(Scenario s, double kg, String allergies) {
+        var saved = send(HttpMethod.PUT, "/api/v1/pets/" + s.petId(), s.customer().token(),
+                Map.of("name","Bông","species","CAT","weight",kg,"allergies",allergies,"notes","Giữ nguyên",
+                        "gender","FEMALE","dateOfBirth","2022-03-04","photoUrl","https://example.org/cat.jpg"));
+        assertThat(saved.getStatusCode()).as(saved.getBody()).isEqualTo(HttpStatus.OK);
+    }
+
+    private JsonNode currentPet(Scenario s) {
+        return json(send(HttpMethod.GET, "/api/v1/pets/" + s.petId(), s.customer().token(), null)).path("data");
+    }
+
+    @Test void profileReadsLiveDataAndRequiresExplicitConfirmationForChanges() {
+        var s = newScenario("STAFF");
+        updatePet(s,8,"thịt gà, cá");
+        var old = turn(s,null,"MESSAGE","Bông hiện tại nặng bao nhiêu kg?",null,null);
+        assertThat(old.path("answer").asText()).contains("8 kg","thịt gà, cá");
+        var review = turn(s,old,"MESSAGE","Bông bây giờ còn 5 kg và hết dị ứng thịt gà rồi, cập nhật giúp tôi.",null,null);
+        assertThat(review.path("answer").asText()).contains("8 kg → 5 kg","thịt gà, cá → cá");
+        var confirmText = turn(s,review,"MESSAGE","Xác nhận",null,null);
+        assertThat(currentPet(s).path("weight").doubleValue()).isEqualTo(8);
+        var id = firstProfileChoice(confirmText);
+        for (int i=0; i<2; i++) {
+            var res = request(s,confirmText,"PROFILE_SAVE","Xác nhận cập nhật",id,null,"update-once",s.customer().token());
+            assertThat(res.getStatusCode()).as(res.getBody()).isEqualTo(HttpStatus.OK);
+            assertThat(json(res).path("data").path("answer").asText()).contains("5 kg","Dị ứng · cá").doesNotContain("gà");
+        }
+        var updated = currentPet(s);
+        assertThat(updated.path("weight").doubleValue()).isEqualTo(5);
+        assertThat(updated.path("allergies").asText()).isEqualTo("cá");
+        assertThat(updated.path("gender").asText()).isEqualTo("FEMALE");
+        assertThat(updated.path("notes").asText()).isEqualTo("Giữ nguyên");
+        assertThat(updated.path("dateOfBirth").asText()).isEqualTo("2022-03-04");
+        assertThat(updated.path("photoUrl").asText()).isEqualTo("https://example.org/cat.jpg");
+        assertThat(count(s)).isZero();
+    }
+
+    @Test void staleProfileReviewDoesNotOverwriteAnExternalEdit() {
+        var s = newScenario("STAFF");
+        updatePet(s,8,"gà");
+        var draft = turn(s,null,"MESSAGE","Cập nhật cân nặng Bông 6 kg",null,null);
+        updatePet(s,5.5,"");
+        var stale = turn(s,draft,"PROFILE_SAVE",null,firstProfileChoice(draft),null);
+        assertThat(stale.path("stage").asText()).isEqualTo("PROFILE_STALE");
+        var latest = turn(s,stale,"MESSAGE","Bông có dị ứng gì không?",null,null);
+        assertThat(latest.path("answer").asText()).contains("5,5 kg","Chưa ghi nhận").doesNotContain("gà");
+        var edit = turn(s,latest,"PROFILE_CHANGE",null,firstProfileChoice(latest),null);
+        var review = turn(s,edit,"MESSAGE","Thêm dị ứng tôm",null,null);
+        var editing = turn(s,review,"PROFILE_EDIT",null,null,null);
+        var changed = turn(s,editing,"MESSAGE","Nặng 4,5 kg",null,null);
+        assertThat(changed.path("answer").asText()).contains("4,5 kg","tôm");
+        assertThat(request(s,changed,"PROFILE_SAVE",null,firstProfileChoice(review),null,"old",s.customer().token())
+                .getStatusCode().is4xxClientError()).isTrue();
+        turn(s,changed,"PROFILE_CANCEL",null,null,null);
+        assertThat(currentPet(s).path("weight").doubleValue()).isEqualTo(5.5);
+        assertThat(currentPet(s).path("allergies").asText()).isEmpty();
+    }
+
+    @Test void multiplePetsRequireAnOwnedChoiceAndOnlyChangeTheChosenPet() {
+        var s = newScenario("STAFF");
+        updatePet(s,8,"gà, bò");
+        UUID other = createPet(s.customer().token());
+        UUID stranger = createPet(newUser("CUSTOMER").token());
+        var which = turn(s,null,"MESSAGE","Xóa tất cả dị ứng",null,null);
+        assertThat(which.path("stage").asText()).isEqualTo("PROFILE_PICK");
+        assertThat(request(s,which,"PROFILE_PICK",null,stranger,null,"wrong",s.customer().token())
+                .getStatusCode().is4xxClientError()).isTrue();
+        var review = turn(s,which,"PROFILE_PICK","Bông",s.petId(),null);
+        assertThat(review.path("answer").asText()).contains("gà, bò → Chưa ghi nhận");
+        turn(s,review,"PROFILE_SAVE",null,firstProfileChoice(review),null);
+        assertThat(currentPet(s).path("allergies").asText()).isEmpty();
+        assertThat(jdbc.queryForObject("select name from pets where id=?",String.class,other)).isEqualTo("Mimi");
+    }
+
     @Test void firstProfileRequiresReviewAndResumesOriginalRequest() {
         var customer = newUser("CUSTOMER");
         var s = new Scenario(null,customer,null,null,null,null,null,List.of());

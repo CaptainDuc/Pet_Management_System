@@ -11,7 +11,7 @@ public final class BookingChat {
     public record Request(UUID conversationId, Long revision,
                           @NotBlank @Size(max=80) String requestId,
                           @Size(max=2000) String message,
-                          @NotBlank @Pattern(regexp="PROFILE_SAVE|PROFILE_CANCEL|PROFILE_EDIT|PROFILE_SKIP|PROFILE_BEGIN|START|FROM_CARE|MESSAGE|PET|SERVICE|EDIT_SERVICES|TOGGLE_SERVICE|DONE_SERVICES|SLOT|PLAN|CONFIRM") String action,
+                          @NotBlank @Pattern(regexp="PROFILE_PICK|PROFILE_CHANGE|PROFILE_SAVE|PROFILE_CANCEL|PROFILE_EDIT|PROFILE_SKIP|PROFILE_BEGIN|START|FROM_CARE|MESSAGE|PET|SERVICE|EDIT_SERVICES|TOGGLE_SERVICE|DONE_SERVICES|SLOT|PLAN|CONFIRM") String action,
                           UUID choiceId, UUID draftId, @Size(max=100) List<@NotNull UUID> serviceIds,
                           @Size(max=2000) String previousQuestion) {}
     public record Choice(UUID id, String label, String detail, String action, boolean selected, boolean included) {
@@ -36,7 +36,10 @@ public final class BookingChat {
         public boolean askedAllergies;
         public UUID confirmation;
     }
+    public record ProfileUpdate(UUID petId, long version, BigDecimal weight, String allergies, UUID confirmation) {}
     public static class State {
+        public ProfileUpdate profileUpdate;
+        public String profileQuestion;
         public Profile profile;
         public UUID petId;
         @com.fasterxml.jackson.annotation.JsonAlias("serviceId")

@@ -26,7 +26,11 @@ export default function Pets() {
   const [error, setError] = useState('');
   const load = useCallback(async () => {
     setLoading(true); setError('');
-    try { setPets(rows(await api.get('/pets?size=50'))); }
+    try {
+      const latest = rows(await api.get('/pets?size=50'));
+      setPets(latest);
+      setSelected(current => current && (latest.find(pet => pet.id === current.id) || current));
+    }
     catch (err) { setError(err.message); }
     finally { setLoading(false); }
   }, []);
