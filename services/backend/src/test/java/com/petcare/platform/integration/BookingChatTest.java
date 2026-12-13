@@ -129,7 +129,8 @@ class BookingChatTest extends IntegrationTestBase {
         var customer = newUser("CUSTOMER");
         var s = new Scenario(null,customer,null,null,null,null,null,List.of());
         var start = turn(s,null,"START",null,null,null);
-        var begin = turn(s,start,"PROFILE_BEGIN",null,null,null);
+        assertThat(start.path("choices").size()).isZero();
+        var begin = turn(s,start,"MESSAGE","Tạo hồ sơ thú cưng",null,null);
         var details = turn(s,begin,"MESSAGE","Milo, chó, 5 kg",null,null);
         var review = turn(s,details,"MESSAGE","Thịt gà",null,null);
         assertThat(review.path("answer").asText()).contains("Milo · Chó","5 kg","Thịt gà");
@@ -396,8 +397,9 @@ class BookingChatTest extends IntegrationTestBase {
     @Test void collectsFourFieldsBeforeAvailabilityAndCreatesOnlyAfterExplicitConfirmation() {
         var s=newScenario("STAFF");
         var first=turn(s,null,"START",null,null,null);
-        assertThat(first.path("tools").toString()).contains("get_user_pets","get_services").doesNotContain("find_available_slots");
-        assertThat(first.path("answer").asText()).contains("Mimi");
+        assertThat(first.path("tools").toString()).contains("get_user_pets").doesNotContain("get_services","find_available_slots");
+        assertThat(first.path("choices").size()).isZero();
+        assertThat(first.path("petId").asText()).isEqualTo(s.petId().toString());
         var service=turn(s,first,"SERVICE",null,s.serviceId(),null);
         assertThat(service.path("stage").asText()).isEqualTo("DATE");
         assertThat(service.path("tools").toString()).doesNotContain("find_available_slots");

@@ -7,17 +7,33 @@ import api from '../../src/api/client';
 import { C, S, dateLabel, money } from '../../src/theme';
 import { Button, Choice } from '../../src/ui';
 import { bookingStatusLabel } from '../../src/petPresentation';
+import { useShopCart } from '../../src/ShopCart';
+import { cartWithRecommendation } from '../../../web/src/utils/shop';
 import { speciesLabel } from '../../src/petSpecies';
 
-const welcome = [{ role: 'assistant', text: 'Mình giúp bạn đặt lịch chăm sóc cho bé. Bạn muốn chọn dịch vụ và ngày nào?' }];
 const requestId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 export default function Chat() {
   const [reply, setReply] = useState(null);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState('');
   const [failure, setFailure] = useState(null);
   const [notice, setNotice] = useState('');
+  const { cart, setCart, storageError } = useShopCart();
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(false);
+  async function addProducts(choice) {
+    if (adding || !cart) return;
+    setAdding(true); setAdded(false); setNotice('');
+    try {
+      const catalog = await api.get('/shop/catalog');
+      const next = cartWithRecommendation(cart, catalog, choice.variantIds, choice.productTotal);
+      if (alive.current) { setCart(next); setAdded(true); setNotice('Đã thêm sản phẩm vào giỏ hàng.'); }
+    } catch (err) {
+      if (alive.current) setNotice(err.message);
+    } finally { if (alive.current) setAdding(false); }
+  }
   const [focused, setFocused] = useState(false);
   const current = useRef(null);
   const pending = useRef(null);
@@ -25,7 +41,7 @@ export default function Chat() {
   const follow = useRef(true);
   const list = useRef(null);
   const insets = useSafeAreaInsets();
-  const apply = value => { current.current = value; setReply(value); };
+  const apply = value => { follow.current = true; current.current = value; setReply(value); };
 
   async function submit(action = 'MESSAGE', text = input, choiceId, draftId, retry) {
     if (pending.current || (action === 'MESSAGE' && !text?.trim() && !retry)) return;
@@ -33,7 +49,8 @@ export default function Chat() {
     const body = retry || { conversationId: previous?.conversationId, revision: previous?.revision,
       requestId: requestId(), action, message: text?.trim() || undefined, choiceId, draftId };
     const controller = new AbortController(); pending.current = controller;
-    setBusy(true); setFailure(null); setNotice(''); follow.current = true;
+    setBusy(true); setFailure(null); setNotice(''); setAdded(false); follow.current = true;
+    setSending(body.action === 'MESSAGE' ? body.message : '');
     if (!retry) setInput('');
     try {
       const result = await api.post('/ai/booking-chat', body, { signal: controller.signal, timeout: 60000 });
@@ -49,8 +66,9 @@ export default function Chat() {
       }
       if (alive.current) setFailure({ body, text: err.message.includes('CHAT_EXPIRED')
         ? 'Cuộc trò chuyện đã hết hạn. Bạn bấm Trò chuyện mới để bắt đầu lại nhé.'
-        : 'Chưa nhận được kết quả. Nếu vừa xác nhận, bạn gửi lại yêu cầu để kiểm tra; hệ thống sẽ tránh tạo lịch trùng.' });
-    } finally { if (pending.current === controller) { pending.current = null; if (alive.current) setBusy(false); } }
+        : body.action === 'MESSAGE' ? 'Chưa nhận được phản hồi. Bạn thử gửi lại tin nhắn nhé.'
+        : 'Chưa nhận được kết quả. Nếu vừa xác nhận, bạn gửi lại yêu cầu để kiểm tra. Hệ thống sẽ tránh tạo lịch trùng.' });
+    } finally { if (pending.current === controller) { pending.current = null; if (alive.current) { setSending(''); setBusy(false); } } }
   }
   useEffect(() => {
     alive.current = true; submit('START', '');
@@ -66,7 +84,8 @@ export default function Chat() {
     { text: 'Giữ lại', style: 'cancel' },
     { text: 'Trò chuyện mới', onPress: () => { apply(null); setInput(''); setFailure(null); submit('START', ''); } },
   ]);
-  const messages = reply?.messages || welcome;
+  const messages = reply?.messages || [];
+  const pendingText = sending || (failure?.body?.action === 'MESSAGE' && failure.body.message);
   const draft = failure ? null : reply?.draft;
   const booking = reply?.booking;
   const scrollToEnd = () => { if (follow.current) list.current?.scrollToEnd({ animated: false }); };
@@ -75,20 +94,14 @@ export default function Chat() {
     <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.white }}>
       <View style={S.row}>
         <Pressable accessibilityRole="button" accessibilityLabel="Về tổng quan" onPress={() => router.navigate('/(customer)/dashboard')} style={({ pressed }) => ({ minWidth: 48, minHeight: 48, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.selected : C.ground })}><Ionicons name="arrow-back" size={22} color={C.navy} /></Pressable>
-        <View style={{ flex: 1 }}><Text accessibilityRole="header" style={S.heading}>Trợ lý đặt lịch</Text><Text style={S.body}>Chọn giờ thật, xác nhận rõ ràng</Text></View>
+        <View style={{ flex: 1 }}><Text accessibilityRole="header" style={S.heading}>Trợ lý PetCare</Text></View>
         <Pressable accessibilityRole="button" accessibilityLabel="Trò chuyện mới" accessibilityState={{ disabled: busy }} disabled={busy} onPress={reset} style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 13, justifyContent: 'center', alignItems: 'center', backgroundColor: pressed ? C.selected : 'transparent', opacity: busy ? .4 : 1 })}><Ionicons name="create-outline" size={23} color={C.navy} /></Pressable>
       </View>
-      {reply && !['NO_PET', 'PROFILE_DETAILS', 'PROFILE_REVIEW', 'PROFILE_PICK', 'PROFILE_UPDATE_REVIEW', 'PROFILE_UPDATE_EDIT'].includes(reply.stage) &&
-        <Pressable accessibilityRole="button" disabled={busy} onPress={() => submit('MESSAGE', 'Xem hồ sơ thú cưng', reply.petId)}
-          style={({pressed}) => [S.row, { minHeight: 44, opacity: pressed || busy ? 0.55 : 1 }]}>
-          <Ionicons name="paw-outline" color={C.navy} size={18} />
-          <Text style={S.label}>Xem hồ sơ bé</Text>
-        </Pressable>}
     </View>
     <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, width: '100%', maxWidth: 760, alignSelf: 'center' }}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onContentSizeChange={scrollToEnd} onLayout={scrollToEnd}
       onScrollEndDrag={followAfterGesture} onMomentumScrollEnd={followAfterGesture}>
-      {messages.map((item, index) => {
+      {(pendingText ? [...messages, { role: 'user', text: pendingText }] : messages).map((item, index) => {
         const mine = item.role === 'user';
         return <View key={`${index}-${item.role}`} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '94%', gap: 6 }}>
           <Text style={[S.label, { paddingHorizontal: 4, fontSize: 12 }]}>{mine ? 'Bạn' : 'PetCare Studio · Trợ lý'}</Text>
@@ -102,7 +115,13 @@ export default function Chat() {
         </View>;
       })}
       <View style={{ gap: 12 }}>
-        {!busy && (reply?.choices || []).map(choice => choice.action.startsWith('PROFILE_') && choice.action !== 'PROFILE_PICK' ?
+        {!busy && (reply?.choices || []).map(choice => ['PRODUCT','PLAN'].includes(choice.action) ?
+          <View key={choice.id} style={[S.card, { gap:10 }]}>
+            <Text style={S.label}>{choice.label}</Text>
+            <Text style={S.body}>{choice.detail}</Text>
+            {!!choice.variantIds?.length && <Button title="Thêm vào giỏ" secondary disabled={!cart || adding} onPress={() => addProducts(choice)} />}
+            {choice.action === 'PLAN' && <Button title="Đặt lịch" disabled={adding} onPress={() => submit('PLAN', 'Chọn dịch vụ trong ' + choice.label, choice.id)} />}
+          </View> : choice.action.startsWith('PROFILE_') && choice.action !== 'PROFILE_PICK' ?
           <Button key={choice.id} title={choice.label} secondary={choice.action !== 'PROFILE_SAVE'}
             onPress={() => submit(choice.action, choice.label, choice.id)} /> :
           <Choice key={choice.id} title={choice.label}
@@ -128,12 +147,14 @@ export default function Chat() {
         {booking && <View style={[S.card, { gap: 12 }]}><Text style={S.heading}>Lịch hẹn của {booking.petName}</Text><Text style={S.label}>BK-{booking.id.slice(0, 8).toUpperCase()} · {money(booking.totalAmount)}</Text><Text style={S.body}>{bookingStatusLabel(booking.status)}</Text><Button title="Xem lịch vừa đặt" onPress={() => router.push({ pathname: '/(customer)/appointments', params: { appointmentId: booking.id, createdBookingId: booking.id } })} />{['UNPAID', 'PARTIALLY_PAID'].includes(booking.paymentStatus) && !booking.payment?.reviewRequired && !['CANCELLED', 'NO_SHOW'].includes(booking.status) && <Button title="Thanh toán VietQR" secondary onPress={() => router.push({ pathname: '/(customer)/payment', params: { bookingId: booking.id } })} />}</View>}
         {busy && <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', gap: 10, alignItems: 'center', minHeight: 48 }}><ActivityIndicator color={C.navy} /><Text style={S.body}>Mình đang kiểm tra thông tin…</Text></View>}
         {notice ? <Text accessibilityLiveRegion="polite" style={S.body}>{notice}</Text> : null}
+        {added && <Button title="Xem giỏ hàng" secondary onPress={() => router.navigate({ pathname:'/(customer)/shop', params:{view:'cart'} })} />}
+        {!!storageError && <Text style={S.error}>{storageError}</Text>}
         {failure && <View accessibilityRole="alert" style={{ gap: 10 }}><Text style={S.error}>{failure.text}</Text><Button title="Gửi lại yêu cầu" disabled={busy} secondary onPress={() => submit(undefined, undefined, undefined, undefined, failure.body)} /></View>}
       </View>
     </ScrollView>
     <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.white }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', width: '100%', maxWidth: 760, alignSelf: 'center' }}>
-        <TextInput accessibilityLabel="Tin nhắn cho trợ lý AI" placeholder="Ví dụ: tắm và cắt móng cho Milo sáng mai…" placeholderTextColor={C.mutedLight} selectionColor={C.sky} value={input} onChangeText={setInput} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} multiline maxLength={1000} style={[S.input, { flex: 1, minHeight: 50, maxHeight: 120, paddingTop: 13, borderColor: focused ? C.sky : C.border }]} />
+        <TextInput accessibilityLabel="Tin nhắn cho trợ lý AI" placeholder="Nhắn cho PetCare…" placeholderTextColor={C.mutedLight} selectionColor={C.sky} value={input} onChangeText={setInput} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} multiline returnKeyType="send" submitBehavior="submit" onSubmitEditing={() => { if (!busy) submit(); }} maxLength={1000} style={[S.input, { flex: 1, minHeight: 50, maxHeight: 120, paddingTop: 13, borderColor: focused ? C.sky : C.border }]} />
         <Pressable accessibilityRole="button" accessibilityLabel="Gửi tin nhắn" accessibilityState={{ disabled: busy || !input.trim() }} disabled={busy || !input.trim()} onPress={() => submit()} style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, justifyContent: 'center', alignItems: 'center', backgroundColor: pressed ? C.navyPressed : C.navy, opacity: busy || !input.trim() ? .4 : 1 })}><Ionicons name="arrow-up" color={C.white} size={24} /></Pressable>
       </View>
     </View>

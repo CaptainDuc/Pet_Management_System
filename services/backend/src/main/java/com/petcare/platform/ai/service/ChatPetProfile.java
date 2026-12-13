@@ -12,6 +12,27 @@ import static com.petcare.platform.ai.service.BookingChatLanguage.fold;
 final class ChatPetProfile {
     private ChatPetProfile() {}
 
+    static String speciesCode(String value) {
+        return switch (fold(value)) {
+            case "dog", "cho", "cun" -> "DOG";
+            case "cat", "meo" -> "CAT";
+            default -> null;
+        };
+    }
+
+    static String speciesLabel(String value) {
+        return switch (Objects.toString(speciesCode(value), "")) {
+            case "DOG" -> "Chó";
+            case "CAT" -> "Mèo";
+            default -> "Chưa rõ loài";
+        };
+    }
+
+    static String speciesReply(String text) {
+        return speciesCode(fold(text).replaceFirst("^(be (nha )?(minh )?)?(la )?", "")
+                .replaceFirst("( nhe| a)?[.!]*$", ""));
+    }
+
     private static String capture(String text, String regex) {
         var match = Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS).matcher(text);
         return match.find() ? match.group(1).strip() : null;

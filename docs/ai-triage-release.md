@@ -2,9 +2,15 @@
 
 ## RAG trong luồng chăm sóc thường ngày
 
+Tệp `ai/rag/routine_care.json` bổ sung bảy câu hỏi kèm nguồn từ [Cats Protection](https://www.cats.org.uk/help-and-advice/cat-behaviour/scratching) về trụ cào và [Blue Cross](https://www.bluecross.org.uk/advice/dog/how-to-play-with-your-dog) về trò chơi cho chó. Dịch vụ đọc tệp khi khởi động và ghép với danh mục PostgreSQL khi truy vấn. Không cần lập lại chỉ mục. Với cách diễn đạt tương đương đã định nghĩa, `provider=catalog_alias` dùng lại đáp án và nguồn của mục gốc. Các trường `model`, `score` và `confidence` để trống.
+
 Backend gọi dịch vụ `ai/rag` cho các câu hỏi thường ngày về bảo quản thức ăn, giữ bao bì gốc, bát/khay và chải lông hoặc vệ sinh cơ bản. Bộ định tuyến chỉ mở nhóm câu hỏi thường ngày không có từ ngữ về bệnh, thuốc, triệu chứng hoặc vết thương; không yêu cầu bật `AI_CLINICAL_REVIEW_READY`. Nội dung vẫn phải có nguồn HTTPS và qua kiểm tra câu trả lời của backend. Các câu hỏi dinh dưỡng/điều trị rộng hơn, nhánh triệu chứng và theo dõi tại nhà tiếp tục chịu các cờ/quy tắc lâm sàng bên dưới.
 
 Luồng gọi: web/mobile → `/api/v1/ai/booking-chat` hoặc `/api/v1/ai/tips` → `AiChatOrchestrator` → `AiService` → `ai-rag:8002/query` → nội dung và nguồn. Docker healthcheck xác nhận tiến trình RAG phản hồi; `/health` báo riêng trạng thái cấu hình, database và chỉ mục. Khi chưa có khóa/dữ liệu, RAG báo `degraded`; các luồng đặt lịch vẫn có thể chạy. Việc thêm kết nối này không huấn luyện lại mô hình.
+
+Với nhóm `pet_care`, RAG lọc theo loài và nguồn HTTPS rồi đối chiếu câu hỏi sau khi chuẩn hóa dấu, chữ hoa và dấu câu. Khi khớp duy nhất, dịch vụ lấy câu trả lời và nguồn gốc từ danh mục ngay cả khi thiếu khóa mô hình. `provider=catalog_exact` và `score=1` biểu thị khớp văn bản. Con số này không đánh giá độ chính xác y khoa.
+
+Nếu cần so sánh ngữ nghĩa, Groq nhận câu hỏi của khách cùng mã, loài và câu hỏi mẫu của các mục phù hợp. RAG chỉ nhận mã có trong danh sách rồi đọc nguyên câu trả lời đã lưu. Với `provider=groq_catalog_rerank`, `score` và `confidence` là `null`. Nếu không tìm được căn cứ, kết quả không có nguồn. Đối với truy vấn vector, chỉ những đoạn thực sự đưa vào ngữ cảnh mới được liệt kê trong nguồn.
 
 ## Chế độ demo môn học
 
@@ -48,6 +54,12 @@ API phải được báo cáo riêng, không lấy kết quả offline thay th�
 
 ### Kiểm thử API chat với RAG thật
 
+Khi PostgreSQL đã nạp danh mục demo và container RAG đang chạy, lệnh sau đối chiếu 40 câu hỏi gốc và 40 câu không dấu với nội dung, mã tài liệu và đường dẫn trong tệp mẫu. Bài kiểm thử vô hiệu hóa truy vấn ra ngoài trong lúc đối chiếu.
+
+```powershell
+docker compose exec -T -e PETCARE_TEST_RAG_CATALOG=1 ai-rag python -m unittest discover -s tests -p test_query.py -v
+```
+
 Sau khi nạp `public_care_demo_chunks.json` theo `docs/merge-ai-payment.md`, chạy từ gốc repo:
 
 ```powershell
@@ -64,8 +76,7 @@ try {
 ```
 
 Test đăng nhập bằng khách thử trong PostgreSQL của Testcontainers, hỏi có nên giữ túi thức ăn
-và kiểm tra câu trả lời cùng đường dẫn FDA qua `POST /api/v1/ai/tips`, với cả hai cờ lâm sàng ở `false`. Truy vấn chăm sóc dùng Groq chọn bài
-trong danh mục; truy vấn vector trên kho gốc dùng Gemini để tìm đoạn liên quan.
+và kiểm tra câu trả lời cùng đường dẫn FDA qua `POST /api/v1/ai/tips`, với cả hai cờ lâm sàng ở `false`. Câu hỏi trùng với danh mục nên bài kiểm thử này không cần gọi Groq. Truy vấn vector trên kho gốc dùng Gemini để tìm đoạn liên quan.
 
 ## Trạng thái duyệt nội dung
 

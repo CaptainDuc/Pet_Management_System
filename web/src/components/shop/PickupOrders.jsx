@@ -32,7 +32,7 @@ export default function PickupOrders({ orders, staff, busy, update, pay, refresh
       <div className="shop-grow">
         <h3>Mã nhận {o.pickupCode}</h3>
         {staff && <p>{o.customerName} {o.customerPhone && ' · ' + o.customerPhone}</p>}
-        <p>{new Date(o.createdAt).toLocaleString('vi-VN')} · {o.bookingId ? 'Mua kèm ' + code(o.bookingId) : 'Mua riêng'}{o.petName && ' · ' + o.petName}</p>
+        <p>{new Date(o.createdAt).toLocaleString('vi-VN')} · {o.bookingId ? 'Mua kèm ' + code(o.bookingId) : 'Mua riêng'}</p>
         {items.map(i => <p key={i.variantId}>{i.quantity} × {i.productName} · {i.variantLabel} — {formatMoney(i.subtotal)}</p>)}
         {o.paymentOrderCode && <small>VietQR {o.paymentOrderCode} · Đã nhận {formatMoney(o.receivedAmount)}</small>}
         {(o.paymentStatus === 'REFUND_REVIEW' || o.receivedAmount > o.totalAmount) &&
@@ -41,11 +41,11 @@ export default function PickupOrders({ orders, staff, busy, update, pay, refresh
       <div><strong>{formatMoney(o.totalAmount)}</strong>
         <p>{paymentStates[o.paymentStatus]}</p>
         <span className={'pc-status ' + (o.paymentStatus === 'PAID' ? 'pc-status--ok' : '')}>{states[o.status]}</span>
-        {o.status === 'PENDING' && !staff && <p>VietQR sẽ mở khi nhân viên xác nhận đủ hàng.</p>}
+        {o.status === 'PENDING' && !staff && <p>VietQR sẽ mở khi nhân viên xác nhận đơn.</p>}
         {['PENDING','CONFIRMED'].includes(o.status) && <div className="shop-actions">
           {staff && o.status === 'PENDING' && <button className="pc-button" disabled={busy} onClick={() => {
-            if (window.confirm('Đã kiểm tra và để riêng đủ các món cho đơn ' + o.pickupCode + '?')) update(o.id,'confirm');
-          }}>Xác nhận đủ hàng</button>}
+            if (window.confirm('Xác nhận đơn ' + o.pickupCode + ' để khách thanh toán?')) update(o.id,'confirm');
+          }}>Xác nhận đơn</button>}
           {!staff && o.status === 'CONFIRMED' && <button className="pc-button" disabled={busy} onClick={() => pay(o)}>Thanh toán VietQR</button>}
           {o.paymentStatus === 'UNPAID' && <button className="pc-text-button" disabled={busy} onClick={() => {
             if (window.confirm('Hủy đơn ' + o.pickupCode + '? Chỉ hủy khi chưa chuyển khoản.')) update(o.id,'cancel');

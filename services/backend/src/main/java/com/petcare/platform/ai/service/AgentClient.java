@@ -42,7 +42,7 @@ public class AgentClient {
         } catch (java.io.IOException | IllegalArgumentException error) { throw unavailable(); }
     }
 
-    private static ResponseStatusException unavailable() {
+    static ResponseStatusException unavailable() {
         return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                 "Trợ lý AI đang bận. Bạn gửi lại yêu cầu hoặc đặt lịch bằng biểu mẫu dịch vụ nhé.");
     }

@@ -11,6 +11,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ClinicFaqTest {
     private final ClinicFaq faq = new ClinicFaq();
 
+    @Test void distinguishStudioDetailsFromCustomerContactEdits() {
+        for (String question : List.of("Đổi địa chỉ giao hàng", "Sửa số điện thoại của tôi", "Thay đổi SĐT"))
+            assertThat(ClinicFaq.studioInfo(question)).as(question).isEmpty();
+        var info = ClinicFaq.studioInfo("Cho mình xin địa chỉ và giờ mở cửa").orElseThrow();
+        assertThat(info.get("sources").toString()).contains("/#dat-lich", "/#gio-cham-soc");
+    }
+
     @Test void priceUsesCurrentActiveCatalogueEntry() {
         CareService service = new CareService();
         service.setName("Tắm sấy");

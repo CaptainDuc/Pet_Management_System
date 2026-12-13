@@ -3,7 +3,6 @@
 .pet-shop h3 { font-size:16px; margin:0; font-weight:750; }
 .pet-shop :is(p,small) { color:#475569; overflow-wrap:anywhere; }
 .pet-shop small { font-size:13px; }
-.pet-shop .shop-warning { color:#784214; background:#fff1e4; padding:8px 12px; border-radius:10px; margin-top:8px; }
 .pet-shop p[role=alert] { color:#9c351e; }
 .shop-tabs,.shop-actions,.shop-filters,.shop-row { display:flex; flex-wrap:wrap; align-items:center; gap:14px; }
 .pet-shop .shop-toast { position:sticky; top:82px; z-index:5; display:flex; flex-wrap:wrap; }
@@ -11,7 +10,8 @@
 .shop-tabs button,.shop-filters button { display:inline-flex; align-items:center; gap:6px; font-size:14px; font-weight:700; color:#475569; min-height:44px; }
 .shop-tabs button { border-bottom:3px solid transparent; }
 .shop-tabs button[aria-current],.shop-tabs button:hover { color:#273172; border-bottom-color:#273172; }
-.shop-filters { gap:6px; margin-top:15px; }
+.shop-browse { justify-content:space-between; margin-bottom:22px; }
+.shop-filters { gap:6px; }
 .shop-filters button { padding:6px 14px; border-radius:22px; background:#fff; border:1px solid #cedaeb; }
 .shop-filters button:hover { border-color:#273172; }
 .shop-filters button[aria-pressed=true] { color:white; background:#273172; border-color:#273172; }
@@ -27,10 +27,8 @@
 .shop-grow { flex:1 1 180px; }
 .shop-actions { align-items:flex-end; }
 .shop-row .shop-actions { align-items:center; }
-.shop-actions + :is(p,article),.shop-filters + div,.shop-reco form + p { margin-top:14px; }
-.pet-shop .shop-search { max-width:360px; margin-bottom:20px; }
-.pet-shop .shop-reco { background:#ebf7ff; border-color:#d9eaf5; }
-.shop-reco .shop-row { margin-top:12px; border-color:#c6daec; }
+.shop-actions + :is(p,article) { margin-top:14px; }
+.pet-shop .shop-search { flex:1 1 220px; max-width:320px; }
 .shop-image { background:#ebf7ff; border-radius:16px; color:#273172; width:64px; height:64px; display:grid; place-items:center; overflow:hidden; }
 .shop-image.food { background:#fff4ea; color:#874c23; }
 .shop-image img { width:100%; height:100%; object-fit:cover; }
@@ -46,6 +44,7 @@
   .shop-row { gap:10px; }
   .shop-image { width:48px; height:48px; }
   .shop-actions .pc-field,.shop-order > div,.shop-variant .shop-grow { flex:1 1 100%; }
+  .pet-shop .shop-search { max-width:100%; }
   .shop-row > .pc-field { flex:1 1 145px; }
   .pet-shop .pc-button { padding-inline:14px; white-space:normal; min-height:44px; }
   .pet-shop .pc-text-button { min-height:44px; }

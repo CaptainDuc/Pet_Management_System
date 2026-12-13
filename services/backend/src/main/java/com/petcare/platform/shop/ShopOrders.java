@@ -68,9 +68,9 @@ public class ShopOrders {
             if (!seen.add(line.variantId())) throw new BusinessException("Biến thể bị trùng.");
             Price price = db.sql("""
                     select p.name,v.label,v.price from product_variants v join products p on p.id=v.product_id
-                    where v.id=? and p.is_active and v.is_active and v.is_available
+                    where v.id=? and p.is_active and v.is_active
                     """).param(line.variantId()).query(Price.class).optional()
-                    .orElseThrow(() -> new BusinessException("Sản phẩm đã hết hoặc ngừng bán. Vui lòng tải lại giỏ hàng."));
+                    .orElseThrow(() -> new BusinessException("Sản phẩm đã ngừng bán. Vui lòng tải lại giỏ hàng."));
             if (line.expectedPrice()!=null && line.expectedPrice()!=price.price())
                 throw new BusinessException("Giá đã thay đổi. Vui lòng tải lại giỏ hàng.");
             long subtotal = price.price()*line.quantity();
@@ -138,10 +138,10 @@ public class ShopOrders {
                 where id=? and status='PENDING' and not exists (
                     select 1 from product_order_items i join product_variants v on v.id=i.variant_id
                     join products p on p.id=v.product_id where i.order_id=product_orders.id
-                    and not (v.is_available and v.is_active and p.is_active)
+                    and not (v.is_active and p.is_active)
                 )
                 """).params(staff,id).update();
-        if (updated!=1) throw new BusinessException("Đơn đã được xử lý hoặc có sản phẩm ngừng bán, hết hàng.");
+        if (updated!=1) throw new BusinessException("Đơn đã được xử lý hoặc có sản phẩm ngừng bán.");
         return get(id,null);
     }
 

@@ -42,15 +42,15 @@ Khách có thể đổi dịch vụ hoặc hủy lịch theo thời hạn **ít 
 
 ## Trợ lý PetCare
 
-Chat tự do dùng Agent LLM tại `ai/agent` để lựa chọn công cụ: tra lịch sử, gọi Recommendation/RAG, tra giờ và chuẩn bị nháp. Backend kiểm tra dữ liệu và chỉ tạo booking sau khi khách xác nhận. [Kiến trúc, cấu hình và kiểm thử Agent](docs/booking-agent.md)
+Chat tự do dùng `ai/agent` để tra giá, giải thích gợi ý theo ngân sách, tìm câu trả lời có nguồn và tra giờ trống. Agent ưu tiên Groq, có thể chuyển sang Gemini rồi OpenRouter. Backend kiểm tra dữ liệu và chỉ tạo lịch sau khi khách xác nhận. [Cách dùng, cấu hình và kiểm thử Agent](docs/booking-agent.md)
 
-Trong **Dịch vụ chăm sóc → Tìm dịch vụ cho bé**, khách có thể chọn nhu cầu, ngân sách và thời gian để nhận gợi ý dịch vụ/combo từ danh mục thật. Backend xác thực và lấy dữ liệu, dịch vụ Python `ai/recommendation` tính điểm/xếp hạng, backend kiểm tra kết quả rồi chuyển phương án khách chọn sang đặt lịch. Mô hình không cần training hoặc khóa mô hình; hai dịch vụ dùng khóa nội bộ để giao tiếp. [Thuật toán, API và kiểm thử gợi ý](docs/recommendations.md)
+Trong **Trợ lý PetCare**, khách có thể nhắn nhu cầu, ngân sách và thời gian để so sánh dịch vụ, sản phẩm hoặc cả hai. Chẳng hạn “Tắm và mua áo cho Bông với tổng 500k”. Khách chọn đặt lịch hoặc thêm sản phẩm vào giỏ ngay trong chat. [Thuật toán, API và kiểm thử gợi ý](docs/recommendations.md)
 
 Các câu hỏi thường ngày như giữ bao bì thức ăn, bảo quản và chải lông có thể đi qua `ai/rag` để lấy nội dung có nguồn ngay khi hai cờ lâm sàng vẫn ở `false`. Các nhánh triệu chứng, điều trị và theo dõi tại nhà tiếp tục dùng quy tắc riêng. `ai/rag` cần khóa nhà cung cấp và tài liệu đã nạp; xem [cấu hình và kiểm thử RAG](docs/ai-triage-release.md).
 
 Trên web, khách dùng **một cuộc trò chuyện** để hỏi về dịch vụ, xem ghi nhận chăm sóc và đặt lịch. Chẳng hạn, khách nhắn **“cat mong bao nhieu?”**, hỏi xen **“Studio mở cửa mấy giờ?”**, rồi nhắn **“Vậy đặt cho Bông sáng mai nhé”**. Trợ lý lấy giá từ danh mục đang hoạt động, giữ dịch vụ vừa hỏi và tra giờ còn trống. **Bản nháp chỉ trở thành lịch hẹn khi khách xác nhận.**
 
-Nút **Xem ghi nhận lần chăm sóc gần nhất** lấy các dịch vụ đã hoàn tất và ghi chú của nhân viên cho bé đang chọn. Đối với câu hỏi chăm sóc chung, phần hướng dẫn từ kho tài liệu có thể đính kèm nguồn để khách đọc tiếp. Hai tùy chọn `AI_CLINICAL_REVIEW_READY` và `AI_HOME_MONITORING_APPROVED` mặc định là `false`. [Cấu hình và kiểm thử phần tư vấn](docs/ai-triage-release.md)
+Khách có thể nhắn “Xem ghi nhận lần chăm sóc gần nhất của Bông” để hỏi về lần chăm sóc đã hoàn tất của bé. Đối với câu hỏi chăm sóc chung, phần hướng dẫn từ kho tài liệu có thể đính kèm nguồn để khách đọc tiếp. Hai tùy chọn `AI_CLINICAL_REVIEW_READY` và `AI_HOME_MONITORING_APPROVED` mặc định là `false`. [Cấu hình và kiểm thử phần tư vấn](docs/ai-triage-release.md)
 
 ## Năm vai trò trên web
 

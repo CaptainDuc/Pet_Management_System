@@ -59,7 +59,7 @@ public class AiService {
             }
             return response;
         } catch (Exception error) {
-            log.error("RAG query failed: {}", error.getMessage());
+            log.warn("RAG query failed ({})", error.getClass().getSimpleName());
             Map<String, Object> fallback = new LinkedHashMap<>();
             fallback.put("answer", "Xin lỗi, hệ thống tư vấn đang bận. Bạn thử lại sau ít phút, "
                     + "hoặc đưa thú cưng đến bác sĩ thú y nếu tình trạng khẩn cấp.");

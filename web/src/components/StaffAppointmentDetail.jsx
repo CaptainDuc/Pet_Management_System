@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { clinicApi, invoiceApi } from '../api/clinic';
 import { Modal } from '../design-system/components';
+import { showAppointmentPaymentStatus } from '../utils/appointmentLifecycle';
 import { formatMoney } from './BookingWizard';
 
 const dateTime = value => value ? new Date(value).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Ho_Chi_Minh' }) : 'Chưa xác định';
@@ -56,7 +57,7 @@ export default function StaffAppointmentDetail({ bookingId, token, onClose, onCa
         {booking.notes && <div><dt>Ghi chú của khách</dt><dd>{booking.notes}</dd></div>}
         {booking.staffNote && <div><dt>Ghi chú studio</dt><dd>{booking.staffNote}</dd></div>}
         <div className="pc-summary-total"><dt>Số tiền lịch hẹn</dt><dd>{formatMoney(booking.totalAmount)}</dd></div>
-        <div><dt>Thanh toán</dt><dd>{paymentText[booking.paymentStatus] || booking.paymentStatus}{booking.paymentMethod && ` · ${booking.paymentMethod === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'}`}</dd></div>
+        {showAppointmentPaymentStatus(booking) && <div><dt>Thanh toán</dt><dd>{paymentText[booking.paymentStatus] || booking.paymentStatus}{booking.paymentMethod && ` · ${booking.paymentMethod === 'CASH' ? 'Tiền mặt' : 'Chuyển khoản'}`}</dd></div>}
         <div><dt>Hóa đơn</dt><dd>{invoice ? `${invoice.invoiceNumber} · ${invoiceText[invoice.status] || invoice.status}` : 'Chưa phát hành'}</dd></div>
       </dl>
       <div className="pc-form-actions"><button className="pc-button pc-button--line" onClick={onClose}>Đóng</button>{onCashier && <button className="pc-button" onClick={() => onCashier(booking.id)}>Đến thu ngân</button>}</div>

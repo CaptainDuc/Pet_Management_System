@@ -45,6 +45,20 @@ class RecommendationTest(unittest.TestCase):
         self.assertEqual(len(self.run_model(maxDurationMinutes=45)["recommendations"]), 1)
         self.assertEqual(self.run_model(maxDurationMinutes=30)["recommendations"], [])
 
+    def test_empty_results_explain_achievable_limits(self):
+        self.assertIn("180.000 ₫", self.run_model(budget=100000)["message"])
+        self.assertIn("45 phút", self.run_model(maxDurationMinutes=30)["message"])
+        both = self.run_model(budget=100000, maxDurationMinutes=30)
+        self.assertEqual(both["recommendations"], [])
+        self.assertIn("180.000 ₫ và 45 phút", both["message"])
+        self.combo["durationMinutes"] = 90
+        neither = self.run_model(budget=180000, maxDurationMinutes=60)
+        self.assertIn("200.000 ₫", neither["message"])
+        self.assertIn("90 phút", neither["message"])
+        self.bath["durationMinutes"] = 210
+        self.catalog = [self.bath, self.nails]
+        self.assertIn("dài hơn 210 phút", self.run_model()["message"])
+
     def test_combines_combo_only_with_uncovered_needs(self):
         best = self.run_model(needs=(1, 2, 3))["recommendations"][0]
         self.assertEqual(set(best["serviceIds"]), {self.combo["id"], self.ears["id"]})

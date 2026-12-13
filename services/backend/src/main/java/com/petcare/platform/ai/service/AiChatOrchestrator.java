@@ -64,7 +64,17 @@ public class AiChatOrchestrator {
 
         String social = BookingChatLanguage.socialReply(q);
         if (social != null) return base("faq", social, id);
-        if (CareHistoryChat.asked(q)) {
+        TriageConversationStore.State previous = null;
+        if (conversationId != null) {
+            try {
+                previous = conversations.load(userId, id);
+            } catch (Exception error) {
+                return triageAnswer("same_day", id,
+                        ClinicFaq.SAME_DAY, List.of());
+            }
+        }
+        if (previous == null && CareHistoryChat.asked(q) && !triage.looksLikeSymptoms(q)
+                && !CareIntentClassifier.asksForTreatment(q)) {
             Pet target = CareHistoryChat.resolve(q, ownedPets, petId);
             if (target != null) {
                 var summary = history.summary(userId, target, q);
@@ -77,15 +87,6 @@ public class AiChatOrchestrator {
                     : "Bạn muốn xem ghi nhận của bé nào? Chọn một hồ sơ và gửi lại câu hỏi. Nếu có ghi tên bé, bạn kiểm tra giúp mình tên trong hồ sơ nhé.", id);
         }
 
-        TriageConversationStore.State previous = null;
-        if (conversationId != null) {
-            try {
-                previous = conversations.load(userId, id);
-            } catch (Exception error) {
-                return triageAnswer("same_day", id,
-                        ClinicFaq.SAME_DAY, List.of());
-            }
-        }
         if (previous != null || triage.looksLikeSymptoms(q)) {
             String details = previous == null ? q : previous.text() + " " + q;
             Integer age = selected == null || selected.getDateOfBirth() == null ? null
@@ -205,7 +206,8 @@ public class AiChatOrchestrator {
         if (!(value instanceof String link)) return false;
         try {
             URI uri = URI.create(link);
-            return "https".equals(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null;
+            return "https".equals(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null
+                    && uri.getPort() != 0 && uri.getPort() <= 65535 && !uri.getRawAuthority().endsWith(":");
         } catch (IllegalArgumentException invalidUrl) {
             return false;
         }

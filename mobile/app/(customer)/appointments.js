@@ -10,7 +10,7 @@ import { studioPhone, studioPhoneUrl } from '../../../web/src/utils/studioContac
 import { paymentStatusLabel } from '../../src/petPresentation';
 import PaymentSummary from '../../src/PaymentSummary';
 import BookingReview from '../../src/BookingReview';
-import { appointmentSection, appointmentTimeRange, canChangeAppointment, canChangeAppointmentItem, groupAppointments } from '../../src/appointmentLifecycle';
+import { appointmentSection, appointmentTimeRange, canChangeAppointment, canChangeAppointmentItem, groupAppointments, isOverdueAppointment, showAppointmentPaymentStatus } from '../../src/appointmentLifecycle';
 
 const hour = value => new Date(value).toLocaleTimeString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit' });
 const when = (start, end) => `${dateLabel(start)}${end ? ` – ${localDate(new Date(start)) === localDate(new Date(end)) ? hour(end) : dateLabel(end)}` : ''}`;
@@ -140,8 +140,9 @@ export default function Appointments() {
       finally { setBusy(false); }
     } },
   ]);
-  const groups = groupAppointments(bookings);
-  const justCreated = bookings.find(b => b.id === lastCreated);
+  const groups = groupAppointments(bookings, now);
+  const expired = selected && isOverdueAppointment(selected, now);
+  const justCreated = groups.upcoming.find(b => b.id === lastCreated);
   const addon = booking => canAddProducts(booking) && <Button secondary icon="bag-handle-outline"
     title={'Mua kèm cho ' + (booking.petName || 'bé')} onPress={() => router.navigate({
       pathname: '/(customer)/shop', params: { addon: booking.id },
@@ -151,20 +152,21 @@ export default function Appointments() {
   const keyFor = slot => slot.startTime;
   const times = [...new Map(options.map(slot => [keyFor(slot), slot])).values()];
   const list = items => items.map(item => <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`Xem lịch hẹn của ${item.petName || 'bé cưng'}`} onPress={() => { setSelected(item); setMovingItemId(''); setOptions([]); setError(''); }} style={({ pressed }) => [S.card, { gap: 12 }, pressed && { backgroundColor: C.selected }]}>
-    <Badge title={appointmentProgressLabel(item)} tone={item.status === 'PENDING' ? 'warm' : ['CANCELLED', 'NO_SHOW'].includes(item.status) ? 'muted' : 'blue'} />
+    {isOverdueAppointment(item, now) ? <Badge title="Đã qua giờ hẹn" tone="muted" /> :
+      <Badge title={appointmentProgressLabel(item)} tone={item.status === 'PENDING' ? 'warm' : ['CANCELLED', 'NO_SHOW'].includes(item.status) ? 'muted' : 'blue'} />}
     <Text style={S.heading}>{item.petName || 'Bé cưng'}</Text><Text style={S.body}>{item.items?.map(service => service.serviceName).filter(Boolean).join(', ') || 'Dịch vụ chăm sóc'}</Text>
     <Text style={S.label}>{when(appointmentTimeRange(item).start, appointmentTimeRange(item).end)}</Text>
     <Text style={S.body}>BK-{item.id.slice(0, 8).toUpperCase()} · {item.items?.map(service => service.staffName).filter(Boolean).join(', ') || 'Chưa phân công'}</Text>
-    <View style={[S.row, { borderTopWidth: 1, borderTopColor: C.border, paddingTop: 12 }]}><Text style={[S.body, { flex: 1 }]}>{paymentStatusLabel(item.paymentStatus)}</Text><Text style={S.label}>{money(item.totalAmount)}</Text></View>
+    <View style={[S.row, { borderTopWidth: 1, borderTopColor: C.border, paddingTop: 12 }]}>{showAppointmentPaymentStatus(item) && <Text style={S.body}>{paymentStatusLabel(item.paymentStatus)}</Text>}<Text style={[S.label, { flex: 1, textAlign: 'right' }]}>{money(item.totalAmount)}</Text></View>
   </Pressable>);
-  return <Page scrollKey={selected?.id || `${filter}:${lastCreated}`} title="Lịch hẹn của tôi" subtitle="Lịch mới đặt hiển thị trước, phân nhóm theo tiến độ chăm sóc." refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { setLinkError(''); load(); }} tintColor={C.navy} colors={[C.navy]} />}>
+  return <Page scrollKey={selected?.id || `${filter}:${lastCreated}`} title="Lịch hẹn của tôi" subtitle="Lịch mới đặt hiển thị trước, phân nhóm theo giờ hẹn và trạng thái." refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { setLinkError(''); load(); }} tintColor={C.navy} colors={[C.navy]} />}>
     <Message loading={loading || opening} error={!selected ? linkError || error : null} retry={() => linkError && lastTarget.current ? router.setParams({ appointmentId: lastTarget.current }) : load()} />
     {!loading && !opening && !selected && <>
       {filter === 'upcoming' && addon(justCreated)}
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 6, backgroundColor: '#E7EEF8', padding: 5, borderRadius: 18 }}>
         {[{ value: 'upcoming', title: 'Sắp tới' }, { value: 'ongoing', title: 'Đang diễn ra' }, { value: 'history', title: 'Lịch sử' }].map(item => <Pressable key={item.value} accessibilityRole="tab" accessibilityLabel={item.title} aria-selected={filter === item.value} onPress={() => setFilter(item.value)} style={{ flex: 1, minHeight: 48, paddingHorizontal: 4, paddingVertical: 8, justifyContent: 'center', alignItems: 'center', borderRadius: 13, backgroundColor: filter === item.value ? C.white : 'transparent' }}><Text style={[S.label, { textAlign: 'center' }]}>{item.title} ({groups[item.value].length})</Text></Pressable>)}
       </View>
-      {groups[filter].length ? list(groups[filter]) : <Message emptyTitle={{ upcoming: 'Chưa có lịch hẹn sắp tới', ongoing: 'Không có buổi hẹn đang diễn ra', history: 'Chưa có lịch sử chăm sóc' }[filter]} empty={filter === 'history' ? 'Lịch đã hoàn tất, hủy hoặc vắng mặt được lưu tại đây.' : 'Những buổi hẹn của bé sẽ được lưu ở đây để bạn dễ dàng theo dõi.'} icon="calendar-outline" />}
+      {groups[filter].length ? list(groups[filter]) : <Message emptyTitle={{ upcoming: 'Chưa có lịch hẹn sắp tới', ongoing: 'Không có buổi hẹn đang diễn ra', history: 'Chưa có lịch sử chăm sóc' }[filter]} empty={filter === 'history' ? 'Lịch đã qua giờ hẹn, đã hoàn tất, đã hủy hoặc vắng mặt được lưu tại đây.' : 'Những buổi hẹn của bé sẽ được lưu ở đây để bạn dễ dàng theo dõi.'} icon="calendar-outline" />}
     </>}
     {selected && <Button title="Về danh sách lịch hẹn" secondary disabled={busy} icon="arrow-back-outline" onPress={() => setSelected(null)} />}
     {selected && <View style={[S.card, { gap: 12 }]}>
@@ -173,12 +175,13 @@ export default function Appointments() {
       <Text style={S.label}>BK-{selected.id.slice(0, 8).toUpperCase()}</Text>
       {(selected.items || []).map(item => <View key={item.id} style={{ gap: 6, borderTopWidth: 1, borderTopColor: C.border, paddingTop: 12 }}>
         <Text style={S.label}>{item.serviceName}</Text><Text style={S.body}>{when(item.startTime, item.endTime)}</Text>
-        <Text style={S.body}>Phụ trách: {item.staffName || 'Chờ phân công'}</Text>
+        <Text style={S.body}>Phụ trách: {item.staffName || 'Chưa phân công'}</Text>
         {item.preferredStaffName ? <Text style={S.body}>Mong muốn: {item.preferredStaffName}</Text> : null}
         <Text style={S.body}>{appointmentProgressLabel(item.status ? item : selected)}</Text>
       </View>)}
+      {expired && <Text style={S.label}>Đã qua giờ hẹn · Ghi nhận cuối cùng</Text>}
       <Badge title={appointmentProgressLabel(selected)} tone={selected.status === 'PENDING' ? 'warm' : ['CANCELLED', 'NO_SHOW'].includes(selected.status) ? 'muted' : 'blue'} />
-      <Text style={S.body}>Thanh toán: {paymentStatusLabel(selected.paymentStatus)} · {money(selected.totalAmount)}</Text>
+      {showAppointmentPaymentStatus(selected) && <Text style={S.body}>Thanh toán: {paymentStatusLabel(selected.paymentStatus)} · {money(selected.totalAmount)}</Text>}
       <PaymentSummary source={selected} />
       {addon(selected)}
       {selected.status === 'COMPLETED' && <Button title="Đặt lại dịch vụ" icon="refresh-outline" onPress={() => router.navigate({ pathname: '/(customer)/booking', params: { repeatId: selected.id } })} />}
@@ -201,7 +204,7 @@ export default function Appointments() {
         </>}
       </> : null}
       {canChangeAppointment(selected, now) ? <Button title="Hủy lịch" secondary disabled={busy} onPress={() => cancel(selected)} /> : null}
-      {['PENDING', 'CONFIRMED'].includes(selected.status) && !canChangeAppointment(selected, now) ? <Text style={S.body}>Cần thay đổi trong vòng 30 phút trước giờ hẹn hoặc khi bé đã được tiếp đón? Vui lòng liên hệ lễ tân.</Text> : null}
+      {!expired && ['PENDING', 'CONFIRMED'].includes(selected.status) && !canChangeAppointment(selected, now) ? <Text style={S.body}>Cần thay đổi trong vòng 30 phút trước giờ hẹn hoặc khi bé đã được tiếp đón? Vui lòng liên hệ lễ tân.</Text> : null}
       <MessageReception key={`message-${selected.id}`} bookingId={selected.id} />
       <Button title={`Gọi lễ tân · ${studioPhone}`} icon="call-outline" secondary onPress={() =>
         Linking.openURL(studioPhoneUrl).catch(() => Alert.alert('Chưa mở được trình gọi điện', `Bạn có thể gọi lễ tân theo số ${studioPhone}.`))} />

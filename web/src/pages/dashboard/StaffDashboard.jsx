@@ -9,6 +9,7 @@ import MyShifts from '../../components/MyShifts';
 import PaymentReviews from '../../components/PaymentReviews';
 import PaymentSummary from '../../components/PaymentSummary';
 import { appointmentTimeRange } from './appointmentLifecycle';
+import { showAppointmentPaymentStatus } from './appointmentLifecycle';
 import { paymentStatusLabel } from './bookingPayment';
 import { Card, Button, Badge, Table, Input, Select, Modal } from '../../design-system/components';
 
@@ -311,7 +312,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab, o
               </div> },
               { key: 'dateTime', header: 'Thời gian' },
               { key: 'amount', header: 'Số tiền', render: value => value.toLocaleString('vi-VN') + ' đ' },
-              { key: 'paymentStatus', header: 'Thanh toán', render: paymentStatusLabel },
+              { key: 'paymentStatus', header: 'Thanh toán', render: (value, booking) => showAppointmentPaymentStatus(booking) ? paymentStatusLabel(value) : '—' },
               { key: 'status', header: 'Trạng thái', render: value => BOOKING_STATUS[value]?.label || value },
               { key: 'actions', header: 'Thao tác', sortable: false, render: (_, b) => <div className="flex flex-col gap-1.5">
                 <Button size="xs" variant="outline" onClick={() => setDetailBookingId(b.id)}>Chi tiết</Button>
@@ -370,7 +371,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab, o
           </div>}
           {cashierBookingId && <div className="pc-light pc-panel space-y-2">
             <div className="flex flex-wrap justify-between gap-2"><strong>Đang xử lý: {focusedBooking ? `${focusedBooking.customerName} · ${focusedBooking.petName}` : `Lịch ${cashierBookingId.slice(0, 8)}`}</strong><button className="pc-text-button" onClick={() => setCashierBookingId('')}>Xem tất cả</button></div>
-            {focusedBooking && <><p>{BOOKING_STATUS[focusedBooking.status]?.label || focusedBooking.status} · {paymentStatusLabel(focusedBooking.paymentStatus)}</p>
+            {focusedBooking && <><p>{BOOKING_STATUS[focusedBooking.status]?.label || focusedBooking.status}{showAppointmentPaymentStatus(focusedBooking) && ' · ' + paymentStatusLabel(focusedBooking.paymentStatus)}</p>
               <PaymentSummary source={focusedBooking} cashier /></>}
             {focusedInvoice ? <p>Hóa đơn {focusedInvoice.number}: {INVOICE_STATUS[focusedInvoice.status]?.label || focusedInvoice.status}.</p>
               : focusedBooking?.status === 'COMPLETED' ? <button className="pc-button pc-button--small" onClick={() => { setNewInvoice({ bookingId: cashierBookingId }); setShowAddInvoiceModal(true); }}>Phát hành hóa đơn</button>

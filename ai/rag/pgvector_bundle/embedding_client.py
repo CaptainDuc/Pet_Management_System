@@ -115,12 +115,14 @@ def _post_json(url, headers, payload, config):
             if error.code == 429 or error.code >= 500:
                 retry_after = error.headers.get("Retry-After")
                 last_error = RuntimeError(f"HTTP {error.code}: {detail}")
-                time.sleep(_retry_delay(retry_after, attempt))
+                if attempt + 1 < config.max_retries:
+                    time.sleep(_retry_delay(retry_after, attempt))
                 continue
             raise RuntimeError(f"HTTP {error.code}: {detail}")
         except (urllib.error.URLError, TimeoutError, OSError) as error:
             last_error = error
-            time.sleep(min(60.0, 2 ** attempt) + random.random())
+            if attempt + 1 < config.max_retries:
+                time.sleep(min(60.0, 2 ** attempt) + random.random())
     raise RuntimeError(
         f"Gọi API thất bại sau {config.max_retries} lần: {last_error}"
     )

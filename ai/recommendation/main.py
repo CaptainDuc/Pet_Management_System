@@ -79,6 +79,27 @@ def item(service):
             "durationMinutes": service.durationMinutes}
 
 
+def explain_limits(plans, budget, minutes):
+    # A hint must satisfy the other constraint. Never add an over-budget plan to the results.
+    within_time = [p for p in plans if duration(p) <= minutes]
+    within_budget = [p for p in plans if budget is None or price(p) <= budget]
+    hints = []
+    if within_time:
+        cheapest = min(map(price, within_time))
+        hints.append(f"Để đáp ứng đủ nhu cầu trong {minutes} phút, bạn cần tăng ngân sách lên ít nhất {money(cheapest)}.")
+    if within_budget:
+        fastest = min(map(duration, within_budget))
+        if fastest <= 210:
+            hints.append(f"Giữ nguyên ngân sách, bạn cần ít nhất {fastest} phút.")
+    if not hints:
+        bookable = [p for p in plans if duration(p) <= 210]
+        if not bookable:
+            return "Các phương án đều dài hơn 210 phút. Hãy bớt nhu cầu hoặc chia thành hai lịch hẹn."
+        alternative = min(bookable, key=lambda p: (price(p), duration(p)))
+        hints.append(f"Phương án ít tốn nhất cần {money(price(alternative))} và {duration(alternative)} phút.")
+    return " ".join(hints) + " Bạn có thể điều chỉnh giới hạn hoặc bớt nhu cầu."
+
+
 def rank(payload: RecommendRequest):
     catalog = {s.id: s for s in payload.catalog}
     requested = [catalog[id] for id in payload.serviceIds]
@@ -106,10 +127,9 @@ def rank(payload: RecommendRequest):
                   and (payload.budget is None or price(plan) <= payload.budget)]
     response = {"modelVersion": MODEL_VERSION, "baselinePrice": baseline,
                 "baselineDurationMinutes": baseline_minutes, "candidateCount": len(candidates),
-                "recommendations": [],
-                "message": "Chưa có phương án đáp ứng đủ nhu cầu trong giới hạn đã chọn. "
-                           "Bạn có thể tăng ngân sách, thời gian hoặc bớt nhu cầu."}
+                "recommendations": []}
     if not candidates:
+        response["message"] = explain_limits(plans.values(), payload.budget, payload.maxDurationMinutes)
         return response
 
     min_price = min(price(plan) for plan in candidates)

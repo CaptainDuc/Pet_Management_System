@@ -24,11 +24,13 @@ final class ChatProfileUpdate {
         return q.matches(".*\\b(xem|kiem tra|cho (toi|minh) xem|thong tin) (lai )?(ho so|thong tin (cua )?(be|thu cung))\\b.*")
                 || q.matches(".*\\b(can nang|nang bao nhieu|nang may (kg|ky|can)|bao nhieu (kg|ky|can)|nang .* (chua|khong)|di ung (voi )?(gi|nhung gi)|"
                         + "con (bi )?di ung|co (bi )?di ung|di ung.* khong|di ung nao|di ung (cua|hien tai)|danh sach di ung)\\b.*")
-                && !q.matches(".*\\b(bao nhieu tien|gia|nen|can lam gi|tai sao|lam sao|dieu tri|goi y|dat lich)\\b.*");
+                && !q.matches(".*\\b(bao nhieu tien|gia|nen|can lam gi|tai sao|lam sao|dieu tri|goi y|dat lich|mua|tu van|ngan sach)\\b.*");
     }
 
     static boolean changes(String text) {
         String q = fold(text);
+        if (q.matches(".*\\b(mua|tim|goi y|tu van|sua tam)\\b.*") && !q.matches(".*\\b(cap nhat|chinh sua|sua ho so)\\b.*"))
+            return false;
         if (q.matches(".*\\b(khong (muon )?(sua|cap nhat|doi)|dung (sua|cap nhat)|hay khong|dung khong)\\b.*")) return false;
         if (q.contains("?") || q.matches(".*\\b(khong|chua|bao nhieu)\\s*[.!]*$")) return false;
         if (q.matches(".*\\b(cap nhat|chinh sua|sua|doi|thay doi|them|xoa|bo|go)\\b.*")
@@ -47,7 +49,7 @@ final class ChatProfileUpdate {
     }
 
     static String summary(Pet pet) {
-        return "Hồ sơ hiện tại của " + pet.getName() + " · " + ("DOG".equals(pet.getSpecies()) ? "Chó" : "Mèo")
+        return "Hồ sơ hiện tại của " + pet.getName() + " · " + ChatPetProfile.speciesLabel(pet.getSpecies())
                 + "\nCân nặng · " + weight(pet.getWeight()) + "\nDị ứng · " + allergies(pet.getAllergies());
     }
 
@@ -55,7 +57,7 @@ final class ChatProfileUpdate {
         var data = new LinkedHashMap<String,Object>();
         data.put("id", pet.getId());
         data.put("name", pet.getName());
-        data.put("species", pet.getSpecies());
+        data.put("species", ChatPetProfile.speciesCode(pet.getSpecies()));
         data.put("weightKg", pet.getWeight());
         data.put("allergies", tags(pet.getAllergies()));
         return data;

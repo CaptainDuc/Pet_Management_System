@@ -24,16 +24,42 @@ public final class BookingChatLanguage {
     public static boolean greeting(String text) {
         return fold(text).replaceAll("[.!?,]+$", "").matches("(xin chao|chao|hello|hi|alo)( (shop|ban|petcare|bot|ad|minh|a|nhe|nha|oi))*");
     }
-    static final String HELP = "Mình có thể báo giá, xem ghi nhận chăm sóc của bé và giúp bạn đặt lịch. Bạn muốn bắt đầu từ đâu?";
+    static final String WELCOME = "Chào bạn! Hôm nay mình có thể giúp gì cho bạn?";
+    static final String HELP = "Mình có thể gợi ý dịch vụ và sản phẩm theo ngân sách, báo giá, xem ghi nhận chăm sóc của bé và giúp bạn đặt lịch. Bạn muốn bắt đầu từ đâu?";
 
     static String socialReply(String text) {
         String q = fold(text).replaceAll("[.!?,]+$", "");
-        if (greeting(text)) return "Chào bạn! " + HELP;
+        if (greeting(text)) return WELCOME;
         if (q.matches("(cam on|thanks|thank you)( (ban|shop|nhe|a|nhieu))*")) return "Rất vui được giúp bạn!";
         if (q.matches("(tam biet|bye|hen gap lai)( (ban|shop|nhe|a))*")) return "Tạm biệt bạn, hẹn gặp lại ở PetCare!";
         if (q.matches("(ban giup (duoc )?gi|ban (co the )?lam (duoc )?gi|ban la ai|huong dan su dung)( cho (toi|minh))?( vay| a)?")) return HELP;
         return null;
     }
+    static String guardAgentReply(String answer, boolean booked) {
+        if (CareIntentClassifier.containsDose(answer))
+            return "Mình không thể tư vấn liều dùng. Bạn hãy hỏi bác sĩ thú y trực tiếp nhé.";
+        String q = fold(answer);
+        if (q.matches(".*\\b(da (them|dua|bo) .*vao gio|da (tao don|dat hang|thanh toan|thu tien)|"
+                + "(dat hang|thanh toan|tao don) thanh cong)\\b.*"))
+            return "Mình chỉ có thể gợi ý sản phẩm. Bạn kiểm tra giỏ hàng và xác nhận đơn trong Cửa hàng nhé.";
+        if (q.matches(".*\\b(da (luu|cap nhat|sua|tao|xoa) (thong tin |lai )?(ho so|can nang|di ung)|"
+                + "cap nhat ho so thanh cong)\\b.*"))
+            return "Bạn có thể kiểm tra hồ sơ hiện tại của bé. Mọi thay đổi đều cần bạn xác nhận trong ứng dụng.";
+        if (q.matches(".*\\b(da (dat|tao|huy|doi|xac nhan) lich|da giu cho|lich (hen )?da duoc (dat|tao|xac nhan|huy)|"
+                + "(dat|tao|huy|doi) lich (hen )?thanh cong)\\b.*"))
+            return booked ? "Bạn có thể xem trạng thái mới nhất của lịch hẹn trong mục Lịch hẹn."
+                    : "Mình chưa thay đổi lịch hẹn. Khi đặt lịch mới, bạn cần xem và xác nhận bản nháp trong ứng dụng.";
+        return answer;
+    }
+
+    static Details alternative(String text, LocalDate today) {
+        var fallback = Pattern.compile("\\bneu (?:khong (?:co|con)(?: gio| cho| lich)?|het (?:gio|cho|lich)|kin lich)(?: thi)? (?:tim|xem|thu|kiem tra) (.+)")
+                .matcher(fold(text));
+        if (!fallback.find()) return null;
+        var option = parse(fallback.group(1).split("[.!?]",2)[0],today);
+        return option.error() == null && option.date() != null ? option : null;
+    }
+
     public static Details parse(String message, LocalDate today) {
         String t = fold(message.toLowerCase(Locale.ROOT).replace("mài", "dũa")).replaceAll("\\bmai (?=dua\\b|mong\\b)", "");
         LocalDate date = null;

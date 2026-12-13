@@ -31,6 +31,8 @@ class LiveBookingAgentTest extends IntegrationTestBase {
     }
     @Override protected Scenario newScenario(String role) {
         var result = super.newScenario(role);
+        // The integration fixture resets bookings, but retains the seeded service catalogue between tests.
+        jdbc.update("update services set is_active=false where name='Dưỡng lông thử nghiệm'");
         jdbc.update("update services set name='Dưỡng lông thử nghiệm' where id=?", result.serviceId());
         return result;
     }
@@ -52,7 +54,7 @@ class LiveBookingAgentTest extends IntegrationTestBase {
         var reply = turn(s, null, "Đặt cho Mimi giống lần chăm sóc gần nhất. Hãy tra lịch sử để lấy đúng dịch vụ. "
                 + "Tìm sáng hôm nay trước, nếu không có giờ thì tìm sáng ngày " + s.date()
                 + ". Tôi cho phép chọn giờ sớm nhất và chuẩn bị bản nháp, chưa xác nhận đặt lịch.");
-        assertThat(reply.path("tools")).extracting(JsonNode::asText).contains("agent_step", "get_pet_care_history", "find_available_slots", "prepare_booking_draft");
+        assertThat(reply.path("tools")).as(reply.toPrettyString()).extracting(JsonNode::asText).contains("agent_step", "get_pet_care_history", "find_available_slots", "prepare_booking_draft");
         assertThat(reply.path("draft").isNull()).as(reply.toPrettyString()).isFalse();
         assertThat(reply.at("/draft/items/0/serviceId").asText()).isEqualTo(s.serviceId().toString());
         assertThat(reply.at("/draft/slot/startTime").asText()).startsWith(s.date().toString());
@@ -67,15 +69,33 @@ class LiveBookingAgentTest extends IntegrationTestBase {
         assertThat(jdbc.queryForObject("select count(*) from bookings", Long.class)).isEqualTo(2);
     }
 
+    @Test void liveShoppingRespectsPetPreferencesAndOneBudget() {
+        var s = newScenario("STAFF");
+        jdbc.update("update pets set weight=4 where id=?", s.petId());
+        var suggested = turn(s, null, "Mimi là mèo 4 kg, hơi kén ăn, dị ứng thịt gà. Tôi có 500k, muốn mua đồ ăn "
+                + "và cho bé đi spa tắm vệ sinh vào cuối tuần. Bạn tính giúp tôi sao cho hợp lý.");
+        assertThat(suggested.path("tools")).as(suggested.toPrettyString()).extracting(JsonNode::asText)
+                .contains("agent_step", "recommend_services", "recommend_products");
+        assertThat(suggested.path("choices").size()).as(suggested.toPrettyString()).isPositive();
+        for (var choice : suggested.path("choices")) {
+            assertThat(choice.path("action").asText()).isEqualTo("PLAN");
+            assertThat(choice.path("label").asText()).doesNotContainIgnoringCase("gà");
+            assertThat(choice.path("productTotal").asLong()).isBetween(1L, 300000L);
+        }
+        assertThat(suggested.path("draft").isNull()).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from bookings", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("select allergies from pets where id=?",String.class,s.petId())).isNull();
+    }
+
     @Test void liveModelSelectsRecommendationAndRagServices() {
         var s = newScenario("STAFF");
-        var suggested = turn(s, null, "Hãy dùng bộ gợi ý so sánh phương án cho Mimi với nhu cầu Dưỡng lông thử nghiệm, "
-                + "ngân sách tối đa 200000 đồng. Chưa cần tìm giờ hay đặt lịch.");
+        var suggested = turn(s, null, "Hãy dùng công cụ so sánh các phương án Dưỡng lông thử nghiệm cho Mimi, "
+                + "giới hạn hai trăm nghìn đồng.");
         assertThat(suggested.path("tools")).as(suggested.toPrettyString()).extracting(JsonNode::asText).contains("agent_step", "recommend_services");
-        assertThat(suggested.path("choices").size()).isGreaterThan(0);
-        var care = turn(s, suggested, "Nên giữ túi thức ăn thú cưng không?");
+        assertThat(suggested.path("choices").size()).as(suggested.toPrettyString()).isGreaterThan(0);
+        var care = turn(s, suggested, "Tra tài liệu của PetCare về lý do nên giữ lại túi thức ăn gốc và mã lô.");
         assertThat(care.path("tools")).as(care.toPrettyString()).extracting(JsonNode::asText).contains("agent_step", "ask_care_knowledge", "public_care");
-        assertThat(care.path("answer").asText()).contains("bao bì gốc");
+        assertThat(care.path("answer").asText()).contains("bao bì gốc", "mã lô");
         assertThat(care.path("messages").toString()).contains("https://www.fda.gov/animal-veterinary/animal-health-literacy/proper-storage-pet-food-treats");
         assertThat(jdbc.queryForObject("select count(*) from bookings", Long.class)).isZero();
     }

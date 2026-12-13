@@ -78,7 +78,7 @@ export default function ShopOrders({ onBrowse }) {
       return <View key={o.id} style={S.card}>
         <Badge title={labels[o.status]} tone={o.status === 'PENDING' ? 'warm' : 'blue'} />
         <Text selectable style={S.heading}>Mã nhận {o.pickupCode}</Text>
-        <Text style={S.body}>{dateLabel(o.createdAt)}{o.petName ? ' · ' + o.petName : ''}{'\n'}
+        <Text style={S.body}>{dateLabel(o.createdAt)}{'\n'}
           {o.bookingId ? 'Mua kèm BK-' + o.bookingId.slice(0,8).toUpperCase() : 'Mua riêng tại phòng khám'}</Text>
         {items.map(i => <View key={i.variantId} style={S.row}>
           <Text style={[S.body,{ flex:1 }]}>{i.quantity} × {i.productName} · {i.variantLabel}</Text><Text style={S.label}>{money(i.subtotal)}</Text>
@@ -87,7 +87,7 @@ export default function ShopOrders({ onBrowse }) {
           <Text style={S.label}>{o.paymentStatus === 'PAID' ? 'Đã thanh toán' : 'Tổng cộng'}</Text><Text style={S.heading}>{money(o.totalAmount)}</Text>
         </View>
         {o.receivedAmount > 0 && o.paymentStatus !== 'PAID' && <Text style={S.body}>Đã chuyển {money(o.receivedAmount)}</Text>}
-        {o.status === 'PENDING' && <Text style={S.body}>Nhân viên sẽ kiểm tra đủ hàng trước khi bạn thanh toán VietQR.</Text>}
+        {o.status === 'PENDING' && <Text style={S.body}>Bạn có thể thanh toán VietQR sau khi nhân viên xác nhận đơn.</Text>}
         {o.status === 'READY_FOR_PICKUP' && <Text style={S.label}>Đưa mã nhận cho nhân viên tại quầy để lấy sản phẩm.</Text>}
         {review && <Text style={S.error}>Vui lòng liên hệ quầy để đối soát. Không chuyển thêm tiền.</Text>}
         {o.status === 'CONFIRMED' && !review && (paying ? <>

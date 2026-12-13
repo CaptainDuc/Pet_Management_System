@@ -1,6 +1,14 @@
-# Gợi ý dịch vụ và combo
+# Gợi ý trong Trợ lý PetCare
 
-Trong **Dịch vụ chăm sóc → Tìm dịch vụ cho bé**, khách chọn thú cưng, 1–6 dịch vụ lẻ làm nhu cầu, ngân sách tùy chọn và thời lượng tối đa. Hệ thống so sánh các phương án đáp ứng **đủ** nhu cầu, giải thích kết quả và chuyển dịch vụ đã chọn sang BookingWizard. Việc xem gợi ý không tạo lịch hoặc giữ chỗ.
+Khách dùng **Trợ lý PetCare** trên web hoặc mobile để hỏi trực tiếp bằng tiếng Việt. Trợ lý chỉ hiển thị phương án phù hợp khi khách yêu cầu gợi ý. Tab Dịch vụ và Cửa hàng vẫn cho phép duyệt và đặt trực tiếp. Khách mua riêng không cần chọn thú cưng. Nhân viên tra đơn bằng thông tin khách hàng hoặc mã nhận.
+
+- “Tắm và cắt móng cho Bông, 300k, 90 phút” so sánh dịch vụ lẻ với combo. Khách có thể chọn **Đặt lịch** để tiếp tục chọn giờ và xác nhận bản nháp.
+- “Gợi ý thức ăn” rồi “300.000 đ” dùng hồ sơ mới nhất của bé, lọc theo loài, nhãn dị ứng và danh mục. Quần áo cần cân nặng trong khoảng của size.
+- “Tìm patê” rồi “300k” giữ bộ lọc patê qua các lượt. “Gợi ý mua thêm áo len” giữ ngân sách và tìm cả hai nhóm. “Đổi sang sữa tắm” bắt đầu yêu cầu mới. Bộ lọc dựa vào tên loại sản phẩm trong danh mục, chưa so sánh mọi từ đồng nghĩa hay hương vị.
+- Nếu loài trong hồ sơ cũ không đọc được, chat hỏi “chó hay mèo” và giữ bộ lọc cùng ngân sách. Câu trả lời chỉ áp dụng cho lần gợi ý này. Hồ sơ không thay đổi. Khi dùng API sản phẩm trực tiếp, cần chọn lại loài hợp lệ trong hồ sơ.
+- “Tắm cho Bông và mua áo với tổng 500k” dành phần còn lại sau từng phương án dịch vụ cho sản phẩm. Mỗi phương án kết hợp ghi tổng giá niêm yết. Phí dịch vụ và đơn sản phẩm được thanh toán riêng.
+
+Trong **POST /api/v1/ai/booking-chat**, backend xử lý trực tiếp các yêu cầu rõ ràng và cho phép agent gọi `recommend_services` hoặc `recommend_products`. Phản hồi `choices` dùng `PLAN` cho dịch vụ và phương án kết hợp, `PRODUCT` cho sản phẩm. Khi có `variantIds` và `productTotal`, ứng dụng tải lại danh mục để kiểm tra giá và tình trạng bán trước khi **Thêm vào giỏ**. Xem gợi ý không tạo đơn, tạo lịch hoặc giữ chỗ.
 
 ## Mô hình hiện thực
 
@@ -12,7 +20,7 @@ Web/mobile → Core Backend (quyền sở hữu, danh mục, lịch sử hoàn t
            → Core Backend (kiểm tra ID, giá, thời lượng và mức đáp ứng) → giao diện
 ```
 
-Backend chỉ gửi đặc trưng dịch vụ và tập ID dịch vụ đã hoàn tất; không gửi tên thú cưng, chủ sở hữu, ghi chú hay JWT đến Python. Python không truy cập trực tiếp cơ sở dữ liệu. `RecommendationService` chỉ điều phối và kiểm tra; không còn thuật toán xếp hạng dự phòng trong Java. Khi dịch vụ Python lỗi/timeout hoặc trả phương án sai dữ liệu, API trả 503 để khách thử lại.
+Với yêu cầu dịch vụ, backend chỉ gửi đặc trưng dịch vụ và tập ID dịch vụ đã hoàn tất; không gửi tên thú cưng, chủ sở hữu, ghi chú hay JWT đến Python. Python không truy cập trực tiếp cơ sở dữ liệu. `RecommendationService` chỉ điều phối và kiểm tra; không còn thuật toán xếp hạng dự phòng trong Java. Khi dịch vụ Python lỗi/timeout hoặc trả phương án sai dữ liệu, API trả 503 để khách thử lại.
 
 Các bước:
 
@@ -76,10 +84,10 @@ Trả 401 khi chưa đăng nhập, 403 khi sai vai trò/quyền, 404 với hồ 
 - `GET /health` trả trạng thái và phiên bản mô hình, không trả khóa. Docker có healthcheck và chỉ expose cổng 8004 trong mạng nội bộ; trình duyệt gọi API có xác thực của Core.
 - Timeout phía Java: kết nối 3 giây, chờ phản hồi 5 giây.
 
-Khởi động/cập nhật hai thành phần thực thi:
+Để cập nhật các thành phần của Trợ lý PetCare, chạy lệnh sau từ thư mục gốc.
 
 ```powershell
-docker compose up -d --build ai-recommendation ai-rag backend
+docker compose up -d --build ai-recommendation ai-agent backend web
 ```
 
 ## Giới hạn và kiểm chứng
@@ -91,7 +99,7 @@ docker compose up -d --build ai-recommendation ai-rag backend
 Kiểm tra thuật toán và API với cơ sở dữ liệu Testcontainers (PowerShell, từ `services/backend`):
 
 ```powershell
-.\mvnw.cmd '-Dtest=RecommendationServiceTest,RecommendationTest,BookingChatLanguageTest' test
+.\mvnw.cmd '-Dtest=RecommendationServiceTest,RecommendationTest,BookingChatLanguageTest,BookingChatTest,BookingAgentTest' test
 ```
 
 `RecommendationTest` dựng một container Python thật cùng PostgreSQL/RabbitMQ của Testcontainers. Test gửi yêu cầu qua API backend tới Python, kiểm tra khóa nội bộ, và ngắt container Python để xác minh backend trả 503. Kiểm thử Java không dùng mô hình giả để thay kết quả này.

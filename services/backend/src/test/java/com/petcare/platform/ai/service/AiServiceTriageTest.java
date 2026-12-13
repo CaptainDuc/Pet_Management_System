@@ -14,6 +14,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 class AiServiceTriageTest {
+    @Test void nonSymptomHomophonesDoNotHideActualSymptoms() {
+        var classifier = new TriageClassifier();
+        for (String q : List.of("Tìm dầu gội", "Gói đựng hạt ban đầu có nên vứt đi không?", "Tìm dau goi", "Ở đâu?"))
+            assertThat(classifier.looksLikeSymptoms(q)).as(q).isFalse();
+        for (String q : List.of("Bé đau gối", "Bé bị ngứa sau khi đổi dầu gội", "Đau đầu", "be bi dau", "be bi dau goi"))
+            assertThat(classifier.looksLikeSymptoms(q)).as(q).isTrue();
+    }
+
     private final PetRepository pets = mock(PetRepository.class);
     private final CareServiceRepository services = mock(CareServiceRepository.class);
     private final TriageConversationStore store = mock(TriageConversationStore.class);
@@ -117,7 +125,9 @@ class AiServiceTriageTest {
     }
 
     @Test void routineWordsDoNotBypassClinicalControlsForMedicationOrSymptoms() {
-        for (String q : List.of("Bảo quản thuốc điều trị bệnh thế nào?", "Chải lông khi mèo bị ngứa?", "Vệ sinh tai có vết thương?"))
+        assertThat(CareIntentClassifier.isRoutineCareQuestion("Tra tài liệu về túi thức ăn gốc cho mèo")).isTrue();
+        for (String q : List.of("Bảo quản thuốc điều trị bệnh thế nào?", "Chải lông khi mèo bị ngứa?", "Vệ sinh tai có vết thương?",
+                "Tài liệu về liều thuốc vệ sinh tai", "Tài liệu bảo quản thuốc"))
             assertThat(CareIntentClassifier.isRoutineCareQuestion(q)).as(q).isFalse();
     }
 

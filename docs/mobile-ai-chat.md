@@ -1,9 +1,8 @@
 # Chat AI trên mobile
 
-Mở **Trò chuyện với AI** từ biểu tượng hội thoại trên header, thẻ ở Tổng quan
-hoặc liên kết trong Hồ sơ. Chat giữ phong cách navy/sky và font đang dùng của
-ứng dụng; có ô nhập nhiều dòng, nút gửi, câu hỏi gợi ý, trạng thái đang trả lời,
-gửi lại và tạo cuộc trò chuyện mới. Thanh điều hướng vẫn giữ 5 mục.
+Mở **Trợ lý PetCare** từ biểu tượng hội thoại trên đầu trang. Khách nhập câu hỏi
+ngay sau lời chào. Tin nhắn hiện trong cuộc trò chuyện ngay khi gửi. Nếu chưa nhận
+được phản hồi, khách có thể gửi lại hoặc mở cuộc trò chuyện mới.
 
 Luồng đặt lịch gọi `POST /api/v1/ai/booking-chat` qua API client hiện có để giữ
 xác thực và khôi phục phiên. Tin nhắn tối đa 1.000 ký tự; không gửi nội dung

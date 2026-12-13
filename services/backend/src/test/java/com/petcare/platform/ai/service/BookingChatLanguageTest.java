@@ -7,6 +7,14 @@ import static com.petcare.platform.ai.service.BookingChatLanguage.*;
 
 class BookingChatLanguageTest {
     private final LocalDate today=LocalDate.of(2026,12,4);
+    @Test void assistantTextCannotClaimWritesOrOfferMedicationDosages() {
+        assertThat(guardAgentReply("Đã đặt lịch thành công.",false)).contains("xác nhận bản nháp");
+        assertThat(guardAgentReply("Lịch đã được hủy.",true)).contains("trạng thái");
+        assertThat(guardAgentReply("Mình đã thêm pate vào giỏ.",false)).contains("kiểm tra giỏ hàng");
+        assertThat(guardAgentReply("Đã cập nhật cân nặng.",false)).contains("cần bạn xác nhận");
+        assertThat(guardAgentReply("Liều 2 mg.",false)).contains("bác sĩ thú y").doesNotContain("2 mg", "lịch");
+        assertThat(guardAgentReply("Bạn muốn đặt lịch lúc nào?",false)).isEqualTo("Bạn muốn đặt lịch lúc nào?");
+    }
     @Test void resolvesVietnameseDatesAndAfternoonAgainstSystemDate() {
         var p=parse("Chiều thứ Bảy đặt tắm cho Milo, khoảng 3 giờ",today);
         assertThat(p.date()).isEqualTo(LocalDate.of(2026,12,5));

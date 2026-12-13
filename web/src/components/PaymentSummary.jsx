@@ -1,4 +1,5 @@
 import React from 'react';
+import { showAppointmentPaymentStatus } from '../utils/appointmentLifecycle';
 import { formatMoney } from './BookingWizard';
 
 export default function PaymentSummary({ source, cashier = false, compact = false }) {
@@ -18,9 +19,9 @@ export default function PaymentSummary({ source, cashier = false, compact = fals
   return <div className="space-y-3"><dl className="space-y-2 text-sm" aria-label="Chi tiết thanh toán">
     {rows.map(([label, value]) =>
       <div key={label} className="flex justify-between gap-4"><dt>{label}</dt><dd className="font-semibold tabular-nums text-right">{value == null ? 'Chưa có số liệu' : formatMoney(value)}</dd></div>)}
-    <div className={cashier ? 'flex justify-between gap-4 border-t pt-2 font-bold' : 'flex justify-between gap-4'}>
+    {showAppointmentPaymentStatus(source) && <div className={cashier ? 'flex justify-between gap-4 border-t pt-2 font-bold' : 'flex justify-between gap-4'}>
       <dt>{cashier ? 'Còn phải thu' : 'Còn phải thanh toán'}</dt>
       <dd className="font-semibold tabular-nums text-right">{remaining == null ? 'Chưa có số liệu' : formatMoney(remaining)}</dd>
-    </div>
+    </div>}
     </dl>{p?.reviewRequired && <p role="status" className="pc-notice">{cashier ? 'Tạm dừng thu tiền. Giao dịch đang chờ đối soát.' : 'Có khoản đang chờ đối soát hoặc hoàn tiền. Cơ sở sẽ kiểm tra giao dịch và hỗ trợ bạn; vui lòng không chuyển thêm tiền.'}</p>}</div>;
 }

@@ -31,12 +31,17 @@ class ShopTest extends IntegrationTestBase {
                 Map.of("categoryId",food,"name","Test","species","BOTH","active",true));
         assertThat(create.getStatusCode().value()).as(create.getBody()).isEqualTo(200);
         var variant = Map.of("productId",json(create).path("data").asText(),"sku","T-"+UUID.randomUUID(),
-                "label","80g","price",29000,"available",true,"active",true);
+                "label","80g","price",29000,"active",true);
         assertThat(send(POST,SHOP+"/variants",customer.token(),variant).getStatusCode().value()).isEqualTo(403);
         assertThat(send(POST,SHOP+"/variants",staff.token(),variant).getStatusCode().value()).isEqualTo(403);
         var saved = send(POST,SHOP+"/variants",owner.token(),variant);
         assertThat(saved.getStatusCode().value()).as(saved.getBody()).isEqualTo(200);
         UUID id = UUID.fromString(json(saved).path("data").asText());
+        var oldClient = new java.util.HashMap<String,Object>(variant);
+        oldClient.put("available",false);
+        assertThat(send(PUT,SHOP+"/variants/"+id,owner.token(),oldClient).getStatusCode().value()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("select is_available from product_variants where id=?",Boolean.class,id)).isTrue();
+        jdbc.update("update product_variants set is_available=false where id=?",id);
         String path=SHOP+"/orders";
         var body=Map.of("items",List.of(Map.of("variantId",id,"quantity",2)));
         var result=send(POST,path,customer.token(),body);
@@ -46,7 +51,7 @@ class ShopTest extends IntegrationTestBase {
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         assertThat(send(POST,path+"/"+order+"/confirm",customer.token(),null).getStatusCode().value()).isEqualTo(403);
         var off = new java.util.HashMap<String,Object>(variant);
-        off.put("available",false);
+        off.put("active",false);
         assertThat(send(PUT,SHOP+"/variants/"+id,owner.token(),off).getStatusCode().value()).isEqualTo(200);
         assertThat(send(POST,path,customer.token(),body).getStatusCode().is4xxClientError()).isTrue();
         assertThat(send(POST,path+"/"+order+"/confirm",staff.token(),null).getStatusCode().is4xxClientError()).isTrue();
@@ -71,6 +76,21 @@ class ShopTest extends IntegrationTestBase {
         assertThat(send(POST,path+"/"+order+"/complete",customer.token(),null).getStatusCode().value()).isEqualTo(403);
         assertThat(json(send(POST,path+"/"+order+"/complete",staff.token(),null)).at("/data/status").asText()).isEqualTo("COMPLETED");
         assertThat(send(POST,path+"/"+order+"/complete",staff.token(),null).getStatusCode().is4xxClientError()).isTrue();
+    }
+
+    @Test void activeListingsIgnoreLegacyStockDuringCheckoutAndConfirmation() {
+        var customer = newUser("CUSTOMER");
+        var staff = newUser("STAFF");
+        var ids = jdbc.queryForList("select id from product_variants where sku in ('DF03-3','CL04-M') and is_available", UUID.class);
+        assertThat(ids).hasSize(2);
+        var catalog = json(send(GET, SHOP+"/catalog", customer.token(), null)).at("/data/variants");
+        assertThat(catalog).allMatch(v -> v.path("available").asBoolean());
+        var items = ids.stream().map(id -> Map.of("variantId", id, "quantity", 1)).toList();
+        var order = send(POST, SHOP+"/orders", customer.token(), Map.of("items", items));
+        var id = idOf(order);
+        assertThat(json(order).at("/data/totalAmount").asInt()).isEqualTo(489000);
+        assertThat(json(send(POST, SHOP+"/orders/"+id+"/confirm", staff.token(), null))
+                .at("/data/status").asText()).isEqualTo("CONFIRMED");
     }
 
     @Autowired com.petcare.platform.shop.ShopOrders service;

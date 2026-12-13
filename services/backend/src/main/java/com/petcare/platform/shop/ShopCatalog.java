@@ -26,7 +26,7 @@ public class ShopCatalog {
                           @NotBlank @Size(max=100) String label,
                           @PositiveOrZero @Digits(integer=4,fraction=2) BigDecimal minWeightKg,
                           @Positive @Digits(integer=4,fraction=2) BigDecimal maxWeightKg,
-                          @Positive @Max(1000000000) long price, @NotNull Boolean available,
+                          @Positive @Max(1000000000) long price, Boolean available,
                           @NotNull Boolean active) {}
     public record Catalog(List<Category> categories, List<Product> products, List<Variant> variants) {}
 
@@ -36,8 +36,10 @@ public class ShopCatalog {
         var products = db.sql("""
                 select *, is_active as active from products where is_active or ? order by name
                 """).param(manage).query(Product.class).list();
+        // Older clients read "available". It now reflects listing status only.
         var variants = db.sql("""
-                select v.*, v.is_active as active, v.is_available as available from product_variants v join products p on p.id=v.product_id
+                select v.*, v.is_active as active, (v.is_active and p.is_active) as available
+                from product_variants v join products p on p.id=v.product_id
                 where (v.is_active and p.is_active) or ? order by v.price,v.sku
                 """).param(manage).query(Variant.class).list();
         return new Catalog(categories,products,variants);
@@ -87,14 +89,14 @@ public class ShopCatalog {
                     .orElseThrow(() -> new ResourceNotFoundException("Variant",id));
         }
         String sql = id == null ? """
-                insert into product_variants(product_id,sku,label,min_weight_kg,max_weight_kg,price,is_available,is_active)
-                values(?,?,?,?,?,?,?,?) returning id
+                insert into product_variants(product_id,sku,label,min_weight_kg,max_weight_kg,price,is_active)
+                values(?,?,?,?,?,?,?) returning id
                 """ : """
                 update product_variants set product_id=?,sku=?,label=?,min_weight_kg=?,max_weight_kg=?,price=?,
-                is_available=?,is_active=? where id=? returning id
+                is_active=? where id=? returning id
                 """;
         var query = db.sql(sql).params(v.productId(),v.sku().strip(),v.label().strip(),v.minWeightKg(),
-                v.maxWeightKg(),v.price(),v.available(),v.active());
+                v.maxWeightKg(),v.price(),v.active());
         if (id != null) query.param(id);
         return query.query(UUID.class).single();
     }

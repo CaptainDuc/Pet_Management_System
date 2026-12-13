@@ -14,7 +14,11 @@ public final class BookingChat {
                           @NotBlank @Pattern(regexp="PROFILE_PICK|PROFILE_CHANGE|PROFILE_SAVE|PROFILE_CANCEL|PROFILE_EDIT|PROFILE_SKIP|PROFILE_BEGIN|START|FROM_CARE|MESSAGE|PET|SERVICE|EDIT_SERVICES|TOGGLE_SERVICE|DONE_SERVICES|SLOT|PLAN|CONFIRM") String action,
                           UUID choiceId, UUID draftId, @Size(max=100) List<@NotNull UUID> serviceIds,
                           @Size(max=2000) String previousQuestion) {}
-    public record Choice(UUID id, String label, String detail, String action, boolean selected, boolean included) {
+    public record Choice(UUID id, String label, String detail, String action, boolean selected, boolean included,
+                         List<UUID> variantIds, Long productTotal) {
+        public Choice(UUID id, String label, String detail, String action, boolean selected, boolean included) {
+            this(id,label,detail,action,selected,included,List.of(),null);
+        }
         public Choice(UUID id, String label, String detail, String action) { this(id,label,detail,action,false,false); }
     }
     public record Slot(UUID id, UUID staffId, String staffName,
@@ -37,7 +41,19 @@ public final class BookingChat {
         public UUID confirmation;
     }
     public record ProfileUpdate(UUID petId, long version, BigDecimal weight, String allergies, UUID confirmation) {}
+    public record Advice(boolean services, boolean products, List<UUID> needs, Set<String> categories,
+                         Long budget, Integer minutes, Map<String, Set<String>> productTerms) {
+        public Advice {
+            if (productTerms == null) productTerms = Map.of(); // Earlier chat sessions.
+        }
+    }
+    public record AdviceMemory(Advice request, List<String> options) {}
     public static class State {
+        public Map<UUID,AdviceMemory> adviceByPet = new LinkedHashMap<>();
+        public Map<UUID,Set<String>> avoidByPet = new LinkedHashMap<>();
+        public Set<UUID> pickyEaters = new HashSet<>();
+        public UUID lastServiceInquiry;
+        public Advice advice;
         public ProfileUpdate profileUpdate;
         public String profileQuestion;
         public Profile profile;

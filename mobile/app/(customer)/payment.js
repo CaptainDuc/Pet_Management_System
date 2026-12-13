@@ -5,6 +5,7 @@ import { useLocalSearchParams, router } from 'expo-router';
 import api from '../../src/api/client';
 import { S, money } from '../../src/theme';
 import { Button, Message, Page } from '../../src/ui';
+import { showAppointmentPaymentStatus } from '../../src/appointmentLifecycle';
 import { bookingStatusLabel, paymentStatusLabel } from '../../src/petPresentation';
 import PaymentSummary from '../../src/PaymentSummary';
 
@@ -59,7 +60,7 @@ export default function Payment() {
     <Message loading={loading} error={error && !booking ? error : null} />
     {booking && <View style={[S.card, { gap: 12 }]}>
       <Text style={S.heading}>{booking.petName} · {money(booking.totalAmount)}</Text>
-      <Text style={S.body}>Trạng thái lịch: {bookingStatusLabel(booking.status)} · Thanh toán: {paymentStatusLabel(booking.paymentStatus)}</Text>
+      <Text style={S.body}>Trạng thái lịch: {bookingStatusLabel(booking.status)}{showAppointmentPaymentStatus(booking) && ' · Thanh toán: ' + paymentStatusLabel(booking.paymentStatus)}</Text>
       <PaymentSummary source={booking} />
       {booking.payment?.reviewRequired || status === 'REFUND_REVIEW' ? <Text style={S.body}>Giao dịch cần được cơ sở đối soát. Bạn có thể theo dõi kết quả tại chi tiết lịch hẹn.</Text>
         : booking.paymentStatus === 'REFUNDED' || status === 'REFUNDED' ? <Text style={S.label}>Cơ sở đã ghi nhận hoàn tiền cho lịch này.</Text>

@@ -11,7 +11,7 @@ hoàn thành hoặc được hoàn tiền.
 - **Đang diễn ra:** còn trong khoảng giờ đã đặt và chưa ở trạng thái kết thúc.
 - **Lịch sử:** lịch hoàn thành, đã hủy, khách không đến hoặc đã qua giờ kết thúc.
   Việc chuyển mục theo thời gian không sửa trạng thái nghiệp vụ. Ví dụ lịch
-  đã quá giờ nhưng nhân viên chưa hoàn tất vẫn ghi “Đang thực hiện” trong lịch sử.
+  chưa được nhân viên chốt sẽ hiện “Đã qua giờ hẹn” trong lịch sử. Mở chi tiết để xem trạng thái ghi nhận cuối cùng.
 - Mỗi mục hiển thị lịch mới tạo trước. Riêng ô “Buổi hẹn sắp tới” trên trang
   tổng quan tiếp tục chọn buổi gần nhất theo giờ hẹn.
 - Khoảng giờ của cả lịch lấy thời gian bắt đầu sớm nhất và kết thúc muộn nhất

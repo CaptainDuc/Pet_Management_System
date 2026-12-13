@@ -1,0 +1,65 @@
+[
+  {
+    "id": "routine_cat_post",
+    "species": "cat",
+    "source": "https://www.cats.org.uk/help-and-advice/cat-behaviour/scratching",
+    "header": "Cats Protection · Chọn trụ cào",
+    "question": "Chọn trụ cào cho mèo thế nào?",
+    "aliases": ["Trụ cào móng cho mèo cần cao bao nhiêu?", "Mua trụ cào cho mèo nên chọn loại nào?"],
+    "answer": "Chọn trụ có chân đế nặng, đứng vững khi mèo kéo móng. Trụ nên đủ cao để bé vươn hết người khi cào."
+  },
+  {
+    "id": "routine_cat_sofa",
+    "species": "cat",
+    "source": "https://www.cats.org.uk/help-and-advice/cat-behaviour/scratching",
+    "header": "Cats Protection · Vị trí trụ cào",
+    "question": "Mèo hay cào sofa thì đặt trụ cào ở đâu?",
+    "aliases": ["Mèo cứ cào ghế sofa thì làm sao?", "Nên đặt trụ cào cho mèo ở đâu?"],
+    "answer": "Đặt trụ ngay cạnh chỗ bé thường cào, chẳng hạn góc ghế sofa. Nếu bé hay vươn vai và cào sau khi ngủ dậy, bạn có thể thử đặt trụ gần chỗ ngủ của bé."
+  },
+  {
+    "id": "routine_cat_mat",
+    "species": "cat",
+    "source": "https://www.cats.org.uk/help-and-advice/cat-behaviour/scratching",
+    "header": "Cats Protection · Bàn cào ngang",
+    "question": "Mèo thích cào thảm thì dùng loại bàn cào nào?",
+    "aliases": ["Mèo hay cào thảm thì làm sao?"],
+    "answer": "Thử để một bàn cào nằm ngang ở chỗ bé hay cào thảm. Bạn có thể cho bé thử vài bề mặt để tìm loại bé thích."
+  },
+  {
+    "id": "routine_cat_posts",
+    "species": "cat",
+    "source": "https://www.cats.org.uk/help-and-advice/cat-behaviour/scratching",
+    "header": "Cats Protection · Nhà có nhiều mèo",
+    "question": "Nhà có nhiều mèo cần bao nhiêu trụ cào?",
+    "aliases": ["Hai mèo có nên dùng chung trụ cào không?"],
+    "answer": "Nên chuẩn bị ít nhất một trụ cào cho mỗi bé và đặt ở các vị trí khác nhau trong nhà để các bé có thể sử dụng riêng."
+  },
+  {
+    "id": "routine_dog_find",
+    "species": "dog",
+    "source": "https://www.bluecross.org.uk/advice/dog/how-to-play-with-your-dog",
+    "header": "Blue Cross · Trò tìm đồ chơi",
+    "question": "Dạy chó tìm đồ chơi trong nhà thế nào?",
+    "aliases": ["Chơi gì với chó ở nhà?", "Có trò chơi nào cho cún trong nhà không?"],
+    "answer": "Cho bé xem món đồ chơi yêu thích rồi để bé nhìn bạn giấu nó sau một món đồ nội thất. Khuyến khích bé đi tìm và khen khi bé tìm ra."
+  },
+  {
+    "id": "routine_dog_find_level",
+    "species": "dog",
+    "source": "https://www.bluecross.org.uk/advice/dog/how-to-play-with-your-dog",
+    "header": "Blue Cross · Tăng độ khó khi chơi",
+    "question": "Làm sao tăng độ khó trò tìm đồ chơi cho chó?",
+    "aliases": ["Cún đã biết tìm đồ chơi rồi thì chơi thế nào tiếp?"],
+    "answer": "Khi bé đã quen với việc tìm đồ ngay trước mắt, thử giấu món đồ lúc bé không nhìn thấy rồi ra hiệu cho bé tìm."
+  },
+  {
+    "id": "routine_dog_play",
+    "species": "dog",
+    "source": "https://www.bluecross.org.uk/advice/dog/how-to-play-with-your-dog",
+    "header": "Blue Cross · Khuyến khích chó chơi",
+    "question": "Làm sao khuyến khích chó chơi cùng mình?",
+    "aliases": ["Cún không muốn chơi thì có nên ép không?"],
+    "answer": "Thử đưa đồ chơi ngang tầm bé với tới và di chuyển nhẹ để gợi sự chú ý. Nếu bé chưa muốn tham gia, bạn có thể thử lại lúc khác, tránh ép bé chơi."
+  }
+]

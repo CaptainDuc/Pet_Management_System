@@ -22,7 +22,10 @@ public final class TriageClassifier {
     public record Decision(String urgency, List<String> missing, String reason) {}
 
     public boolean looksLikeSymptoms(String text) {
-        String normalized = normalize(text == null ? "" : text.toLowerCase(Locale.ROOT).replaceAll("(?U)\\bơi\\b", " "))
+        // Disambiguate Vietnamese words before accent folding makes them identical to “ói” or “đau”.
+        String normalized = normalize(text == null ? "" : Normalizer.normalize(text, Normalizer.Form.NFC)
+                .toLowerCase(Locale.ROOT).replaceAll("(?U)\\b(ơi|đầu|dầu|đâu|ban dau)\\b", " ")
+                .replaceAll("(?U)\\b(tìm|tim|mua|bán|ban|gợi ý|goi y) dau goi\\b", " "))
                 .replaceAll("\\b(shop|ban|ad|petcare|bot|studio) oi\\b", "$1")
                 .replaceAll("\\bo dau\\b", "o_dau")
                 .replaceAll("\\bchich ngua\\b", "tiem_phong")

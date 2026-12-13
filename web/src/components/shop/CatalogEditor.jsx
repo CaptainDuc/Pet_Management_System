@@ -46,13 +46,13 @@ export default function CatalogEditor({ catalog, busy, save, error }) {
           <div className="shop-grow"><h3>{p.name}{!p.active && ' · Ngừng bán'}</h3>
             <p>{categories.find(c => c.id===p.categoryId)?.name} · {species[p.species]}</p></div>
           <button className="pc-text-button" onClick={() => setDraft(p)}>Sửa sản phẩm</button>
-          <button className="pc-button pc-button--soft" onClick={() => setDraft({ productId:p.id, active:true, available:true })}><Plus />Thêm biến thể</button>
+          <button className="pc-button pc-button--soft" onClick={() => setDraft({ productId:p.id, active:true })}><Plus />Thêm biến thể</button>
         </div>
         {!children.length && <p>Thêm ít nhất một biến thể để mở bán.</p>}
         {children.map(v => <div className="shop-row shop-variant" key={v.id}>
           <div className="shop-grow"><b>{v.label}</b> · {v.sku}{v.minWeightKg != null && ' · ' + v.minWeightKg + '–' + v.maxWeightKg + ' kg'}</div>
           <strong>{formatMoney(v.price)}</strong>
-          <span>{!v.active || !p.active ? 'Ngừng bán' : v.available ? 'Còn hàng' : 'Hết hàng'}</span>
+          <span>{v.active && p.active ? 'Đang bán' : 'Ngừng bán'}</span>
           <button className="pc-text-button" onClick={() => setDraft(v)}>Sửa biến thể</button>
         </div>)}
       </article>;
@@ -68,7 +68,6 @@ export default function CatalogEditor({ catalog, busy, save, error }) {
             <label className="pc-field">Từ (kg)<input {...field('minWeightKg')} type="number" min="0" max="9999.99" step=".01" required /></label>
             <label className="pc-field">Đến (kg)<input {...field('maxWeightKg')} type="number" min={draft.minWeightKg || '0.01'} max="9999.99" step=".01" required /></label>
           </div>}
-          <label><input type="checkbox" checked={draft.available} onChange={e => setDraft({...draft,available:e.target.checked})} /> Còn hàng</label>
         </> : <>
           <label className="pc-field">Tên sản phẩm<input {...field('name')} maxLength={150} required /></label>
           <label className="pc-field">Danh mục<select {...field('categoryId')}>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>

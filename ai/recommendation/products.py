@@ -1,9 +1,9 @@
 """Product eligibility and deterministic budget ranking, independent of service plans."""
 import re
 import unicodedata
+from bisect import bisect_right
 from decimal import Decimal
-from heapq import nlargest
-from itertools import chain, product
+from itertools import combinations, product
 from typing import Literal
 from uuid import UUID
 
@@ -63,6 +63,8 @@ def eligible(v, req):
         return False
     if req.categoryIds and v.categoryId not in req.categoryIds:
         return False
+    if v.category == "FOOD" and req.pet.allergies and not any(map(normalized, v.allergenTags)):
+        return False
     if conflicts(v.allergenTags, req.pet.allergies):
         return False
     if v.category != "CLOTHING":
@@ -76,6 +78,43 @@ def money(amount):
     return f"{amount:,}".replace(",", ".") + " ₫"
 
 
+def feasible_plans(groups, budget, prefer_coverage):
+    """Enumerate only plans that can reach the top three or be the cheapest."""
+    for size in range(len(groups), 0, -1):
+        found = False
+        for selected in combinations(groups, size):
+            if sum(min(v.price for v in group) for group in selected) > budget:
+                continue
+            found = True
+            if size == 1:
+                yield from ((v,) for v in selected[0])
+                continue
+            # For fixed categories and species, the score increases with price.
+            # Look up the three best affordable finishes and the cheapest one,
+            # instead of multiplying each prefix by the largest group.
+            last = max(range(size), key=lambda i: len(selected[i]))
+            prefixes = selected[:last] + selected[last + 1:]
+            buckets = {}
+            for v in selected[last]:
+                buckets.setdefault(v.species, []).append(v)
+            for variants in buckets.values():
+                variants.sort(key=lambda v: (v.price, v.variantId))
+                prices = [v.price for v in variants]
+                low = bisect_right(prices, prices[0]) - 1
+                for prefix in product(*prefixes):
+                    remaining = budget - sum(v.price for v in prefix)
+                    end = bisect_right(prices, remaining)
+                    if not end:
+                        continue
+                    start = max(0, end - 3)
+                    if low < start:
+                        yield prefix[:last] + (variants[low],) + prefix[last:]
+                    for i in range(start, end):
+                        yield prefix[:last] + (variants[i],) + prefix[last:]
+        if found and prefer_coverage:
+            break
+
+
 def rank_products(req):
     available = [v for v in req.catalog if eligible(v, req)]
     foods = [v for v in available if v.category == "FOOD"]
@@ -85,11 +124,9 @@ def rank_products(req):
                    for i in req.bookingServiceIds)
 
     def candidates():
-        for plan in chain(((v,) for v in available), product(foods, clothes), product(foods, care),
-                          product(clothes, care), product(foods, clothes, care)):
+        groups = [group for group in (foods, clothes, care) if group]
+        for plan in feasible_plans(groups, req.budget, len(req.categoryIds) > 1):
             cost = sum(v.price for v in plan)
-            if cost > req.budget:
-                continue
             clothing = any(v.category == "CLOTHING" for v in plan)
             # Coverage, budget utilization, species specificity, pickup context.
             score = 18 * len(plan) + 26 * cost / req.budget
@@ -98,18 +135,26 @@ def rank_products(req):
                 score += 10 * clothing + 12 * any(v.category == "CARE" for v in plan)
             elif req.bookingServiceIds and not grooming and len(plan) == 1:
                 score += 6
-            yield round(score, 2), cost, plan
+            yield score, cost, plan
 
-    # Keep one lower-cost option so the three recommendations aren't near-identical bundles.
+    # Prefer covering every requested category, even if a single item uses more of the budget.
+    # Use the unrounded score for ranking and round only for display.
     def key(candidate):
         score, cost, plan = candidate
-        return score, -cost, tuple(str(v.variantId) for v in plan)
+        return score, -cost, tuple(v.variantId for v in plan)
 
-    best = nlargest(3, candidates(), key=key)
-    if len(best) == 3:
-        affordable = min(available, key=lambda v: (v.price, str(v.variantId)))
-        if affordable.price < best[-1][1] and all(p != (affordable,) for _, _, p in best):
-            best[-1] = next(option for option in candidates() if option[2] == (affordable,))
+    best = []
+    cheapest = None
+    for candidate in candidates():
+        if cheapest is None or candidate[1] < cheapest[1] or (
+                candidate[1] == cheapest[1] and key(candidate) > key(cheapest)):
+            cheapest = candidate
+        if len(best) < 3 or key(candidate) > key(best[-1]):
+            best.append(candidate)
+            best.sort(key=key, reverse=True)
+            del best[3:]
+    if len(best) == 3 and cheapest[1] < best[-1][1] and cheapest not in best:
+        best[-1] = cheapest
     results = []
     for score, cost, plan in best:
         reasons = []
@@ -126,17 +171,23 @@ def rank_products(req):
                 species = "chó" if req.pet.species == "DOG" else "mèo"
                 reasons.append(f"Đồ ăn phù hợp với {species} theo nhãn sản phẩm.")
                 if req.pet.allergies:
-                    reasons.append("Không trùng nhãn dị ứng đã khai báo gồm " + ", ".join(req.pet.allergies) + ".")
+                    reasons.append("Đã lọc theo nhãn dị ứng và các thành phần cần tránh. Hãy kiểm tra lại thành phần trên bao bì.")
         if req.bookingServiceIds and not grooming and len(plan) == 1:
             reasons.append("Một món gọn nhẹ để nhận cùng buổi hẹn.")
         if len(best) > 1 and cost == min(item[1] for item in best) and cost < best[0][1]:
             reasons.append("Đây là lựa chọn ít tốn nhất trong các gợi ý.")
         remaining = req.budget - cost
         reasons.append(f"Còn dư {money(remaining)} trong ngân sách." if remaining else "Vừa đủ ngân sách.")
-        results.append(dict(variantIds=[str(v.variantId) for v in plan], totalPrice=cost, score=score, reasons=reasons))
-    message = "Giá theo từng biến thể. Hãy kiểm tra thành phần trên bao bì trước khi mua."
+        results.append(dict(variantIds=[str(v.variantId) for v in plan], totalPrice=cost, score=round(score, 2), reasons=reasons))
+    message = "Các lựa chọn trong ngân sách " + money(req.budget) + "."
+    if any(v.category == "FOOD" for _, _, plan in best for v in plan):
+        message += " Hãy kiểm tra thành phần trên bao bì trước khi mua."
     if not results:
         message = "Chưa có món phù hợp. Hãy thử tăng ngân sách hoặc đổi danh mục."
-    if not req.pet.weight or req.pet.weight < 0:
+    elif req.categoryIds and len(best[0][2]) < len(req.categoryIds):
+        message += " Chưa có phương án đủ tất cả nhóm bạn chọn."
+    clothing_requested = any(v.category == "CLOTHING" and
+                             (not req.categoryIds or v.categoryId in req.categoryIds) for v in req.catalog)
+    if clothing_requested and (not req.pet.weight or req.pet.weight < 0):
         message += " Cần cập nhật cân nặng để gợi ý quần áo."
     return dict(modelVersion="products-v1", recommendations=results, message=message)

@@ -86,7 +86,18 @@ class RecommendationTest extends IntegrationTestBase {
         assertThat(plans.getStatusCode().value()).as(plans.getBody()).isEqualTo(200);
         assertThat(json(plans).at("/data/recommendations")).hasSize(3);
         assertThat(json(plans).at("/data/recommendations/0/totalPrice").asInt()).isEqualTo(128000);
-        assertThat(json(plans).at("/data/recommendations/0/reasons").toString()).contains("Size M","cá, bò");
+        assertThat(json(plans).at("/data/recommendations/0/reasons").toString())
+                .contains("Size M", "lọc theo nhãn dị ứng").doesNotContain("cá, bò");
+        UUID clothing = jdbc.queryForObject("select id from product_categories where code='CLOTHING'",UUID.class);
+        UUID hoodie = jdbc.queryForObject("select id from product_variants where sku='CL04-M'",UUID.class);
+        jdbc.update("update product_variants set is_available=false where id=?",hoodie);
+        try {
+            var apparel = send(HttpMethod.POST,path+"/products",customer.token(),
+                    Map.of("petId",pet,"budget",139000,"categoryIds",List.of(clothing)));
+            assertThat(json(apparel).at("/data/recommendations/0/variantIds/0").asText()).isEqualTo(hoodie.toString());
+        } finally {
+            jdbc.update("update product_variants set is_available=true where id=?",hoodie);
+        }
         ENGINE.stop();
         assertThat(send(HttpMethod.POST, path, customer.token(), body).getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
     }

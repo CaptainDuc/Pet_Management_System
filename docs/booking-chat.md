@@ -1,12 +1,16 @@
 # Đặt lịch qua hội thoại
 
-Web và mobile CUSTOMER dùng chung `POST /api/v1/ai/booking-chat` trong Trợ lý PetCare. Với `AI_AGENT_ENABLED=true` (mặc định), tin nhắn tự do đi qua Agent LLM dùng tool calling: mô hình lựa chọn các bước, backend kiểm tra và thực thi bằng dữ liệu thật. Các nút chọn dịch vụ/giờ và xác nhận vẫn dùng nghiệp vụ backend. API `/api/v1/ai/tips` giữ tương thích cho tư vấn riêng. Cả hai API yêu cầu đăng nhập.
+Trợ lý PetCare mở đầu bằng lời chào. Khách có thể hỏi “Tắm vệ sinh mất bao lâu?” rồi hỏi tiếp “Giá bao nhiêu?” mà không cần chọn chủ đề hay thú cưng. Các lựa chọn như sản phẩm, giờ trống và xác nhận đặt lịch chỉ hiện theo yêu cầu trong cuộc trò chuyện.
+
+Web và mobile CUSTOMER dùng chung `POST /api/v1/ai/booking-chat` trong Trợ lý PetCare. Với `AI_AGENT_ENABLED=true` (mặc định), backend xử lý trực tiếp câu hỏi rõ ràng về studio, dịch vụ, lịch sử, sản phẩm và chăm sóc thường ngày. Với yêu cầu mở hoặc nhiều bước, mô hình chọn công cụ, backend kiểm tra và thực thi bằng dữ liệu thật. Các nút chọn dịch vụ/giờ và xác nhận vẫn dùng nghiệp vụ backend. API `/api/v1/ai/tips` giữ tương thích cho tư vấn riêng. Cả hai API yêu cầu đăng nhập.
+
+Thử nhắn “Tìm patê cho Mimi”, trả lời “120k”, rồi hỏi “Nên giữ túi thức ăn thú cưng không?”. Lượt thứ hai giữ yêu cầu patê và lọc theo hồ sơ Mimi. Lượt cuối chuyển sang câu trả lời có nguồn, ẩn các thẻ mua hàng khi đã nạp tài liệu chăm sóc.
 
 Backend giữ thông tin qua nhiều lượt; giá, nhân viên và chỗ trống luôn từ công cụ thật. `AI_AGENT_ENABLED=false` giữ bộ phân tích luật cũ cho kiểm thử hồi quy và môi trường chưa có key. Xem [Agent đặt lịch: kiến trúc, công cụ và kiểm thử](booking-agent.md).
 
 ## Tạo hồ sơ đầu tiên trong chat
 
-Khách đã đăng nhập có thể hỏi “Bên mình có dịch vụ gì?” hoặc “Bảng giá dịch vụ” trước khi tạo hồ sơ. Nếu chưa có bé, khách chọn **Tạo hồ sơ thú cưng** hoặc nhắn yêu cầu đặt lịch. Ví dụ, thử các lượt sau trên Web hoặc Mobile.
+Khách đã đăng nhập có thể hỏi “Bên mình có dịch vụ gì?” hoặc “Bảng giá dịch vụ” trước khi tạo hồ sơ. Nếu chưa có bé, khách nhắn “Tạo hồ sơ thú cưng” hoặc yêu cầu đặt lịch. Ví dụ, thử các lượt sau trên Web hoặc Mobile.
 
 1. “Tôi muốn tắm cho chó, ngân sách khoảng 300k”.
 2. “Bé tên Milo, Poodle, đực, 5 kg, 2 tuổi”.
@@ -20,7 +24,7 @@ Chỉ hành động `PROFILE_SAVE` kèm mã lựa chọn của bản nháp đang
 
 ## Xem và sửa hồ sơ đã có
 
-Trên Web và Mobile, chọn **Xem hồ sơ bé** hoặc nhắn “Bông hiện tại nặng bao nhiêu kg?” để tra cân nặng và dị ứng mới nhất. Mỗi lượt mới đọc lại hồ sơ đang hoạt động của chính khách hàng. Khi có nhiều bé, chọn tên trong danh sách nếu chưa xác định được bé. Các tin nhắn đã gửi giữ nguyên nội dung tại thời điểm gửi.
+Trên Web và Mobile, nhắn “Xem hồ sơ bé” hoặc “Bông hiện tại nặng bao nhiêu kg?” để tra cân nặng và dị ứng mới nhất. Mỗi lượt mới đọc lại hồ sơ đang hoạt động của chính khách hàng. Khi có nhiều bé, chọn tên trong danh sách nếu chưa xác định được bé. Các tin nhắn đã gửi giữ nguyên nội dung tại thời điểm gửi.
 
 Khách có thể chọn **Cập nhật hồ sơ** hoặc nhập thẳng “Bông bây giờ còn 5 kg và hết dị ứng thịt gà rồi, cập nhật giúp tôi”. Chat hiển thị giá trị hiện tại và giá trị đề xuất. **Chỉnh sửa** cho phép sửa lại bản nháp. **Hủy cập nhật** bỏ bản nháp. Chỉ **Xác nhận cập nhật** mới lưu thay đổi.
 
@@ -34,8 +38,9 @@ Backend xử lý các câu tra cứu và hành động cập nhật ngay cả kh
 
 ## Quy trình
 
-1. `get_user_pets`: chỉ lấy thú cưng đang hoạt động của người đăng nhập. Nếu
-   có một bé, chọn và nhắc tên ngay lượt đầu. Nếu nhiều bé, hỏi khách chọn.
+1. `get_user_pets` chỉ lấy thú cưng đang hoạt động của người đăng nhập. Nếu
+   có một bé, hệ thống dùng hồ sơ đó làm mặc định. Nếu có nhiều bé, trợ lý chỉ
+   hỏi tên khi cần biết khách đang nói đến bé nào.
 2. `get_services`: lấy dịch vụ đang hoạt động, giá và thời lượng thực tế.
    Khách nhắn tên nhiều dịch vụ hoặc chọn từng món rồi bấm **Tiếp tục**. Khi
    chọn combo, các món lẻ đã gồm trong combo được gỡ khỏi lượt đặt. Nút

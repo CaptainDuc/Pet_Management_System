@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Supplier;
 
 /** Clinic-specific answers must come from approved copy or live catalogue data. */
 public final class ClinicFaq {
@@ -20,6 +22,8 @@ public final class ClinicFaq {
     private static final Map<String, String> BOOKING = source("Đặt lịch chăm sóc", "/dashboard?tab=bookings&book=1");
     private static final Map<String, String> CONTACT = source("Liên hệ PetCare Studio", "/#dat-lich");
     private static final Map<String, String> HOURS = source("Giờ chăm sóc tại studio", "/#gio-cham-soc");
+    static final String ADDRESS = "73 Đường Số 49, P. Tân Thuận, TP.HCM";
+    static final String PHONE = "0898 520 760";
 
     static Map<String, String> source(String label, String url) {
         return Map.of("header", label, "sourceFile", url, "sourceUrl", url);
@@ -58,15 +62,36 @@ public final class ClinicFaq {
                 && !q.matches(".*\\b(so tiem|lich tiem)\\b.*");
     }
 
+    static Optional<Map<String, Object>> studioInfo(String question) {
+        String q = TriageClassifier.normalize(question);
+        if (q.matches(".*\\b(dat lich|dat hen|chon gio|gio trong|book|doi lich|con lich|giao hang|nhan hang|"
+                + "ho so|tai khoan|cua toi|cua minh|cap nhat|thay doi|doi (dia chi|so dien thoai|sdt))\\b.*"))
+            return Optional.empty();
+        boolean address = q.matches(".*\\b(dia chi|duong di den|vi tri (cua )?(studio|petcare)|"
+                + "(petcare|studio|cua hang|ben minh|ben ban|shop) (nam )?o dau)\\b.*");
+        boolean phone = q.matches(".*\\b(hotline|sdt|so dien thoai|so lien he|goi (cho )?petcare)\\b.*");
+        boolean hours = q.matches(".*\\b(gio mo cua|gio lam viec|dong cua|mo cua|gio hoat dong)\\b.*");
+        if (!address && !phone && !hours) return Optional.empty();
+        var facts = new java.util.ArrayList<String>();
+        if (address) facts.add("PetCare Studio ở " + ADDRESS + ".");
+        if (phone) facts.add("Bạn có thể gọi studio theo số " + PHONE + ".");
+        if (hours) facts.add("PetCare Studio nhận dịch vụ chăm sóc từ " + ServiceHours.displayHours() + " hằng ngày.");
+        var reply = result(String.join("\n", facts), address || phone ? CONTACT : HOURS);
+        if (hours && (address || phone)) reply.put("sources", List.of(CONTACT, HOURS));
+        return Optional.of(reply);
+    }
+
     public Optional<Map<String, Object>> answer(String question, List<CareService> services) {
         String q = TriageClassifier.normalize(question);
         if (asksEmergency(question)) return Optional.of(result(EMERGENCY_INFO, null));
         if (requestsVetService(question)) return Optional.of(result(VET_REFERRAL, null));
+        var studio = studioInfo(question);
+        if (studio.isPresent()) return studio;
         if (q.matches(".*(het slot|het lich|kin lich|khong con (gio|khung gio|lich)|khong co gio kham).*")) {
             return Optional.of(result("Nếu hôm nay hết giờ chăm sóc, bạn có thể xem lịch sáng hôm sau hoặc liên hệ studio để hỏi giờ trống.", BOOKING));
         }
         if (q.matches(".*(hotline|so dien thoai|so lien he|goi (cho )?petcare|goi (cho )?phong kham).*")) {
-            return Optional.of(result("Bạn có thể gọi studio theo số 0898 520 760 để hỏi về dịch vụ chăm sóc và vệ sinh.", CONTACT));
+            return Optional.of(result("Bạn có thể gọi studio theo số " + PHONE + " để hỏi về dịch vụ chăm sóc và vệ sinh.", CONTACT));
         }
         if (q.matches(".*(tiem|chich ngua|vac xin|vaccine).*")
                 && q.matches(".*(mang|cam theo|chuan bi|giay to|lich su|so tiem).*")) {
@@ -87,6 +112,8 @@ public final class ClinicFaq {
                         + "trong màn hình đặt lịch.", BOOKING));
             }
         }
+        var detail = serviceDetail(question, null, () -> services);
+        if (detail.isPresent() && !detail.get().price()) return Optional.of(result(detail.get().answer(), CATALOG));
         var quote = priceQuote(question, services);
         if (quote.isPresent()) {
             var price = quote.get();
@@ -109,12 +136,36 @@ public final class ClinicFaq {
         return Optional.empty();
     }
 
+    record ServiceDetail(CareService service, boolean price, boolean duration) {
+        String answer() {
+            String cost = price ? " có giá niêm yết " + NumberFormat.getIntegerInstance(VIETNAMESE).format(service.getBasePrice()) + " đ" : "";
+            String time = duration ? (price ? " và" : "") + " mất khoảng " + service.getDurationMinutes() + " phút" : "";
+            return service.getName() + cost + time + ".";
+        }
+    }
+
+    // A direct catalogue lookup never selects a service or starts a booking.
+    static Optional<ServiceDetail> serviceDetail(String text, UUID previous, Supplier<List<CareService>> catalog) {
+        String q = BookingChatLanguage.fold(text).replaceAll("[.!?]+$", "");
+        boolean duration = q.matches(".*\\b(mat bao lau|keo dai bao lau|thoi luong|bao nhieu phut|may phut)\\b.*");
+        boolean price = q.matches(".*\\b(gia|chi phi|bao nhieu tien|may tien)\\b.*");
+        if ((!duration && !price) || q.matches(".*\\b(dat|book|hen|mua|goi y|so sanh|ngan sach|khuyen mai|giam gia|danh gia|sua tam|mot lan|moi lan|tai nha|bao lau sau)\\b.*"))
+            return Optional.empty();
+        var active = catalog.get().stream().filter(CareService::isActive)
+                .filter(s -> !s.isRequiresVeterinarian() && !isClinicalService(s.getName())).toList();
+        if (previous != null && q.matches("(con |vay )?(gia( bao nhieu| thi sao)?|bao nhieu tien|may tien|mat bao lau|bao nhieu phut|may phut)( a| vay| nhe)?"))
+            return active.stream().filter(s -> previous.equals(s.getId())).findFirst().map(s -> new ServiceDetail(s, price, duration));
+        var match = BookingChatSelection.mentions(text, active);
+        if (match.clarify() || match.services().size() != 1) return Optional.empty();
+        return Optional.of(new ServiceDetail(match.services().getFirst(), price, duration));
+    }
+
     record PriceQuote(String answer, List<CareService> selected, List<CareService> options) {}
 
     static Optional<PriceQuote> priceQuote(String question, List<CareService> services) {
         String q = TriageClassifier.normalize(question);
         boolean comboInquiry = q.matches(".*\\b(combo nao|nhung combo|cac combo|co combo( gi| khong)?)\\b.*");
-        boolean asksAmount = q.contains("bao nhieu") && !q.matches(".*\\b(lieu|mg|ml|vien|mui|bao nhieu (lan|ngay|tuan|thang|tuoi))\\b.*");
+        boolean asksAmount = q.contains("bao nhieu") && !q.matches(".*\\b(lieu|mg|ml|vien|mui|bao nhieu (lan|phut|gio|ngay|tuan|thang|tuoi))\\b.*");
         boolean asksPrice = q.matches(".*\\b(chi phi|bang gia|phi|niem yet|may tien|bao nhieu tien)\\b.*")
                 || question.toLowerCase(Locale.ROOT).matches("(?U).*\\b(giá|gia)\\b.*");
         if (!comboInquiry && !asksAmount && !asksPrice) return Optional.empty();
@@ -148,7 +199,7 @@ public final class ClinicFaq {
                 mentions.clarify() ? List.of() : mentions.services(), mentions.alternatives().isEmpty() ? List.of() : shown));
     }
 
-    private Map<String, Object> result(String answer, Map<String, String> source) {
+    private static Map<String, Object> result(String answer, Map<String, String> source) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("mode", "faq");
         result.put("answer", answer);
