@@ -135,7 +135,6 @@ services:
       AI_RAG_URL: http://ai-rag:8002
       AI_HOME_MONITORING_APPROVED: ${AI_HOME_MONITORING_APPROVED:-false}
       AI_CLINICAL_REVIEW_READY: ${AI_CLINICAL_REVIEW_READY:-false}
-      AI_VISION_URL: http://ai-vision:8003
       AI_RECOMMENDATION_URL: http://ai-recommendation:8004
       NOTIFICATION_SERVICE_URL: http://notification-service:8083
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-petcare_internal_dev_key}
@@ -379,16 +378,6 @@ services:
     depends_on:
       backend-postgres:
         condition: service_healthy
-
-  ai-vision:
-    build:
-      context: ./ai/vision
-      dockerfile: Dockerfile
-    container_name: petcare-ai-vision
-    restart: unless-stopped
-    mem_limit: 100m
-    ports:
-      - "8003:8003"
 
   ai-recommendation:
     build:

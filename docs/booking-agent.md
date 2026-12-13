@@ -78,7 +78,7 @@ Khi tất cả nhà cung cấp lỗi, Core vẫn có thể hiện giá, giờ tr
 Chạy các bài kiểm thử Python từ thư mục gốc dự án.
 
 ```powershell
-foreach ($service in 'ai-agent', 'ai-rag', 'ai-recommendation', 'ai-vision') {
+foreach ($service in 'ai-agent', 'ai-rag', 'ai-recommendation') {
     docker compose run --rm --no-deps $service python -m unittest discover -s tests -v
     if ($LASTEXITCODE) { throw "Kiểm thử $service thất bại" }
 }

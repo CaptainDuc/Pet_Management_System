@@ -6,10 +6,10 @@ Bộ chạy [run_checks.py](../scripts/run_checks.py) kiểm tra hệ thống Do
 
 | Hạng mục | Kết quả |
 |---|---|
-| Hạ tầng và API | Đạt 57/57 phép kiểm tra trên hệ thống gồm 14 thành phần Docker. Kho RAG có 610 tài liệu, cấu hình tạo véc-tơ khớp với chỉ mục. Phân tích ảnh đang tắt. |
+| Hạ tầng và API | Đạt 54/54 phép kiểm tra trên hệ thống gồm 13 thành phần Docker. Kho RAG có 610 tài liệu, cấu hình tạo véc-tơ khớp với chỉ mục. |
 | Java | Đạt 323 ca, gồm 285 ca Core, 19 ca thanh toán, 15 ca thông báo và 4 ca AI chạy riêng. Gateway dựng thành công và được kiểm tra qua HTTP. |
 | AI trực tiếp | Đạt 3 ca Agent về tra lịch sử, lập nháp đặt lịch, gợi ý theo ngân sách và truy xuất kiến thức. Đạt thêm 1 ca RAG về bảo quản thức ăn và dẫn nguồn. |
-| Python | Đạt 17 ca Agent, 13 ca RAG, 19 ca gợi ý, 1 ca kiểm tra trạng thái Vision và 5 ca công cụ. |
+| Python | Đạt 17 ca Agent, 13 ca RAG, 19 ca gợi ý và 5 ca công cụ. |
 | Web | Đạt 16 ca tự động. Dựng Vite thành công, có cảnh báo một gói JavaScript 525,72 kB sau rút gọn. Trang chủ, đặt nhiều dịch vụ và 35 mục của 5 vai trò đạt ở hai độ rộng. |
 | Di động | Xuất thành công gói Expo cho Android, iOS và web. Đạt 3 kịch bản trên trình giả lập Android với hồ sơ Mun. Quay lại từ màn hình xác nhận vẫn giữ đúng giờ. Chưa chạy ứng dụng trên iOS hoặc thiết bị thật. |
 | Dữ liệu mô phỏng | Cả 8 khách đăng nhập được và có đúng một vai trò. Hai hồ sơ chưa từng sử dụng dịch vụ có điểm lịch sử 0. Sáu hồ sơ còn lại có 10 điểm cho dịch vụ gần nhất. Mỗi hồ sơ nhận 3 phương án sản phẩm trong mức 300.000 đồng. |
@@ -36,7 +36,7 @@ Mỗi nhóm ghi nhật ký vào `logs/kiem-thu/`, lần chạy mới thay nhật
 
 | Nhóm | Phạm vi và tiêu chí đạt |
 |---|---|
-| `services` | Kiểm tra 14 thành phần Docker, trạng thái Spring, đường dẫn Gateway, OpenAPI, CORS, quyền truy cập ẩn danh, cấu hình AI và chỉ mục RAG. Chạy kiểm thử Python của Agent, RAG, gợi ý, ảnh và các công cụ đánh giá. Nếu có tệp tài khoản AI, kiểm tra thêm tám hồ sơ mô phỏng. Vision phải báo `disabled` và từ chối phân tích khi chưa có mô hình. |
+| `services` | Kiểm tra 13 thành phần Docker, trạng thái Spring, đường dẫn Gateway, OpenAPI, CORS, quyền truy cập ẩn danh, cấu hình AI và chỉ mục RAG. Chạy kiểm thử Python của Agent, RAG, gợi ý và các công cụ đánh giá. Nếu có tệp tài khoản AI, kiểm tra thêm tám hồ sơ mô phỏng. |
 | `clients` | Chạy các tệp `*.test.js` của web, kiểm tra phân nhóm lịch, hồ sơ, phiên đăng nhập, loài và dựng web. Expo xuất gói JavaScript cho Android, iOS và web. Việc xuất gói chưa xác nhận ứng dụng chạy trên thiết bị. |
 | `browser` | Mở hồ sơ trình duyệt tạm, kiểm tra đăng nhập, điều hướng, quyền và đăng xuất ở 1440 và 390 px. Kiểm tra trang chủ, chọn dịch vụ lẻ và gói, thay đổi khuyến mãi và xử lý giờ vừa bị đặt. |
 | `java` | Chạy Maven cho Core, thanh toán, thông báo và Gateway. Kiểm tra đăng ký, mã xác nhận, phân quyền, ca làm, đặt đồng thời, thu tiền, cửa hàng, điểm, đánh giá, nhắc lịch và hội thoại. Gateway được kiểm tra qua các yêu cầu HTTP trong nhóm `services`. |

@@ -73,9 +73,6 @@ for service, port in (("ai-agent", 8001), ("ai-rag", 8002), ("ai-recommendation"
     failures += int(not ok)
     print("PASS" if ok else "FAIL", service, state.get("status", "không phản hồi"))
 
-check("http://localhost:8003/health", field="status", value="disabled")
-check("http://localhost:8003/openapi.json", field="openapi", value="3.1.0")
-
 for port in (80, 3000):
     check(f"http://localhost:{port}/")
     check(f"http://localhost:{port}/api/v1/services", field="success", value=True)

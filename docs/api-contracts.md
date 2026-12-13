@@ -245,4 +245,4 @@ Bảng tra theo nhóm nghiệp vụ, đối chiếu với OpenAPI khi Core đã 
 
 ## Dịch vụ AI
 
-Ứng dụng dùng nhóm `/ai` của Core. Các dịch vụ Python có `GET /health`. [Agent](booking-agent.md) dùng `POST /step`, [RAG](ai-triage-release.md) dùng `POST /query`, [gợi ý](recommendations.md) dùng `POST /recommend` và `POST /recommend-products`. Phân tích ảnh chưa khả dụng.
+Ứng dụng dùng nhóm `/ai` của Core. Các dịch vụ Python có `GET /health`. [Agent](booking-agent.md) dùng `POST /step`, [RAG](ai-triage-release.md) dùng `POST /query`, [gợi ý](recommendations.md) dùng `POST /recommend` và `POST /recommend-products`.

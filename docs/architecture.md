@@ -1,6 +1,6 @@
 # Kiến trúc PetCare Studio
 
-Khách hàng dùng web hoặc ứng dụng Expo. Nhân viên, chủ cơ sở và quản trị viên dùng web. Hệ thống vận hành tại một cơ sở. Core quản lý nghiệp vụ, hai dịch vụ độc lập phụ trách thanh toán và thông báo. [Docker Compose](../docker-compose.yml) khai báo 14 thành phần.
+Khách hàng dùng web hoặc ứng dụng Expo. Nhân viên, chủ cơ sở và quản trị viên dùng web. Hệ thống vận hành tại một cơ sở. Core quản lý nghiệp vụ, hai dịch vụ độc lập phụ trách thanh toán và thông báo. [Docker Compose](../docker-compose.yml) khai báo 13 thành phần.
 
 ```mermaid
 flowchart LR
@@ -41,7 +41,6 @@ flowchart LR
 | `rabbitmq` | 5672, 15672 | Chuyển sự kiện và cung cấp giao diện quản trị. |
 | `ai-agent` | 8001 nội bộ | Mô hình chọn công cụ, Core kiểm tra quyền và thực thi. |
 | `ai-rag` | 8002 nội bộ | Chọn tài liệu có nguồn từ danh mục hoặc chỉ mục vector. |
-| `ai-vision` | 8003 | Chưa có mô hình ảnh. `GET /health` trả `disabled`, `POST /analyze` trả 503. |
 | `ai-recommendation` | 8004 nội bộ | Xếp hạng dịch vụ theo ràng buộc và lịch sử, lọc sản phẩm theo hồ sơ. |
 
 ## Quyền và dữ liệu

@@ -85,7 +85,6 @@ Khách có thể nhắn “Xem ghi nhận lần chăm sóc gần nhất của B�
 | [services/notification-service](services/notification-service/) | Xử lý sự kiện và gửi thông báo. |
 | [ai/agent](ai/agent/) | Chọn công cụ cho hội thoại nhiều bước. |
 | [ai/recommendation](ai/recommendation/) | Gợi ý dịch vụ và sản phẩm theo hồ sơ và ràng buộc. |
-| [ai/vision](ai/vision/) | Chưa có mô hình phân tích ảnh. |
 | [ai/rag](ai/rag/) | Dịch vụ Python phục vụ truy xuất tài liệu cho các câu hỏi chăm sóc. |
 
 Core, Payment và Notification dùng ba cơ sở dữ liệu PostgreSQL riêng. Core có pgvector để lưu vector tài liệu. RabbitMQ chuyển sự kiện giữa các dịch vụ. Redis hỗ trợ lưu trạng thái ngắn hạn. [Cấu hình Docker Compose](docker-compose.yml)

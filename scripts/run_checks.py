@@ -133,7 +133,7 @@ def clients():
 
 def services():
     run("docker", [sys.executable, "scripts/check-services.py"])
-    for service in ("ai-agent", "ai-rag", "ai-recommendation", "ai-vision"):
+    for service in ("ai-agent", "ai-rag", "ai-recommendation"):
         run(service, DOCKER + ["exec", "-T", "-e", "PETCARE_TEST_RAG_CATALOG=1", service, "python",
                               "-m", "unittest", "discover", "-s", "tests"])
     for folder in ("scripts", "scripts/tests"):
