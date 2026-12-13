@@ -1,4 +1,4 @@
-# Pet Shop và nhận hàng tại phòng khám
+# Pet Shop và nhận hàng tại studio
 
 Pet Shop chạy trong Core Backend. Sản phẩm không chiếm khung giờ. Đơn mua riêng có thể để trống cả bé và lịch hẹn. Đơn mua kèm tham chiếu một lịch của chính khách đang ở trạng thái PENDING, CONFIRMED hoặc IN_PROGRESS. Nếu chọn lịch, hệ thống lấy bé từ lịch và từ chối hồ sơ không khớp. Hủy lịch hoặc hoàn tất dịch vụ không thay đổi trạng thái đơn sản phẩm.
 
@@ -8,7 +8,7 @@ Flyway của Core áp dụng V44 cho năm bảng mới và trường `pets.aller
 
 Cửa hàng không quản lý tồn kho. Khách có thể mua mọi quy cách đang bán. Cả sản phẩm và biến thể phải bật **Đang kinh doanh** để xuất hiện trong cửa hàng, giỏ hàng hợp lệ và gợi ý của trợ lý. API vẫn trả `available` cho ứng dụng cũ, tính theo trạng thái kinh doanh. Khi lưu biến thể, hệ thống bỏ qua giá trị `available` do ứng dụng gửi.
 
-Với các dịch vụ nền đã chạy, từ thư mục gốc có thể cập nhật bốn thành phần bằng lệnh sau. Lệnh sẽ thay thế các container tương ứng và chạy migration trên database được cấu hình.
+Với các dịch vụ nền đã chạy, từ thư mục gốc có thể cập nhật năm thành phần bằng lệnh sau. Lệnh sẽ thay thế các container tương ứng và chạy migration trên database được cấu hình.
 
 ```powershell
 docker compose up -d --build --no-deps backend payment-service ai-recommendation ai-agent web

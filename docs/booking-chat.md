@@ -104,11 +104,3 @@ nháp hết hạn. Dùng PostgreSQL/RabbitMQ Testcontainers và email giả lậ
 
 Kiểm tra giao diện trên dữ liệu đang chạy chỉ tạo hội thoại/bản nháp; không
 xác nhận thêm lịch thật hoặc chuyển tiền chỉ để kiểm thử.
-
-Đợt kiểm tra 05/12/2026: 37 bài backend đạt (5 ngôn ngữ, 9 hội thoại, 16 thời
-lượng, 7 đặt lịch/thanh toán); 2 bài kiểm tra hiển thị thanh toán web đạt.
-Web ở 1440px và 390px đã dùng thú cưng, dịch vụ, giờ trống và giá nháp thật.
-Bước xác nhận trong kiểm tra web dùng phản hồi kiểm soát; bấm hai lần chỉ gửi
-một yêu cầu. Việc tạo booking thật được kiểm tra trong Testcontainers.
-Android emulator đã kiểm tra thành công tới bản nháp với dữ liệu thật và
-bàn phím mở; nút xác nhận hiện rõ nhưng không được bấm trong kiểm tra trực tiếp.

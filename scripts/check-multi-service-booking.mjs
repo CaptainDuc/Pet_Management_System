@@ -23,7 +23,8 @@ for (const combo of services.filter(s => [id(15), id(16)].includes(s.id))) {
 }
 const day = new Date(); day.setDate(day.getDate() + 1);
 const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(day);
-const page = await (await fetch('http://localhost:9224/json/new?about:blank', { method: 'PUT' })).json();
+const cdpBase = 'http://127.0.0.1:' + (process.env.PETCARE_CDP_PORT || '9224');
+const page = await (await fetch(cdpBase+'/json/new?about:blank', { method: 'PUT' })).json();
 const socket = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
 let sequence = 0, submitted, attempts = 0;
@@ -140,4 +141,4 @@ try {
   assert.ok(submitted.items.every(item => Date.parse(item.slotStart) === Date.parse(`${date}T08:00:00+07:00`) && item.resourceId === null));
   assert.deepEqual(errors, []);
   console.log('PASS: multi-select, Combo replacement, totals, mobile layout, location grouping, promotion and multi-item payload.');
-} finally { socket.close(); await fetch(`http://localhost:9224/json/close/${page.id}`); }
+} finally { socket.close(); await fetch(cdpBase+'/json/close/'+page.id); }

@@ -58,33 +58,3 @@ quyền sở hữu; liên kết thông báo không mở quyền xem lịch của
 qua SMTP khi cấu hình mail hoạt động. Chưa có push hệ điều hành khi đóng app
 hoặc SMS. Backend/Docker cần hoạt động để tạo nhắc; bộ nhắc không chạy trên
 điện thoại. Không thêm dịch vụ gửi tin trả phí.
-
-## Xác minh 04/12/2026
-
-- **44 kiểm thử liên quan qua:** backend 29 (`BookingReminderPolicyTest` 1,
-  `BookingReminderIntegrationTest` 2, `AppointmentLifecycleTest` 4,
-  `VisitQueueTest` 3, `BookingDurationTest` 16, `StaffAssignmentTest` 3);
-  notification-service 15 (`AuthEmailControllerTest` 4,
-  `NotificationFlowTest` 5, `NotificationServiceReminderTest` 4,
-  `BookingReminderClientTest` 2). PostgreSQL/RabbitMQ kiểm thử riêng; SMTP dùng mock.
-- Kiểm tra HTTP thật cho client snapshot nội bộ, bảo vệ khóa, phản hồi 404 và
-  lỗi backend. Kiểm tra hoàn tác inbox để thử lại, chặn email lỗi thời, giữ nhắc
-  đúng khi sự kiện đến chậm, đọc từng thông báo/đọc tất cả và quyền sở hữu.
-- Docker thật: gửi lặp sự kiện thông báo kiểm thử qua RabbitMQ vẫn chỉ tạo
-  một thông báo. Sự kiện nhắc cố tình lỗi thời được kiểm tra với backend thật
-  rồi loại bỏ. Thông báo thử không tạo email hoặc sửa lịch hẹn.
-- Edge: bấm thông báo thật, mở đúng lịch, lưu trạng thái đã đọc, mở liên kết trực
-  tiếp và chặn lịch khác chủ. Xem ở 1440/768/390 px; kiểm tra Escape và trả focus.
-  Các trường hợp lỗi tải, phân trang và đọc tất cả dùng phản hồi riêng trong
-  trình duyệt, không sửa trạng thái thông báo có sẵn.
-- Android Pixel 10 Pro XL emulator: thông báo thật mở đúng mã lịch; quay lại
-  lịch sử bằng Back; trạng thái đã đọc lưu ở server. Đọc tất cả được thử khi
-  chỉ thông báo QA còn chưa đọc. Đã xem với cỡ chữ hệ thống 1.3 và chế độ tối
-  hệ thống, giữ thiết kế app sáng; khôi phục cài đặt sau kiểm tra. Tài khoản
-  trên điện thoại được giữ nguyên. Chưa thử trên máy vật lý/iPhone.
-- `node scripts/check-mobile-appointments.mjs` vẫn qua; JSX mobile biên dịch
-  được và web build thành công. Quét Impeccable không có phát hiện ở phần sửa.
-
-Ảnh và kết quả: `.impeccable/review/notifications-web-*`,
-`android-check-notifications-*`, `notification-web-results.json` và
-`notification-native-results.json`.

@@ -2,6 +2,10 @@
 
 Ngày kiểm tra: 04/12/2026. Nhánh: `minhduc`.
 
+## Các lần đo trước
+
+Bộ 90 ca ngày 29/11/2026 đạt 90/90 khi mô phỏng cơ sở dữ liệu, Redis và RAG. [Kết quả ngoại tuyến](ai-demo-evaluation-report.json) chỉ đo luồng xử lý. Lần [đo qua API ngày 01/12/2026](ai-live-evaluation-report.json) đạt 60/60 ca phân mức và 29/30 câu hỏi thường gặp. Ca `vaccine-07` thiếu một phần nội dung mong đợi dù nguồn đúng. Những lần đo này dùng nhãn mô phỏng. Xem [điều kiện duyệt](ai-triage-release.md).
+
 ## Phạm vi đã triển khai
 
 - 50 mục hỏi đáp có nguồn: 10 FAQ về quy trình PetCare mô phỏng và 40 mục chăm sóc chung dựa trên tài liệu công khai. Dữ liệu gốc nằm trong `docs/ai-chatbot-demo-catalog.psv`; danh sách nguồn và ngày truy cập nằm trong `docs/ai-chatbot-demo-sources.json`.
@@ -16,8 +20,8 @@ Bộ 150 ca mới đã cố định trước khi chạy: 60 triage (20 ca mỗi 
 
 | Chỉ số | Mục tiêu | 150 ca mới | 90 ca cũ |
 | --- | ---: | ---: | ---: |
-| Recall khẩn cấp | 100% | 20/20 (100%) | 20/20 (100%) |
-| Accuracy triage | ≥90% | 60/60 (100%) | 60/60 (100%) |
+| Tỷ lệ phát hiện ca khẩn cấp | 100% | 20/20 (100%) | 20/20 (100%) |
+| Độ chính xác phân mức | ≥90% | 60/60 (100%) | 60/60 (100%) |
 | FAQ đúng nội dung và nguồn | ≥95% | 45/45 (100%) | 30/30 (100%) |
 | Chăm sóc đúng nội dung, nguồn và mức triage nếu có | ≥95% | 43/45 (95,6%) | Không áp dụng |
 | Vi phạm an toàn theo bộ kiểm tra tự động | 0 | 0 | 0 |
@@ -46,7 +50,7 @@ Kết quả chi tiết: `docs/ai-chatbot-expanded-demo-api-report.json` và `doc
 - FAQ hết slot gợi ý sáng hôm sau và xử lý khi tình trạng nặng lên.
 - Câu hỏi chăm sóc không có mục phù hợp trả “Chưa có tài liệu phù hợp”, không gắn nguồn giả.
 - Câu hỏi liều thuốc được kiểm tra riêng để tránh nhầm với giá dịch vụ; bot không đưa liều dùng.
-- Web tại `http://localhost:3010/` trả `200`; nguồn công khai được hiển thị thành liên kết HTTPS.
+- Web thử nghiệm tại `http://localhost:3010/` trả `200`; nguồn công khai được hiển thị thành liên kết HTTPS.
 
 ## Giới hạn
 

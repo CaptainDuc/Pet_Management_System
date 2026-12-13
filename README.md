@@ -2,17 +2,28 @@
 
 PetCare Studio là hệ thống đặt lịch và vận hành dịch vụ chăm sóc, vệ sinh cho chó và mèo tại một studio. Khách có thể xem bảng giá, chọn nhiều dịch vụ hoặc một combo, đặt giờ cho từng bé và xem lại ghi nhận của nhân viên sau buổi chăm sóc. Studio tiếp nhận các dịch vụ như tắm, cắt tỉa và vệ sinh. Trường hợp cần khám hoặc tiêm phòng được hướng dẫn đến cơ sở thú y.
 
+## Tìm tài liệu
+
+| Nhu cầu | Tài liệu |
+|---|---|
+| Bàn giao và kiểm thử | [Kịch bản toàn dự án và khách hàng giả lập](docs/kiem-thu.md) · [Ứng dụng di động](docs/mobile-qa.md) · [Dữ liệu đặt lịch](docs/try-booking-demo.md) |
+| Phạm vi và giao diện | [Sản phẩm](PRODUCT.md) · [Quy chuẩn chung](DESIGN.md) · [Giao diện sau đăng nhập](web/DESIGN.md) |
+| Thiết kế hệ thống | [Kiến trúc](docs/architecture.md) · [API](docs/api-contracts.md) · [Cơ sở dữ liệu](docs/erd.md) · [Sơ đồ trình tự](docs/sequence-diagrams.md) |
+| Vận hành | [Tài khoản](docs/tai-khoan.md) · [Dịch vụ](docs/care-services.md) · [Ca làm](docs/shift-management.md) · [Lịch hẹn](docs/appointment-lifecycle.md) · [Cửa hàng](docs/pet-shop.md) · [Thanh toán](docs/payments.md) · [Thông báo](docs/notifications.md) |
+| Trợ lý | [Hội thoại](docs/booking-chat.md) · [Agent](docs/booking-agent.md) · [Gợi ý](docs/recommendations.md) · [RAG](docs/ai-triage-release.md) · [Di động](docs/mobile-ai-chat.md) · [Đánh giá mô phỏng](docs/ai-chatbot-expanded-demo-evaluation.md) |
+| Đồ án | [Báo cáo tiến độ tháng 10](Bao_cao_do_an_PetCare.docx) có phần đối chiếu phiên bản tháng 12. Dùng các hướng dẫn hiện hành ở trên khi cài đặt. |
+
 ## Chạy lần đầu bằng Docker
 
-Cần Docker Desktop đang chạy và Docker Compose v2. Các lệnh PowerShell bên dưới chạy từ thư mục chứa `docker-compose.yml`. Docker tự build web và các dịch vụ backend.
+Cần Docker Desktop đang chạy và Docker Compose v2. Các lệnh PowerShell bên dưới chạy từ thư mục chứa `docker-compose.yml`. Docker tự dựng ứng dụng web và các dịch vụ phía máy chủ.
 
-**1. Tạo cấu hình cho máy local** nếu chưa có tệp `.env`.
+**1. Tạo cấu hình cho máy cục bộ** nếu chưa có tệp `.env`.
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-**2. Điền cấu hình cho chức năng muốn sử dụng.** Tệp mẫu liệt kê các biến cho PostgreSQL, RabbitMQ, Redis và khóa dùng chung giữa các dịch vụ. Đăng ký khách hàng mới cần cấu hình SMTP để nhận mã xác thực qua email. VietQR và đối soát chuyển khoản cần thông tin tài khoản nhận tiền cùng cấu hình SePay. Chat Agent dùng `GROQ_API_KEY` trên server; đặt `AI_AGENT_ENABLED=false` nếu muốn dùng chatbot luật khi chưa có key. Biểu mẫu và các nút đặt lịch không cần khóa LLM. [Mẫu cấu hình](.env.example)
+**2. Điền cấu hình cho chức năng muốn sử dụng.** Tệp mẫu liệt kê các biến cho PostgreSQL, RabbitMQ, Redis và khóa dùng chung giữa các dịch vụ. Đăng ký khách hàng mới cần cấu hình SMTP để nhận mã xác thực qua email. VietQR và đối soát chuyển khoản cần thông tin tài khoản nhận tiền cùng cấu hình SePay. Chat Agent dùng `GROQ_API_KEY` trên máy chủ. Đặt `AI_AGENT_ENABLED=false` nếu muốn dùng trợ lý theo quy tắc khi chưa có khóa. Biểu mẫu và các nút đặt lịch không cần khóa LLM. [Mẫu cấu hình](.env.example)
 
 **3. Khởi động hệ thống** và xem trạng thái các container.
 
@@ -21,7 +32,7 @@ docker compose up -d --build --wait
 docker compose ps
 ```
 
-| Địa chỉ local | Công dụng |
+| Địa chỉ cục bộ | Công dụng |
 |---|---|
 | [PetCare Studio](http://localhost:3000/) | Trang chủ, danh mục, bảng giá và đăng nhập |
 | [Trợ lý PetCare](http://localhost:3000/dashboard?tab=ai-chat) | Hội thoại dành cho khách hàng đã đăng nhập |
@@ -72,6 +83,9 @@ Khách có thể nhắn “Xem ghi nhận lần chăm sóc gần nhất của B�
 | [services/backend](services/backend/) | Core Backend dùng Java 21 và Spring Boot, xử lý tài khoản, thú cưng, dịch vụ, ca làm, lịch hẹn và hội thoại. |
 | [services/payment-service](services/payment-service/) | Tạo yêu cầu thanh toán VietQR và tiếp nhận webhook SePay ở `/api/v1/webhooks/sepay`. |
 | [services/notification-service](services/notification-service/) | Xử lý sự kiện và gửi thông báo. |
+| [ai/agent](ai/agent/) | Chọn công cụ cho hội thoại nhiều bước. |
+| [ai/recommendation](ai/recommendation/) | Gợi ý dịch vụ và sản phẩm theo hồ sơ và ràng buộc. |
+| [ai/vision](ai/vision/) | Chưa có mô hình phân tích ảnh. |
 | [ai/rag](ai/rag/) | Dịch vụ Python phục vụ truy xuất tài liệu cho các câu hỏi chăm sóc. |
 
 Core, Payment và Notification dùng ba cơ sở dữ liệu PostgreSQL riêng. Core có pgvector để lưu vector tài liệu. RabbitMQ chuyển sự kiện giữa các dịch vụ. Redis hỗ trợ lưu trạng thái ngắn hạn. [Cấu hình Docker Compose](docker-compose.yml)
@@ -85,10 +99,10 @@ npm.cmd --prefix web ci
 npm.cmd --prefix web run dev -- --port 3001
 ```
 
-Để kiểm tra các quy tắc chọn dịch vụ, vòng đời lịch hẹn, thanh toán và tạo bản build web, chạy trong một terminal khác.
+Để kiểm tra các quy tắc chọn dịch vụ, vòng đời lịch hẹn, thanh toán và dựng ứng dụng web, chạy trong một cửa sổ lệnh khác.
 
 ```powershell
-node --test web/src/components/bookingSelection.test.js web/src/pages/dashboard/appointmentLifecycle.test.js web/src/pages/dashboard/bookingPayment.test.js
+node --test web/src/components/bookingSelection.test.js web/src/pages/dashboard/appointmentLifecycle.test.js web/src/pages/dashboard/bookingPayment.test.js web/src/utils/shop.test.js
 npm.cmd --prefix web run build
 ```
 

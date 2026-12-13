@@ -27,15 +27,3 @@ Nhân viên chăm sóc cần được gán kỹ năng và tạo ca riêng.
 
 Kiểm thử hồi quy: `ScheduleManagementTest`, `BookingDurationTest`,
 `BookingTest`, `StaffAssignmentTest`, `StandardScheduleStartupTest`.
-
-Xác minh 03/12/2026: 39 kiểm thử backend qua (3 trường hợp quản lý ca và
-36 trường hợp hồi quy đặt lịch/phân công/khởi động lịch). Web và backend Docker
-được build lại; backend healthy, web đang chạy. Trình duyệt Edge đã kiểm tra tạo ca,
-chỉnh giờ, lọc nhân viên, hủy xác nhận ngừng nhận lịch, ngừng ca và mở lại ca
-bằng API thật. Ca kiểm thử riêng ngày 23/12 được xóa sau kiểm tra; tổng số
-lịch hẹn không đổi. Đã xem bố cục tại 1440, 768 và 390 px, không tràn ngang.
-Đây là viewport mô phỏng trình duyệt, chưa phải thử trên điện thoại vật lý.
-
-Ảnh kiểm tra: `.impeccable/review/shifts-1440.png`, `shifts-768.png`,
-`shifts-390.png`, `shifts-mobile-form.png`. Quét Impeccable cho
-`ShiftManager.jsx` không có phát hiện.

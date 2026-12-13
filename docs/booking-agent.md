@@ -97,22 +97,3 @@ Khi Docker đang chạy, kiểm tra các luồng backend từ `services/backend`
 Các bài `LiveBookingAgentTest` bắt đầu cách nhau ít nhất một phút để giảm tranh chấp hạn mức. Một bài kiểm tra yêu cầu mua thức ăn và tắm cho mèo kén ăn, cần tránh thịt gà, với tổng ngân sách 500.000 đồng. Hai bài còn lại kiểm tra gợi ý dịch vụ, nguồn chăm sóc, đặt lại theo lịch sử và ngày thay thế. Nhà cung cấp vẫn có thể giới hạn số lần gọi hay số token. Cần kiểm thử tải riêng trước khi áp dụng cho lượng khách lớn.
 
 Khi khách nói “nếu không có giờ thì tìm sáng ngày …”, hệ thống chỉ thử ngày thay thế đọc được trong khung đặt lịch 14 ngày khi lần tìm đầu không có kết quả. Nếu mô hình chọn hai dịch vụ trùng tên trong một lần gọi, Core yêu cầu làm rõ để tránh cộng phí hai lần.
-
-## Kết quả kiểm tra local ngày 13/12/2026
-
-Sau khi nâng cấp Agent, 157 bài backend, 49 bài Python cho Agent, RAG và Recommendation cùng 4 bài tích hợp trực tiếp đã đạt. Dữ liệu lịch và hồ sơ của các bài tích hợp nằm trong Testcontainers. Đợt kiểm tra đã ghi nhận Gemini trả lời tiếp khi Groq báo HTTP 429. Cả ba nhà cung cấp đều qua bài gọi công cụ tra giá với dữ liệu giả lập. Trên web, kiểm tra thêm câu hỏi về mèo cào sofa và bảo quản pate đã mở, kèm đường dẫn nguồn.
-
-### Lần kiểm tra trước khi nâng cấp Agent
-
-- 149 bài backend, 46 bài Python của bốn dịch vụ AI và 15 bài web đều đạt. Các ca mô phỏng lỗi gồm phản hồi bị ngắt giữa chừng, gọi lặp công cụ, dịch vụ gợi ý không phản hồi và dữ liệu sản phẩm không hợp lệ.
-- Đối chiếu PostgreSQL với 40 câu mẫu có dấu và 40 câu không dấu cho kết quả đúng cả mã tài liệu, nội dung lẫn nguồn. Bài kiểm tra chạy với khóa mô hình bị vô hiệu hóa. Xem [cách kiểm tra danh mục](ai-triage-release.md).
-- Các bài kết nối Groq và RAG đã kiểm tra so sánh phương án, trả lời có nguồn FDA, đặt lại theo lịch sử và xác nhận không trùng trong Testcontainers.
-- Trình duyệt ở 320, 390 và 1440 px hiển thị khung nhập và lời chào. Luồng hỏi thời lượng rồi hỏi giá, tìm patê, xác nhận loài cho hồ sơ cũ, hỏi về bao bì và tra liên hệ đã chạy trên web. Expo Web đã kiểm tra mở chat và gửi câu hỏi. Chưa kiểm thử thiết bị Android hoặc iOS thật trong đợt này.
-- Kiểm thử chỉ xác nhận luồng xử lý và tính nhất quán với dữ liệu mẫu. Đợt này chưa đánh giá tải đồng thời hoặc xác nhận nội dung lâm sàng.
-
-## Kết quả kiểm tra local ngày 12/12/2026
-
-- 10 bài Python và 58 bài backend cho Agent, chatbot cũ, Recommendation và triage đều qua. Sau chỉnh câu trả lời hiển thị, 7 bài Agent được chạy lại và đều qua.
-- 2 bài `LiveBookingAgentTest` cùng chạy qua với Groq và các dịch vụ Python thật: Recommendation/RAG có nguồn FDA; tra lịch sử, thử ngày thay thế, chuẩn bị nháp và xác nhận đúng một booking. Dữ liệu nghiệp vụ của các bài này nằm riêng trong Testcontainers.
-- Web gọi Agent thật, hiển thị phương án có giá/thời lượng, chọn PLAN và tiếp tục hỏi ngày; kiểm tra ở 1440/390/320 px. Hỏi RAG sau khi chọn phương án vẫn giữ nguồn; giả lập một lỗi 503 rồi gửi lại thành công. Số booking của tài khoản kiểm thử trên local giữ nguyên trước/sau.
-- Mobile export web bằng Expo thành công; web preview hiển thị nguồn từ phản hồi RAG thật và mở đúng liên kết FDA, vùng chạm tối thiểu 48 px. Chưa kiểm tra bản nâng cấp trên Android/iPhone thật. Không đánh giá tải đồng thời hoặc chất lượng toàn bộ câu hỏi tiếng Việt trong lần kiểm tra này.

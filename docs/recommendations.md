@@ -12,7 +12,7 @@ Trong **POST /api/v1/ai/booking-chat**, backend xử lý trực tiếp các yêu
 
 ## Mô hình hiện thực
 
-`ai/recommendation/main.py` thực hiện mô hình dựa trên tri thức và ràng buộc (`knowledge-based-v1`), không cần training, LLM hay khóa nhà cung cấp. Các ID dịch vụ được chọn là đặc trưng nhu cầu; quan hệ thành phần combo là tri thức về khả năng đáp ứng.
+`ai/recommendation/main.py` thực hiện mô hình dựa trên tri thức và ràng buộc (`knowledge-based-v1`), không cần huấn luyện, mô hình ngôn ngữ hay khóa nhà cung cấp. Các ID dịch vụ được chọn là đặc trưng nhu cầu; quan hệ thành phần combo là tri thức về khả năng đáp ứng.
 
 ```text
 Web/mobile → Core Backend (quyền sở hữu, danh mục, lịch sử hoàn tất)
@@ -46,11 +46,11 @@ score   = needs + price + duration + history
 
 Phương án miễn phí nhận đủ 35 điểm giá. Khi giá thấp nhất bằng 0, phương án có phí nhận 0 điểm giá. Mỗi thành phần làm tròn hai chữ số thập phân; tổng điểm bằng tổng các thành phần sau làm tròn. Lịch sử chỉ dùng các dịch vụ **đã hoàn tất** của chính thú cưng đó, không dùng lịch hủy/chờ thực hiện. Chưa có lịch sử thì điểm history bằng 0.
 
-Điểm bằng nhau được sắp theo giá thấp hơn, thời lượng ngắn hơn rồi ID để kết quả ổn định. Điểm là heuristic do dự án thiết kế, **không phải xác suất hay độ tin cậy**; chưa được tối ưu từ phản hồi khách hàng. Giao diện hiển thị lý do và giá/thời lượng, không hiển thị phần trăm phù hợp.
+Điểm bằng nhau được sắp theo giá thấp hơn, thời lượng ngắn hơn rồi ID để kết quả ổn định. Điểm dựa trên quy tắc do dự án thiết kế, **không phải xác suất hay độ tin cậy**; chưa được tối ưu từ phản hồi khách hàng. Giao diện hiển thị lý do và giá/thời lượng, không hiển thị phần trăm phù hợp.
 
 ## API
 
-Hai endpoint đều yêu cầu bearer token, vai trò CUSTOMER và quyền `booking:create`:
+Hai API dịch vụ yêu cầu mã truy cập, vai trò `CUSTOMER` và quyền `booking:create`.
 
 - `GET /api/v1/ai/recommendations/options`: danh sách nhu cầu lẻ đang khả dụng (`id`, `name`, `price`, `durationMinutes`).
 - `POST /api/v1/ai/recommendations`: tính gợi ý theo yêu cầu.
@@ -66,7 +66,7 @@ Ví dụ body, thay các ID bằng giá trị trả từ API:
 }
 ```
 
-Response theo envelope `ApiResponse`, trong `data` có:
+Phản hồi `ApiResponse` trả các trường sau trong `data`.
 
 - `modelVersion`, `petId`, `petName`, `needs`.
 - `baselinePrice` và `baselineDurationMinutes`: tổng khi đặt riêng các nhu cầu.
@@ -75,6 +75,14 @@ Response theo envelope `ApiResponse`, trong `data` có:
 - `message`: giải thích khi có kết quả hoặc hướng điều chỉnh khi không có phương án phù hợp.
 
 Trả 401 khi chưa đăng nhập, 403 khi sai vai trò/quyền, 404 với hồ sơ không thuộc khách hoặc không hoạt động. Đầu vào sai ràng buộc, nhu cầu trùng, dịch vụ không còn khả dụng hay dùng combo làm nhu cầu bị từ chối bằng lỗi 4xx.
+
+### Gợi ý sản phẩm
+
+`POST /api/v1/ai/recommendations/products` yêu cầu vai trò `CUSTOMER`. Gửi `petId` và ngân sách dương `budget`, có thể bổ sung tối đa ba `categoryIds` và `bookingId` của chính khách hàng. Core tra loài, cân nặng và những thành phần cần tránh. Python xếp hạng các lựa chọn qua `POST /recommend-products`. Core kiểm tra lại trước khi trả mã biến thể, tổng giá, điểm và lý do.
+
+### Kiểm chứng cá nhân hóa
+
+[Bộ tài khoản mô phỏng](kiem-thu.md) có các cặp hồ sơ chưa từng sử dụng dịch vụ và hồ sơ đã có lịch sử. Dùng cùng nhu cầu tắm vệ sinh cho Bắp và Nâu để so sánh `scores.history` của phương án tắm riêng. Dữ liệu của Nâu không làm tăng điểm của Bắp. Trợ lý cũng đọc được lần chăm sóc gần nhất qua `get_care_history`. Các thao tác này không dùng lịch sử làm tài liệu RAG và không cập nhật trọng số mô hình ngôn ngữ.
 
 ## Giao tiếp nội bộ và Docker
 

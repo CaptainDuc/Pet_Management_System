@@ -57,19 +57,4 @@ qua giao diện khi còn khoản chờ xử lý. Trạng thái khách không đ�
 
 ## Kiểm tra
 
-Backend: `BookingPaymentTest` (7), `InvoiceTest` (7), `BookingDurationTest`
-(16). Payment-service: `OrderStatusTest` (8), `TransferBalanceTest` (2),
-`PaymentMigrationTest` (7). Web: `bookingPayment.test.js` (2).
-
-Các kiểm thử dùng PostgreSQL/RabbitMQ Testcontainers, callback ngân hàng giả
-lập và email giả lập. Không thực hiện chuyển khoản/hoàn tiền ngân hàng thật.
-Kiểm tra giao diện Android dùng phiên khách đang có; các tình huống hiếm trên
-trình duyệt được chặn bằng dữ liệu kiểm thử, không tạo lịch hay ghi hoàn tiền
-vào cơ sở dữ liệu đang chạy.
-
-Kết quả ngày 04/12/2026: 49 kiểm thử tự động đạt; đã xem giao diện web ở
-1440/390 px và màn hình Android thật trên emulator. Web kiểm tra chuyển thiếu,
-chờ Core xác nhận, chờ đối soát, đã hoàn và ghi biên nhận giả lập. Android kiểm
-tra bảng tiền trong chi tiết lịch và trạng thái chưa phát hành hóa đơn của đúng
-lịch. Chưa kiểm tra chia sẻ PDF trên thiết bị vì lịch dùng để xem chưa có hóa
-đơn; không tạo thêm hóa đơn vào dữ liệu đang chạy chỉ để kiểm thử.
+Xem [kịch bản kiểm thử](kiem-thu.md) và [cách nâng cấp dữ liệu thanh toán](flyway-baseline-payment-service.md).

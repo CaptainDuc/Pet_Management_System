@@ -11,12 +11,13 @@ async function main() {
   d.click('Cạo lông vệ sinh', items);
   await d.wait('Dịch vụ');
   const selected = d.find('Cạo lông vệ sinh');
-  assert.ok(selected.some(item => item.class === 'android.widget.RadioButton' && item.checked === 'true' && item['content-desc'].includes('Cạo lông vệ sinh')),
+  assert.ok(selected.some(item => item.class === 'android.widget.CheckBox' && item.checked === 'true' && item['content-desc'].includes('Cạo lông vệ sinh')),
     'Overview shortcut must select the service it names');
   d.capture('overview-service-selected');
   assert.ok(d.has(selected, 'Chọn ngày và giờ'));
-  const pet = selected.find(item => item.class === 'android.widget.RadioButton' && !item['content-desc'].includes('phút'));
-  d.tap(pet);
+  const pet = selected.find(item => item.class === 'android.widget.RadioButton');
+  assert.ok(pet, 'Chưa có hồ sơ thú cưng');
+  if (pet.checked !== 'true') d.tap(pet);
   d.click('Chọn ngày và giờ');
   await d.wait('Xem xác nhận');
   d.tap(d.nodes().filter(item => item.text === 'Tổng quan').at(-1));

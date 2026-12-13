@@ -103,42 +103,19 @@ public abstract class IntegrationTestBase {
     }
 
     @BeforeEach
-    void cleanDatabase() {
-        // Reset test-modifiable tables using DELETE (safer than TRUNCATE for tables that may not exist)
-        // Order matters due to FK constraints - children first
-        String[] tables = {
-            "booking_chat_sessions",
-            "booking_status_history",
-            "booking_item_slots",
-            "booking_items",
-            "bookings",
-            "invoices",
-            "payments",
-            "time_slots",
-            "schedules",
-            "staff_skills",
-            "staff",
-            "pets",
-            "medical_records",
-            "vaccinations",
-            "outbox_events",
-            "notifications",
-            "promotion_usages",
-            "loyalty_transactions",
-            "users",
-            "user_roles"
-        };
-        for (String table : tables) {
-            try {
-                jdbc.update("DELETE FROM " + table);
-            } catch (Exception ignored) {
-                // Table may not exist in test schema - ignore
-            }
+    void cleanDatabase() throws java.sql.SQLException {
+        // Chỉ dọn dữ liệu trong PostgreSQL tạm của bộ kiểm thử. Hóa đơn, đơn hàng
+        // và các bảng con phải được dọn cùng lịch hẹn để không sót dữ liệu giữa các ca.
+        assertThat(jdbc.getDataSource()).isNotNull();
+        try (var connection = jdbc.getDataSource().getConnection();
+             var statement = connection.createStatement()) {
+            assertThat(connection.getMetaData().getURL()).isEqualTo(POSTGRES.getJdbcUrl());
+            statement.execute("""
+                    TRUNCATE users, auth_email_codes, outbox_events, notification_outbox,
+                             bookings, product_orders, schedules, time_slots, promotions CASCADE
+                    """);
         }
-        // Flyway init-test.sql already seeds roles and services - just reset service durations modified by tests
-        try {
-            jdbc.update("UPDATE services SET duration_minutes = 30 WHERE name = 'Kham tong quat' AND duration_minutes != 30");
-        } catch (Exception ignored) {}
+        jdbc.update("UPDATE services SET duration_minutes = 30 WHERE name = 'Kham tong quat' AND duration_minutes != 30");
     }
 
     // ─── HTTP ──────────────────────────────────────────────────────────────

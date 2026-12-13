@@ -1,4 +1,4 @@
-# Chatbot triage PetCare: demo và điều kiện phát hành thật
+# Trợ lý PetCare và điều kiện phát hành phần tư vấn
 
 ## RAG trong luồng chăm sóc thường ngày
 
@@ -12,20 +12,50 @@ Với nhóm `pet_care`, RAG lọc theo loài và nguồn HTTPS rồi đối chi�
 
 Nếu cần so sánh ngữ nghĩa, Groq nhận câu hỏi của khách cùng mã, loài và câu hỏi mẫu của các mục phù hợp. RAG chỉ nhận mã có trong danh sách rồi đọc nguyên câu trả lời đã lưu. Với `provider=groq_catalog_rerank`, `score` và `confidence` là `null`. Nếu không tìm được căn cứ, kết quả không có nguồn. Đối với truy vấn vector, chỉ những đoạn thực sự đưa vào ngữ cảnh mới được liệt kê trong nguồn.
 
-## Chế độ demo môn học
+## Khởi tạo kho tài liệu
+
+1. Điền `GEMINI_API_KEY` và `GROQ_API_KEY` trong `.env` cục bộ. Cấu hình mặc định dùng
+   `EMBED_PROVIDER=gemini`, `EMBED_MODEL=gemini-embedding-001` và `EMBED_DIM=768`. Không gửi key
+   qua chat, không commit `.env`.
+2. Với volume PostgreSQL đã tồn tại, `init.sql` không tự chạy lại. Các lệnh dưới
+   dùng tài khoản PostgreSQL mặc định; thay `petcare` nếu máy bạn dùng tên khác.
+
+```powershell
+Get-Content -Raw infrastructure/postgres/init.sql | docker exec -i petcare-backend-postgres psql -U petcare -d petcare -v ON_ERROR_STOP=1
+Get-Content -Raw ai/rag/pgvector_bundle/pgvector_schema.sql | docker exec -i petcare-backend-postgres psql -U petcare -d pet_rag -v dim=768 -v ON_ERROR_STOP=1
+docker compose up -d --build --force-recreate ai-rag
+```
+
+3. Nạp tài liệu bằng cấu hình embedding cùng mô hình và số chiều của dịch vụ RAG.
+   Bước này gọi nhà cung cấp embedding, dùng hạn mức API; chỉ chạy sau khi đã cấu
+   hình key và thống nhất nguồn dữ liệu. Hoặc chuyển bản sao database `pet_rag`
+   đã ingest từ môi trường khác, kèm cấu hình model tương ứng.
+
+```powershell
+docker cp ai/rag/processed_pet_chunks.json petcare-ai-rag:/tmp/processed_pet_chunks.json
+docker compose exec -T ai-rag python pgvector_bundle/embed_pgvector.py --chunks /tmp/processed_pet_chunks.json --skip-existing
+docker compose exec -T ai-rag python pgvector_bundle/embed_pgvector.py --chunks public_care_demo_chunks.json --skip-existing
+```
+
+Kiểm tra nội bộ bằng `docker compose exec -T ai-rag python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8002/health').read().decode())"`: `database=ok`, `docs>0`, hai giá trị
+`configured` đều `true`, `embeddingMatchesIndex=true`, `status=ok`. Đây là kiểm tra cấu hình/dữ liệu; vẫn cần
+hỏi thử một câu để kiểm chứng nhà cung cấp AI hoạt động. Container đang chạy
+không có nghĩa là mô hình AI đã sẵn sàng.
+
+## Chế độ mô phỏng cho môn học
 
 Nhóm chưa có bác sĩ thú y hoặc đại diện phòng khám xác nhận. Xem
-`ai-demo-review.md`, `clinic-vaccination-demo-v1.md` và
+`clinic-vaccination-demo-v1.md` và
 `ai-evaluation-cases-demo.jsonl` là **tài liệu mô phỏng do AI hỗ trợ tạo**;
-không gọi chúng là phê duyệt lâm sàng. Disclaimer trong API nói rõ đây là demo.
+không gọi chúng là phê duyệt lâm sàng. Thông báo giới hạn trong API nói rõ đây là demo.
 Trên môi trường demo cô lập, có thể đặt `AI_HOME_MONITORING_APPROVED=true` và
 `AI_CLINICAL_REVIEW_READY=true` để trình bày đủ ba mức và FAQ qua RAG. Không
 dùng hai cờ này để phục vụ khách thật khi chưa có người chuyên môn duyệt.
 
-Chunk FAQ mẫu đã chuẩn bị tại `ai/rag/clinic_faq_demo_chunks.json`. Để nạp
+Đoạn hỏi đáp mẫu đã chuẩn bị tại `ai/rag/clinic_faq_demo_chunks.json`. Để nạp
 vào pgvector, cần Docker/PostgreSQL chạy và `GEMINI_API_KEY` hợp lệ với
 cùng model embedding mà dịch vụ RAG dùng. Sau khi khởi tạo database/schema
-theo `docs/merge-ai-payment.md`, chạy từ gốc repo; container dùng đúng cấu
+theo phần khởi tạo kho tài liệu ở trên, chạy từ gốc repo; container dùng đúng cấu
 hình embedding của dịch vụ RAG:
 
 ```powershell
@@ -60,7 +90,7 @@ Khi PostgreSQL đã nạp danh mục demo và container RAG đang chạy, lệnh
 docker compose exec -T -e PETCARE_TEST_RAG_CATALOG=1 ai-rag python -m unittest discover -s tests -p test_query.py -v
 ```
 
-Sau khi nạp `public_care_demo_chunks.json` theo `docs/merge-ai-payment.md`, chạy từ gốc repo:
+Sau khi nạp `public_care_demo_chunks.json` theo phần khởi tạo kho tài liệu ở trên, chạy từ gốc repo:
 
 ```powershell
 docker compose run --rm -d --no-deps --name petcare-rag-local-smoke -p '127.0.0.1::8002' ai-rag
@@ -135,7 +165,7 @@ khác để điều chỉnh quy tắc. Mỗi dòng triage chứa `id`, `kind: "t
 `id`, `kind: "faq"`, `messages`, `answerContains` và `expectedSources`.
 Không đưa tên/số điện thoại thật của khách vào bộ ca.
 
-Chạy với token khách hàng kiểm thử:
+Tệp `docs/ai-evaluation-cases.jsonl` phải do nhóm duyệt cung cấp trước khi chạy. Với dữ liệu mô phỏng có sẵn, xem [hai bộ ca đánh giá](ai-chatbot-expanded-demo-evaluation.md). Chạy với mã truy cập của khách hàng kiểm thử.
 
 ```powershell
 $env:PETCARE_EVAL_TOKEN = '<access-token>'

@@ -1,6 +1,6 @@
 # Thử đặt lịch bằng dữ liệu DEMO
 
-Web cần có dịch vụ, bác sĩ và giờ làm việc trước khi nhận đặt lịch. Trên một
+Web cần có dịch vụ, người phụ trách và giờ làm việc trước khi nhận đặt lịch. Trên một
 database mới, dùng script DEMO bên dưới để tạo dữ liệu thử; trên database đã
 có lịch trống thì không cần chạy lại. Xem [danh mục và hướng dẫn chăm sóc](care-services.md).
 
@@ -9,7 +9,6 @@ có lịch trống thì không cần chạy lại. Xem [danh mục và hướng 
 Mở Docker Desktop, mở PowerShell trong thư mục dự án và chạy:
 
 ```powershell
-cd C:\Study\HDV\Pet_Management_System
 docker compose up -d --wait --wait-timeout 180
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-booking-demo.ps1 -Bootstrap
 ```
@@ -38,17 +37,17 @@ Sau đó:
 4. Chọn đúng ngày được script in ra, rồi chọn một giờ trống.
 5. Kiểm tra tổng tiền theo dịch vụ đã chọn, ghi chú và xác nhận.
 6. Mở **Lịch hẹn** để xem kết quả. Có thể hủy lịch thử chưa thanh toán theo
-   thời hạn hủy của phòng khám. Không cần chuyển tiền thật để thử đặt lịch.
+   thời hạn hủy của studio. Không cần chuyển tiền thật để thử đặt lịch.
 
 ## Những lần sau
 
 Dùng tài khoản quản trị đã tạo để bổ sung ngày thử khác, ví dụ:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-booking-demo.ps1 -Email EMAIL_QUAN_TRI_DEMO -Date 2026-12-01
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-booking-demo.ps1 -Email EMAIL_QUAN_TRI_DEMO -Date ((Get-Date).AddDays(2).ToString("yyyy-MM-dd"))
 ```
 
-Thay ngày ví dụ bằng một ngày trong tương lai. Script hỏi mật khẩu. Nếu cần
+Lệnh chọn ngày cách hiện tại hai ngày. Script hỏi mật khẩu. Nếu cần
 chọn nhân viên cụ thể, thêm `-StaffId ID_NHAN_VIEN` (ID được in ở lần chạy đầu).
 Script dùng lại dịch vụ trong danh mục, không thay ca hoặc kỹ năng đã gán.
 
@@ -61,15 +60,3 @@ JPG/PNG/WebP tối đa 5 MB; ảnh được thu nhỏ tối đa 640 px để là
 chưa lưu. Đường dẫn ảnh HTTP/HTTPS vẫn dùng được trong mục mở rộng.
 
 Ảnh lưu trong database cùng hồ sơ, không phụ thuộc thư mục tạm của container.
-
-## Đã xác minh
-
-37 kiểm thử backend qua, gồm lưu/đọc lại ảnh, quyền chủ sở hữu, giới hạn ảnh,
-khởi tạo DEMO trên database Testcontainers riêng và chạy lại lệnh tạo dữ liệu
-không thay lịch cũ. Trình duyệt đã kiểm tra kéo thả, chọn file, chặn sai định
-dạng, lưu ảnh qua API thật và tải lại trang; giao diện 1440/390 px đã kiểm tra.
-Kiểm tra service đạt 42/42. Kiểm tra giao diện độc lập kết luận `ship` cho lỗi
-cắt ảnh sau khi chuyển thẻ hồ sơ sang hiển thị trọn ảnh.
-
-Chưa khởi tạo tài khoản DEMO trong database đang dùng: bạn chạy lệnh `-Bootstrap`
-ở trên và tự đặt mật khẩu. Hai tài khoản/hồ sơ ảnh kiểm thử đã được dọn.

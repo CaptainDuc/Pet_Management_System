@@ -33,7 +33,11 @@ class BookingDurationTest extends IntegrationTestBase {
         assertThat(response.getStatusCode()).as(response.getBody()).isEqualTo(HttpStatus.OK);
         JsonNode result = json(response).path("data");
         assertThat(result.path("mode").asText()).isEqualTo("booking");
-        assertThat(result.path("answer").asText()).contains("Đặt lịch qua chat");
+        assertThat(result.path("answer").asText()).contains("đặt lịch", "giờ còn trống");
+        assertThat(result.path("petId").asText()).isEqualTo(s.petId().toString());
+        UUID combo = jdbc.queryForObject("select id from services where name = 'Combo cao cấp' and is_active", UUID.class);
+        assertThat(result.path("serviceIds").size()).isEqualTo(1);
+        assertThat(result.at("/serviceIds/0").asText()).isEqualTo(combo.toString());
         assertThat(result.path("bookingForm").isMissingNode()).isTrue();
         assertThat(jdbc.queryForObject("select count(*) from bookings", Integer.class)).isEqualTo(before);
     }

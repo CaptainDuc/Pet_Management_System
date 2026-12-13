@@ -1,197 +1,59 @@
-# Pet Care Platform — Architecture Documentation
+# Kiến trúc PetCare Studio
 
-> Mỗi Spring Boot service sở hữu code, Flyway migration và PostgreSQL database riêng. Không service nào được đọc trực tiếp database của service khác.
+Khách hàng dùng web hoặc ứng dụng Expo. Nhân viên, chủ cơ sở và quản trị viên dùng web. Hệ thống vận hành tại một cơ sở. Core quản lý nghiệp vụ, hai dịch vụ độc lập phụ trách thanh toán và thông báo. [Docker Compose](../docker-compose.yml) khai báo 14 thành phần.
 
-## 1. System Context (C4 Level 1)
-
+```mermaid
+flowchart LR
+    W[Web React qua Nginx] --> G[API Gateway]
+    M[Ứng dụng Expo] --> G
+    G --> C[Core]
+    G --> P[Thanh toán]
+    G --> N[Thông báo]
+    C --> DB[(PostgreSQL Core)]
+    C --> R[(Redis)]
+    C --> A[Agent]
+    C --> K[RAG]
+    K --> D[(pet_rag)]
+    C --> S[Gợi ý]
+    C -->|Mã xác nhận| N
+    P -->|Tra số tiền| C
+    P --> DP[(PostgreSQL thanh toán)]
+    N --> DN[(PostgreSQL thông báo)]
+    N -->|Thư xác thực và nhắc lịch| E[SMTP]
+    C --> Q[RabbitMQ]
+    P --> Q
+    Q --> C
+    Q --> N
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        PetCare Platform                              │
-│                                                                      │
-│  Customer / Staff ──► Web (React) / Mobile (Expo)                    │
-│                           │                                          │
-│                           ▼ REST API / JWT                           │
-│                    API Gateway (Spring Cloud Gateway :8000)          │
-│                           │                                          │
-│             ┌─────────────┼─────────────┐                           │
-│             ▼             ▼             ▼                            │
-│      Core Backend    Payment Service  Notification Service           │
-│         :8080            :8082            :8083                       │
-│             │             │              │                            │
-│             ▼             ▼              ▼                            │
-│      Core PostgreSQL  Payment DB    Notification DB                  │
-│          :5432            :5433          :5434                        │
-│             └───────────── RabbitMQ :5672 ─────────────┘              │
-│                         Redis + Python AI Services                    │
-└─────────────────────────────────────────────────────────────────────┘
-```
 
-### External Actors & RBAC Roles
+## Thành phần và cổng mặc định
 
-| Role Code | Description | Key Permissions Scope |
+| Thành phần | Cổng | Trách nhiệm |
 |---|---|---|
-| **OWNER** | Cơ sở cung cấp dịch vụ | Quản lý cơ sở, dịch vụ, lịch làm việc và nhân viên |
-| **STAFF** | Nhân viên (kỹ thuật/thú y/tiếp nhận) | Thực hiện dịch vụ theo skill (grooming/medical), xác nhận/đổi/hủy booking, ghi hồ sơ y tế |
-| **ADMIN** | Quản trị nền tảng | Quản lý tài khoản, vai trò và vận hành hệ thống |
-| **CUSTOMER** | Chủ nuôi | Hồ sơ thú cưng, đặt lịch (booking), thanh toán, xem lịch sử khám/tiêm |
+| `web` | 80, 3000 | Nginx phục vụ bản dựng React/Vite và chuyển tiếp `/api/v1`. Ứng dụng di động khởi động riêng. |
+| `api-gateway` | 8000 | Spring Cloud Gateway phân tuyến theo [cấu hình](../services/api-gateway/src/main/resources/application.yml). |
+| `backend` | 8080 | Java 21, Spring Boot, xác thực, hồ sơ, ca làm, lịch, hóa đơn, cửa hàng, điểm, báo cáo và điều phối hội thoại. |
+| `payment-service` | 8082 | Tạo yêu cầu VietQR, nhận thông báo SePay, đối chiếu giao dịch và phát sự kiện. |
+| `notification-service` | 8083 | Nhận sự kiện, lưu thông báo và gửi thư qua SMTP. |
+| `backend-postgres` | 5432 | Cơ sở dữ liệu `petcare` và kho riêng `pet_rag` dùng pgvector. |
+| `payment-postgres`, `notification-postgres` | 5433, 5434 | Lưu `petcare_payment` và `petcare_notification`. Ba máy chủ PostgreSQL đều dùng cổng nội bộ 5432. |
+| `redis` | 6379 | Trạng thái tạm của hội thoại. |
+| `rabbitmq` | 5672, 15672 | Chuyển sự kiện và cung cấp giao diện quản trị. |
+| `ai-agent` | 8001 nội bộ | Mô hình chọn công cụ, Core kiểm tra quyền và thực thi. |
+| `ai-rag` | 8002 nội bộ | Chọn tài liệu có nguồn từ danh mục hoặc chỉ mục vector. |
+| `ai-vision` | 8003 | Chưa có mô hình ảnh. `GET /health` trả `disabled`, `POST /analyze` trả 503. |
+| `ai-recommendation` | 8004 nội bộ | Xếp hạng dịch vụ theo ràng buộc và lịch sử, lọc sản phẩm theo hồ sơ. |
 
-**Lưu ý:** Không có role `VETERINARIAN` riêng biệt. Bác sĩ thú y là **STAFF** có `skill_id` liên kết dịch vụ y tế (medical). Phân công dựa trên `staff_skills` khớp `service_id`, không dùng role.
+## Quyền và dữ liệu
 
-Phạm vi y tế được giữ gọn: kết luận khám & tiêm chủng độc lập (không gắn booking). Hệ thống là nền tảng đặt lịch & dịch vụ, không thay thế phần mềm bệnh án chuyên nghiệp.
+Core xác thực JWT, phân biệt mã truy cập và mã làm mới. Quyền đi từ `users` qua `user_roles`, `roles`, `role_permissions` tới `permissions`. Các phương thức có thể kiểm tra thêm người sở hữu hồ sơ hoặc người được phân công. Các API nội bộ có cơ chế xác thực riêng. Khóa cấu hình chỉ nằm phía máy chủ.
 
----
+Mỗi dịch vụ Java có dữ liệu riêng và quản lý thay đổi bằng Flyway. Định danh dùng giữa các dịch vụ là tham chiếu logic. Khi thay đổi cấu trúc, thêm phiên bản mới và giữ nguyên phiên bản đã áp dụng. Xem [sơ đồ dữ liệu](erd.md) và [hướng dẫn nâng cấp dịch vụ thanh toán](flyway-baseline-payment-service.md).
 
-## 2. Container Diagram (C4 Level 2)
+## Tính nhất quán
 
-```
-┌────────── PetCare Platform ─────────────────────────────────────────┐
-│                                                                      │
-│  ┌──────────────────────┐  ┌─────────────────────┐                   │
-│  │   Web (React+Vite)   │  │ Mobile (React Native│                   │
-│  │   Port: 80           │  │ Expo SDK 51)        │                   │
-│  └──────────┬───────────┘  └──────────┬──────────┘                   │
-│             │                         │                              │
-│             └───────────────┬──────────┘                              │
-│                             ▼                                          │
-│                  ┌────────────────────┐                               │
-│                  │  API Gateway       │                               │
-│                  │  (Spring Cloud GW) │                               │
-│                  │  Port: 8000        │                               │
-│                  └─────────┬──────────┘                               │
-│                            │                                           │
-│         ┌──────────────────┼──────────────────┐                       │
-│         ▼                  ▼                  ▼                       │
-│ ┌───────────────┐  ┌───────────────┐  ┌─────────────────┐            │
-│ │ Core Backend  │  │Payment Service│  │Notification Svc │            │
-│ │    :8080      │  │    :8082      │  │     :8083       │            │
-│ └───────┬───────┘  └───────┬───────┘  └───────┬─────────┘            │
-│         │                  │                  │                      │
-│         ▼                  ▼                  ▼                      │
-│ ┌───────────────┐  ┌───────────────┐  ┌─────────────────┐            │
-│ │Core PostgreSQL│  │Payment PGSQL  │  │Notif. PostgreSQL│            │
-│ │    :5432      │  │    :5433      │  │     :5434       │            │
-│ └───────────────┘  └───────────────┘  └─────────────────┘            │
-│         └───────────────── RabbitMQ :5672 ────────────────────┘       │
-│                                                                      │
-│   ┌──── AI Microservices (FastAPI Python) ──────────────────────┐    │
-│   │  agent:8001  rag:8002  vision:8003                          │    │
-│   │  recommendation:8004                                      │    │
-│   └─────────────────────────────────────────────────────────────┘    │
-└─────────────────────────────────────────────────────────────────────┘
-```
+Core giữ các ô 15 phút đủ thời lượng khi đặt. Việc nhả ô do hủy lịch độc lập với đối soát tiền. Dịch vụ phát sự kiện lưu nội dung cần gửi cùng giao dịch nghiệp vụ rồi chuyển qua RabbitMQ. Bên nhận xử lý được sự kiện gửi lặp. [Thanh toán](payments.md) đối chiếu tổng tiền nhận theo mã đơn. [Thông báo](notifications.md) kiểm tra lại phiên bản lịch trước khi gửi nhắc.
 
----
+`LoyaltyService` tính điểm từ lịch đã hoàn tất và trả đủ cùng đơn sản phẩm đã trả đủ. Xem mức hiện hành qua `GET /api/v1/loyalty/tiers`. Các ngưỡng Đồng, Bạc, Vàng, Bạch kim và Kim cương lần lượt là 50, 100, 200, 300 và 500 điểm.
 
-## 3. Service Boundaries
-
-Core backend tổ chức theo modular-monolith. Payment và Notification là hai Spring Boot service độc lập.
-
-### Core Backend Modules (services/backend)
-
-| Package Module | Responsibility | Key Domain Entities |
-|---|---|---|
-| `auth` | JWT issuance, validation, refresh rotation/revocation | RefreshToken, JwtService |
-| `rbac` | RBAC Management (Roles & Permissions) | Role, Permission, UserRole, RolePermission |
-| `user` | Quản lý tài khoản người dùng | User |
-| `pet` | Hồ sơ thú cưng cơ bản phục vụ đặt lịch | Pet, PetSpecies, PetBreed |
-| `staff` | Nhân viên, kỹ năng, phân quyền | Staff, StaffSkill |
-| `schedule` | Ca làm việc, shift, khung giờ (time_slots) | Schedule, Shift, TimeSlot |
-| `servicecatalog` | Dịch vụ & bảng giá | PetService |
-| `booking` | Vòng đời booking, booking_items, booking_item_slots | Booking, BookingItem, BookingItemSlot, BookingStatusHistory |
-| `invoice` | Hóa đơn và chi tiết các khoản dịch vụ | Invoice, InvoiceItem |
-| `promotion` | Mã giảm giá, khuyến mãi, lượt sử dụng | Promotion, PromotionUsage |
-| `loyalty` | 5 hạng thành viên, tích/đổi/điều chỉnh điểm | MembershipTier (enum), UserMembership, MembershipTransaction |
-| `medical` | Hồ sơ khám & sổ tiêm chủng (độc lập) | MedicalRecord, Vaccination |
-| `review` | Đánh giá booking hoàn thành | Review |
-| `analytics` | Báo cáo doanh thu & dashboard metrics | — |
-| `audit` | Lịch sử tác động dữ liệu | AuditLog |
-| `ai` | Hỗ trợ tìm dịch vụ và đặt lịch bằng dữ liệu đã công bố | Document, DocumentChunk, Conversation, Message, AIRequest, AIToolCall |
-
-**Đã loại bỏ module cũ:** `appointment` → thay bằng `booking`; `veterinary` → tách thành `staff` + `schedule` + `medical`; `search` (pg_trgm) chưa triển khai.
-
-Inventory không thuộc phạm vi MVP. Các bảng `inventory_items`, `stock_movements` sẽ được loại bỏ bằng migration riêng.
-
-### Independent Services
-
-| Independent Service | Port | Database ownership | Main entities |
-|---|---:|---|---|
-| `payment-service` | 8082 | `petcare_payment` on PostgreSQL 5433 | PaymentOrder, PaymentTransaction, InboxEvent, OutboxEvent |
-| `notification-service` | 8083 | `petcare_notification` on PostgreSQL 5434 | Notification, NotificationDelivery, NotificationTemplate, InboxEvent, OutboxEvent |
-
-Core backend owns invoices. Payment stores `invoice_id`, `owner_id`, `booking_id` as external UUID references without cross-database foreign keys. Notification applies the same rule to user, booking, invoice, and payment IDs.
-
----
-
-## 4. Technology Stack
-
-| Layer | Technology | Version |
-|---|---|---|
-| Backend | Spring Boot | 3.3.x |
-| Language | Java | 21 (LTS) |
-| ORM | Spring Data JPA + Hibernate | 6.x |
-| Database | 3 PostgreSQL instances; pgvector only on Core DB | 16 |
-| DB Migration | Flyway | Latest |
-| Cache | Redis | 7 |
-| Message Broker | RabbitMQ | 3.13 |
-| API Gateway | Spring Cloud Gateway | 4.x |
-| API Docs | SpringDoc OpenAPI | 2.x |
-| Security | Spring Security 6 + JWT | HS256, Stateless |
-| AI Microservices | Python 3.11 + FastAPI | Agent dùng LLM chọn công cụ, RAG chọn tài liệu có nguồn, Recommendation tính điểm các phương án. Vision chưa có mô hình, `GET /health` báo `disabled` và `POST /analyze` trả 503. |
-| Gợi ý dịch vụ | Core Backend → ai-recommendation:8004 | Java xác thực, lấy dữ liệu và kiểm tra kết quả; Python so sánh dịch vụ lẻ/combo và xếp hạng. Xem [thuật toán và API](recommendations.md) |
-| Web Frontend | React 18 + Vite 5 + TailwindCSS 3 | Port 80 |
-| Mobile | React Native 0.74 + Expo SDK 51 | Expo Router |
-| Observability | Prometheus + Grafana | 9090 / 3001 |
-
----
-
-## 5. Security & RBAC Model
-
-```
-User ──► UserRole ──► Role ──► RolePermission ──► Permission ──► Method Security (@PreAuthorize)
-```
-
-- Authentication: Bearer JWT (`JwtAuthenticationFilter`).
-- Authorization: Spring Security 6 với `@PreAuthorize("hasAuthority('medical:create')")`.
-- Access token và refresh token có claim `typ` khác nhau; security filter chỉ chấp nhận `typ=access`.
-- Refresh token được rotate khi làm mới và chỉ lưu hash trong PostgreSQL. Logout/reuse sẽ revoke token hoặc cả token family.
-
----
-
-## 6. Event Flow & Transactional Outbox (RabbitMQ)
-
-```
-Core DB ──outbox──► invoice.issued.v1 ──► Payment inbox/DB
-Payment DB ──outbox──► payment.completed.v1 ──► Core inbox + Notification inbox
-Core DB ──outbox──► booking.completed.v1 ──► Loyalty points earned
-Notification DB ──delivery──► Email/SMS/Push provider
-```
-
-Mỗi producer ghi outbox trong transaction local của chính nó. Mỗi consumer ghi `event_id` vào inbox local để xử lý idempotent. RabbitMQ là at-least-once; không dùng distributed transaction và không join xuyên database.
-
----
-
-## 7. Loyalty Program Implementation (Thực tế)
-
-| Tier (Vietnamese) | Min Points | Discount % | Earn Rate |
-|---|---:|---:|---|
-| CHƯA CÓ HẠNG | 0 | 0% | — |
-| ĐỒNG | 100 | 2% | 1 pt / 10,000 VNĐ |
-| BẠC | 500 | 3% | 1 pt / 10,000 VNĐ |
-| VÀNG | 2,000 | 5% | 1 pt / 10,000 VNĐ |
-| BẠCH KIM | 5,000 | 7% | 1 pt / 10,000 VNĐ |
-| KIM CƯƠNG | 10,000 | 10% | 1 pt / 10,000 VNĐ |
-
-- **Tích điểm**: Chỉ khi booking ở trạng thái **COMPLETED** VÀ đã thanh toán (**PAID** hoặc **PARTIALLY_PAID**). Logic trong `LoyaltyService.TIER_CONFIG` và `LoyaltyService.earnPointsForBooking()`.
-- **Đổi điểm**: 1 điểm = 1,000 VNĐ (schema hỗ trợ qua `MembershipTransaction.type=REDEEM`, chưa triển khai full UI/flow).
-- **API**: `GET /api/v1/loyalty/tiers`, `GET /api/v1/loyalty/discount`, `GET /api/v1/loyalty/next-tier`, `POST /api/v1/loyalty/adjust` (admin).
-
----
-
-## 8. Multi-Branch: Đã Loại Bỏ (V34)
-
-Flyway migration `V34__drop_branch_tables_and_columns.sql` đã xóa hoàn toàn:
-- Bảng `branches`
-- Column `branch_id` khỏi tất cả bảng liên quan
-- Tất cả FK, index, constraint liên quan đến branch
-
-Hệ thống hiện tại là **single-location**. Các tài liệu cũ còn nhắc `branchId` cần cập nhật.
+Xem [danh mục API](api-contracts.md), [sơ đồ trình tự](sequence-diagrams.md) và [cách kiểm thử](kiem-thu.md).

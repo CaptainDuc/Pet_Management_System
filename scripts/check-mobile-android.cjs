@@ -48,7 +48,10 @@ function find(text) {
   }
   throw new Error('Cannot find native control: ' + text);
 }
-const capture = name => fs.writeFileSync(`.impeccable/review/android-check-${name}.png`, run('exec-out', 'screencap', '-p'));
+function capture(name) {
+  fs.mkdirSync('.impeccable/review', { recursive: true });
+  fs.writeFileSync(`.impeccable/review/android-check-${name}.png`, run('exec-out', 'screencap', '-p'));
+}
 const pass = text => { results.push(text); console.log('PASS: ' + text); };
 async function tab(label, title) {
   tap(nodes().filter(item => item.text === label).at(-1)); await wait(title);
@@ -62,7 +65,6 @@ async function openPet(name) {
   assert.ok(has(nodes(), name), 'Opened pet must match the test pet');
 }
 async function main() {
-  fs.mkdirSync('.impeccable/review', { recursive: true });
   await wait('Tổng quan');
   await tab('Tổng quan', 'Xin chào'); capture('dashboard');
   tap(nodes().filter(item => item.text === 'Thú cưng').at(-1));

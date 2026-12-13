@@ -1,6 +1,6 @@
 # Dịch vụ chăm sóc tại cơ sở
 
-Danh mục đang mở bán lấy từ `GET /api/v1/services`. Chủ cơ sở cập nhật giá, thời lượng và thành phần combo trong **Dịch vụ & bảng giá**.
+Các bảng dưới là giá và thời lượng mẫu. Danh mục đang mở bán lấy từ `GET /api/v1/services`. Chủ cơ sở cập nhật giá, thời lượng và thành phần combo trong **Dịch vụ & bảng giá**.
 
 | Chăm sóc cơ bản | Phút | Giá (đồng) |
 |---|---:|---:|
@@ -35,7 +35,7 @@ Trên web, app hoặc tại quầy, chọn một hay nhiều dịch vụ cho cù
 
 ## Nhân sự và ca làm việc
 
-Trong mục **Nhân sự**, mở **Dịch vụ phụ trách** để gán hoặc gỡ dịch vụ cho nhân viên chăm sóc. Bác sĩ thú y vẫn được nhận mọi dịch vụ trong ca của mình. Tạo ca sáng, chiều hoặc cả ngày ở **Ca làm việc**. Ca cả ngày tự bỏ khoảng nghỉ trưa. Lịch đã đặt được giữ để tra cứu, tiếp đón hoặc đổi sang giờ phù hợp.
+Trong mục **Nhân sự**, mở **Dịch vụ phụ trách** để gán hoặc gỡ dịch vụ cho nhân viên chăm sóc. Nhân viên có vai trò `VETERINARIAN` được nhận mọi dịch vụ trong ca của mình. Tạo ca sáng, chiều hoặc cả ngày ở **Ca làm việc**. Ca cả ngày tự bỏ khoảng nghỉ trưa. Lịch đã đặt được giữ để tra cứu, tiếp đón hoặc đổi sang giờ phù hợp.
 
 Từ cập nhật 03/12/2026, backend bổ sung ca chuẩn **08:00–16:30** cho nhân viên
 có vai trò `VETERINARIAN` đang hoạt động vào lúc khởi động và hàng ngày lúc

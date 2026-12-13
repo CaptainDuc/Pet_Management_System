@@ -1,16 +1,47 @@
-﻿const {tab,nodes,click,tap,wait,find,capture,run,has,pass}=require('./check-mobile-android.cjs');
-const assert=require('node:assert/strict');
-(async()=>{
- await tab('Đặt lịch','Dịch vụ');
- // Return to service selection if the previous test left the wizard further along.
- for(let i=0;i<2;i++){const n=nodes();if(has(n,'Chọn ngày và giờ'))break;run('shell','input','keyevent','4');}
- let n=nodes(); const pet=n.find(i=>i.class==='android.widget.RadioButton' && /^Milo(,|$)/.test(i['content-desc'])); assert.ok(pet,'Existing test-selection pet Milo');tap(pet);
- const services=find('Cạo lông vệ sinh');click('Cạo lông vệ sinh',services);click('Chọn ngày và giờ');await wait('Ngày & giờ');
- const d=new Date();d.setDate(d.getDate()+1);const day=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');click(day);await wait('Xem xác nhận');
- n=nodes();const slot=n.find(i=>i.class==='android.widget.RadioButton'&&/^\d{2}:\d{2}/.test(i['content-desc']));assert.ok(slot,'Real available slot tomorrow');tap(slot);await wait('Người phụ trách (tùy chọn)');capture('booking-step-2');click('Xem xác nhận');await wait('Xác nhận đặt lịch');capture('booking-step-3');
- run('shell','input','keyevent','4');await wait('Chọn ngày và giờ');
- assert.ok(nodes().some(i=>i.class==='android.widget.RadioButton'&&i.checked==='true'&&/^\d{2}:\d{2}/.test(i['content-desc'])),'Back preserves slot');
- pass('Native booking: real service/price, real available slot, 3 stages, Android Back preserves slot; no booking submitted');
- await tab('Tổng quan','Xin chào');
-})().catch(e=>{capture('booking-failure');console.error(e.message);process.exitCode=1});
+// Kiểm tra đến bước xem lại, không gửi yêu cầu tạo lịch.
+const { tab, nodes, click, tap, wait, find, capture, run, has, pass, swipe } = require('./check-mobile-android.cjs');
+const assert = require('node:assert/strict');
 
+async function main() {
+  const petName = process.env.PETCARE_TEST_PET || 'Milo';
+  const service = 'Cạo lông vệ sinh';
+  await tab('Đặt lịch', 'Dịch vụ');
+  // Tiêu đề bước 2 trùng chữ trên nút đi tiếp của bước 1.
+  let current = nodes();
+  for (let i = 0; i < 2 && !has(current, 'Dịch vụ cơ bản'); i++) {
+    run('shell', 'input', 'keyevent', '4');
+    current = nodes();
+  }
+  const pet = current.find(i => i.class === 'android.widget.RadioButton' && i['content-desc'].split(',')[0] === petName);
+  assert.ok(pet, 'Không tìm thấy hồ sơ ' + petName);
+  if (pet.checked !== 'true') tap(pet);
+  const choice = find(service).find(i => i.class === 'android.widget.CheckBox' && i['content-desc'].startsWith(service + ','));
+  assert.ok(choice, 'Không tìm thấy dịch vụ');
+  if (choice.checked !== 'true') tap(choice);
+  click('Chọn ngày và giờ');
+  const step = await wait('Xem xác nhận');
+  const day = new Intl.DateTimeFormat('en-GB', {timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit'})
+    .format(new Date(Date.now() + 86400000));
+  click(day, step);
+  const isTime = i => i.class === 'android.widget.RadioButton' && /^\d{2}:\d{2}/.test(i['content-desc']);
+  const slots = nodes();
+  const slot = slots.find(isTime);
+  assert.ok(slot, 'Cần có ít nhất một giờ trống ngày mai');
+  tap(slot);
+  find('Người phụ trách chăm sóc (tùy chọn)');
+  capture('booking-step-2');
+  click('Xem xác nhận');
+  await wait('Xác nhận đặt lịch');
+  capture('booking-step-3');
+  run('shell', 'input', 'keyevent', '4');
+  let restored = await wait('Xem xác nhận');
+  for (let i = 0; i < 3 && !restored.some(item => isTime(item) && item.checked === 'true'); i++) {
+    swipe(false);
+    restored = nodes();
+  }
+  assert.ok(restored.some(i => isTime(i) && i.checked === 'true' && i['content-desc'] === slot['content-desc']),
+    'Nút quay lại phải giữ đúng giờ đã chọn');
+  pass('Đặt lịch Android qua ba bước, quay lại giữ đúng giờ và không tạo lịch.');
+  await tab('Tổng quan', 'Xin chào');
+}
+main().catch(error => { capture('booking-failure'); console.error(error.message); process.exitCode=1; });
