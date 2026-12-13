@@ -29,11 +29,46 @@ public final class BookingChatLanguage {
 
     static String socialReply(String text) {
         String q = fold(text).replaceAll("[.!?,]+$", "");
-        if (greeting(text)) return WELCOME;
-        if (q.matches("(cam on|thanks|thank you)( (ban|shop|nhe|a|nhieu))*")) return "Rất vui được giúp bạn!";
-        if (q.matches("(tam biet|bye|hen gap lai)( (ban|shop|nhe|a))*")) return "Tạm biệt bạn, hẹn gặp lại ở PetCare!";
+        if (greeting(text)) return q.startsWith("chao") || q.startsWith("xin")
+                ? WELCOME : "Chào bạn! Mình là trợ lý của PetCare. Bạn muốn hỏi gì về bé hôm nay?";
+        if (q.matches("(cam on|cam on nhieu|thanks|thank you)( (ban|shop|nhe|nha|a|nhieu|lam|petcare))*"))
+            return q.contains("nhieu") ? "Mình rất vui vì giúp được bạn. Chúc bạn và bé một ngày thật vui nhé!" : "Rất vui được giúp bạn!";
+        if (q.matches("(tam biet|bye|hen gap lai)( (ban|shop|nhe|nha|a|petcare))*")) return "Tạm biệt bạn, hẹn gặp lại ở PetCare!";
         if (q.matches("(ban giup (duoc )?gi|ban (co the )?lam (duoc )?gi|ban la ai|huong dan su dung)( cho (toi|minh))?( vay| a)?")) return HELP;
         return null;
+    }
+
+    // Only accept a single day and period. Extra constraints belong to the Agent.
+    private static final String DAY = "(?:hom nay|(?:ngay )?mai|ngay kia|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}(?:/\\d{4})?)";
+    private static final String PERIOD = "(?:buoi )?(?:sang|trua|chieu|toi)";
+    private static final String SLOT_TIME = "(?:vao )?(?:" + DAY + "(?: (?:uu tien )?" + PERIOD + ")?|" + PERIOD + " " + DAY + ")";
+    private static final Pattern SLOT_QUERY = Pattern.compile(
+            "(?:tim|xem|tra|kiem tra) (?:gio|lich)(?: trong)? (.+?) (" + SLOT_TIME + ")");
+    private static final Pattern SLOT_FOLLOW_UP = Pattern.compile(
+            "(?:(?:the|con|vay) )?(" + SLOT_TIME + ")(?: thi sao)?");
+
+    record SlotInquiry(String service, LocalDate date, String period) {}
+
+    static SlotInquiry slotInquiry(String text, String petName, boolean hasSelection, LocalDate today) {
+        String q = fold(text).replaceAll("[.!?,\\s]+", " ").trim()
+                .replaceFirst(" (nhe|a|giup minh)$", "")
+                .replaceFirst(" chi xem gio trong( chua dat lich)?$", "");
+        var query = SLOT_QUERY.matcher(q);
+        var followUp = SLOT_FOLLOW_UP.matcher(q);
+        String service = null;
+        String time;
+        if (query.matches()) {
+            service = query.group(1).replaceFirst(" cho (?:be )?" + Pattern.quote(fold(petName)) + "$", "");
+            if (service.matches(".*\\b(hoac|neu|thay vi|khong|uu tien)\\b.*")) return null;
+            time = query.group(2);
+        } else if (hasSelection && followUp.matches()) {
+            time = followUp.group(1);
+        } else return null;
+        var parsed = parse(time, today);
+        if (parsed.date() == null || parsed.error() != null) return null;
+        String period = parsed.period();
+        if (period == null && time.matches(".*\\btoi\\b.*")) period = "EVENING";
+        return new SlotInquiry(service, parsed.date(), period == null ? "ANY" : period);
     }
     static String guardAgentReply(String answer, boolean booked) {
         if (CareIntentClassifier.containsDose(answer))

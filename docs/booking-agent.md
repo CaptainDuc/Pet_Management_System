@@ -27,7 +27,7 @@ Web / Mobile → Core Backend ↔ ai-agent → Groq → Gemini → OpenRouter
 
 Không cung cấp công cụ tạo booking, SQL, hủy lịch, gửi email hay thanh toán cho LLM. Core quản lý userId/JWT/khóa, không nhận chủ sở hữu từ đối số. Từ chối trường lạ, ID ngoài phiên, dịch vụ trùng, ngày ngoài 14 ngày và các giới hạn sai. Giá/tên/thời lượng trên thẻ nháp do Core tạo từ dữ liệu thật.
 
-Core cung cấp danh mục, hồ sơ hiện tại và tham chiếu ngắn p/s/t. Core ánh xạ từng đối số về ID rồi kiểm tra quyền. Agent chỉ gọi nhà cung cấp tiếp theo khi bước hiện tại thất bại hoặc nhận kết quả thiếu, sai cấu trúc hay gọi sai công cụ. Nhà cung cấp cuối có thể thử lại một lần khi gặp HTTP 429 và còn thời gian. Agent và RAG có thể dùng chung hạn mức Groq.
+Core cung cấp danh mục, hồ sơ hiện tại và tham chiếu ngắn p/s/t. Core ánh xạ từng đối số về ID rồi kiểm tra quyền. Agent chuyển sang nhà cung cấp khả dụng tiếp theo khi bước hiện tại thất bại, trả kết quả thiếu, sai cấu trúc hoặc gọi sai công cụ. Agent và RAG có thể dùng chung hạn mức Groq.
 
 ## Cách dùng
 
@@ -44,10 +44,28 @@ Core cung cấp danh mục, hồ sơ hiện tại và tham chiếu ngắn p/s/t.
 - Khi bật Agent, backend trả lời các câu hỏi rõ ràng về giá hoặc thời lượng của một dịch vụ bằng dữ liệu danh mục (`SERVICE_INFO`). Trường `lastServiceInquiry` giúp tra lại dịch vụ khi khách hỏi tiếp “Giá bao nhiêu?”. Việc tra cứu không chọn dịch vụ để đặt lịch.
 - Vòng điều phối giới hạn 7 bước, 12 yêu cầu công cụ và 45 giây. Mỗi bước HTTP tới Agent có tối đa 14 giây hoặc thời gian còn lại. Python chia khoảng 12 giây giữa các nhà cung cấp. RAG có thời gian chờ đọc 15 giây. Mobile chờ API chat tối đa 60 giây.
 - Trong cùng cuộc trò chuyện, mỗi bé có bản tóm tắt yêu cầu tư vấn gần nhất, tối đa ba phương án, thông tin kén ăn và thành phần cần tránh nhận ra từ nhãn hàng. Dữ liệu này tách khỏi hồ sơ chính thức. Khi đổi bé, Agent lấy bản tóm tắt của bé đang chọn. Mở cuộc trò chuyện mới để bắt đầu lại.
-- JSON `booking_chat_sessions.state` lưu lựa chọn, ngân sách, thời lượng, nhân viên ưu tiên và các phương án gợi ý. Trong 12 tin gần nhất, Core bỏ câu trả lời `care_history` chứa ghi chú tự do của nhân viên trước khi gửi ngữ cảnh cho mô hình. Ngữ cảnh gồm lựa chọn đã kiểm tra và lịch theo `Asia/Ho_Chi_Minh`. Vòng gọi công cụ chỉ tồn tại trong lượt đang xử lý.
+- JSON `booking_chat_sessions.state` lưu lựa chọn, ngân sách, thời lượng, nhân viên ưu tiên và các phương án gợi ý. Trong 7 tin gần nhất (gồm cả câu hỏi mới), Core bỏ câu trả lời `care_history` chứa ghi chú tự do của nhân viên trước khi gửi ngữ cảnh cho mô hình. Ngữ cảnh gồm lựa chọn đã kiểm tra và lịch theo `Asia/Ho_Chi_Minh`. Vòng gọi công cụ chỉ tồn tại trong lượt đang xử lý.
 - Sửa yêu cầu làm nháp cũ mất hiệu lực trong lượt thành công. Web/mobile ẩn nháp khi yêu cầu lỗi, để khách gửi lại kiểm tra trước khi xác nhận. Các nút chọn bé/dịch vụ/giờ và phương án `PLAN` vẫn do Core xử lý.
 - Sau `prepare_booking_draft`, dừng vòng LLM và trả thẻ nháp chuẩn. Chỉ action CONFIRM cho draftId hiện tại hoặc lời xác nhận rõ ràng của khách mới tạo lịch. Giữ kiểm tra lại giá/giờ, revision/requestId, chống trùng và tranh chỗ.
 - Triệu chứng và yêu cầu thuốc đi qua luật hiện có trước Agent. Câu hỏi chăm sóc chỉ có một mục đích dùng nguyên câu trả lời đã kiểm tra từ công cụ. Các quy tắc keyword không phải kiểm định lâm sàng; Agent không chẩn đoán.
+
+## Demo với hạn mức miễn phí
+
+Dùng tài khoản khách có một bé. Trong cùng cuộc trò chuyện, thử lần lượt “Xin chào”, “Tắm vệ sinh bao nhiêu tiền?”, “Tìm giờ tắm sáng mai” và “Thế chiều mai thì sao?”. Core trả lời trực tiếp khi xác định được bé, dịch vụ và thời gian. Giờ trống luôn lấy từ lịch hiện tại. Nếu có lựa chọn, bấm thẻ giờ hoặc nhắn “1” để xem nháp. Chỉ xác nhận nếu muốn đặt lịch thật.
+
+Trường `tools` của phản hồi cho biết Core đã làm gì. Mỗi `agent_step` là một bước gọi Agent, có thể thử nhiều nhà cung cấp. Với câu tìm giờ cụ thể, Core thu gọn danh mục và Agent bỏ công cụ mua sắm, gợi ý khi phù hợp. Các yêu cầu như tìm lại dịch vụ lần trước rồi chọn giờ theo nhiều điều kiện vẫn cần suy luận.
+
+Để xem lượng dùng từ lần khởi động Agent gần nhất, chạy lệnh sau ở thư mục gốc.
+
+```powershell
+docker compose exec -T ai-agent python -c "import json, urllib.request; print(json.load(urllib.request.urlopen('http://localhost:8001/health'))['usageSinceStart'])"
+```
+
+`responses` đếm phản hồi mô hình, `tokens` cộng số token nhà cung cấp báo về. `lastRemainingTokens` và `lastRemainingRequests` là số dư trong header gần nhất nếu có. Các số này phụ thuộc cửa sổ giới hạn của từng nhà cung cấp. Hãy xem bảng quản lý tài khoản để đối chiếu toàn bộ hạn mức, bao gồm lượt dùng ở RAG hay ứng dụng khác.
+
+Khi gặp HTTP 429, Agent chuyển sang nhà cung cấp tiếp theo và tạm bỏ qua bên đang giới hạn theo số giây trong `Retry-After`, mặc định 30 giây. `cooldownSeconds` báo thời gian chờ còn lại. Nếu bước đầu không gọi được Agent, Core trả `AGENT_BUSY` và hướng dẫn khách dùng chức năng tra cứu trực tiếp.
+
+Core dùng Redis trong 10 phút cho câu trả lời có nguồn từ danh mục chăm sóc công khai. Khóa là mã băm theo câu hỏi và loài. Lịch trống, hồ sơ, bản nháp, lỗi và nội dung tư vấn cá nhân không được lưu trong bộ nhớ đệm này. Nếu Redis lỗi, Core hỏi RAG trực tiếp.
 
 ## Cấu hình
 
@@ -71,7 +89,7 @@ docker compose up -d --build ai-agent ai-recommendation ai-rag backend web
 
 Đặt `AGENT_PROVIDERS=groq,gemini` nếu muốn giới hạn nơi nhận dữ liệu. Agent bỏ qua nhà cung cấp thiếu khóa. Từng nhà cung cấp được gọi có thể nhận tin nhắn gần đây, thông tin bé, danh mục và kết quả công cụ của lượt đó. Python che một số mẫu số điện thoại, email và UUID trong tin nhắn khách. Đây chỉ là lọc theo mẫu. Tránh nhập thông tin riêng tư. OpenRouter dùng bộ định tuyến miễn phí có mô hình thay đổi. Xem nhà cung cấp thực sự xử lý mỗi bước bằng `docker compose logs --tail 50 ai-agent`.
 
-Khi tất cả nhà cung cấp lỗi, Core vẫn có thể hiện giá, giờ trống và phương án đã lấy được. Nếu chưa có kết quả, API báo lỗi để khách thử lại. Biểu mẫu đặt lịch hoạt động độc lập. `AI_AGENT_ENABLED=false` chuyển về luồng cũ.
+Khi tất cả nhà cung cấp lỗi, Core vẫn có thể hiện giá, giờ trống và phương án đã lấy được. Biểu mẫu đặt lịch hoạt động độc lập. `AI_AGENT_ENABLED=false` chuyển về luồng cũ.
 
 ## Kiểm thử
 

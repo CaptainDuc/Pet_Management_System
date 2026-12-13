@@ -7,6 +7,15 @@ import static com.petcare.platform.ai.service.BookingChatLanguage.*;
 
 class BookingChatLanguageTest {
     private final LocalDate today=LocalDate.of(2026,12,4);
+    @Test void slotLookupsKeepTimeAndServiceSeparateAndDoNotDropConstraints() {
+        assertThat(slotInquiry("Tìm giờ tắm cho bé Mai vào ngày mai, ưu tiên buổi sáng. Chỉ xem giờ trống, chưa đặt lịch.",
+                "Mai", false, today)).isEqualTo(new SlotInquiry("tam", today.plusDays(1), "MORNING"));
+        assertThat(slotInquiry("Thế chiều mai thì sao?", "Mimi", true, today))
+                .isEqualTo(new SlotInquiry(null, today.plusDays(1), "AFTERNOON"));
+        assertThat(slotInquiry("Chiều mai", "Mimi", false, today)).isNull();
+        assertThat(slotInquiry("Tìm giờ tắm sáng mai, ưu tiên chị Lan", "Mimi", false, today)).isNull();
+        assertThat(slotInquiry("Tìm giờ tắm ngày mai hoặc ngày kia", "Mimi", false, today)).isNull();
+    }
     @Test void assistantTextCannotClaimWritesOrOfferMedicationDosages() {
         assertThat(guardAgentReply("Đã đặt lịch thành công.",false)).contains("xác nhận bản nháp");
         assertThat(guardAgentReply("Lịch đã được hủy.",true)).contains("trạng thái");

@@ -9,7 +9,7 @@ Bộ chạy [run_checks.py](../scripts/run_checks.py) kiểm tra hệ thống Do
 | Hạ tầng và API | Đạt 54/54 phép kiểm tra trên hệ thống gồm 13 thành phần Docker. Kho RAG có 610 tài liệu, cấu hình tạo véc-tơ khớp với chỉ mục. |
 | Java | Đạt 323 ca, gồm 285 ca Core, 19 ca thanh toán, 15 ca thông báo và 4 ca AI chạy riêng. Gateway dựng thành công và được kiểm tra qua HTTP. |
 | AI trực tiếp | Đạt 3 ca Agent về tra lịch sử, lập nháp đặt lịch, gợi ý theo ngân sách và truy xuất kiến thức. Đạt thêm 1 ca RAG về bảo quản thức ăn và dẫn nguồn. |
-| Python | Đạt 17 ca Agent, 13 ca RAG, 19 ca gợi ý và 5 ca công cụ. |
+| Python | Đạt 19 ca Agent, 13 ca RAG, 19 ca gợi ý và 5 ca công cụ. |
 | Web | Đạt 16 ca tự động. Dựng Vite thành công, có cảnh báo một gói JavaScript 525,72 kB sau rút gọn. Trang chủ, đặt nhiều dịch vụ và 35 mục của 5 vai trò đạt ở hai độ rộng. |
 | Di động | Xuất thành công gói Expo cho Android, iOS và web. Đạt 3 kịch bản trên trình giả lập Android với hồ sơ Mun. Quay lại từ màn hình xác nhận vẫn giữ đúng giờ. Chưa chạy ứng dụng trên iOS hoặc thiết bị thật. |
 | Dữ liệu mô phỏng | Cả 8 khách đăng nhập được và có đúng một vai trò. Hai hồ sơ chưa từng sử dụng dịch vụ có điểm lịch sử 0. Sáu hồ sơ còn lại có 10 điểm cho dịch vụ gần nhất. Mỗi hồ sơ nhận 3 phương án sản phẩm trong mức 300.000 đồng. |

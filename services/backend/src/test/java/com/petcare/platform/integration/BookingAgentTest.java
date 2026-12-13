@@ -522,12 +522,51 @@ class BookingAgentTest extends IntegrationTestBase {
         verify(agent).step(anyList(), anyMap(), anyLong());
     }
 
-    @Test void modelFailureIsReportedAndSymptomRoutingNeverCallsTheModel() {
+    @Test void simpleQueriesUseLiveSlotsAndKeepSelectionLocal() {
+        var s = newScenario("STAFF");
+        // The shared test catalogue contains multiple services named "Dưỡng lông".
+        jdbc.update("update services set name='Dưỡng lông chuyên sâu' where id=?", s.serviceId());
+        var hello = turn(s, null, "MESSAGE", "Xin chào", null, null);
+        assertThat(hello.path("answer").asText()).contains("Mimi");
+        var prices = turn(s, hello, "MESSAGE", "Cho mình xem bảng giá", null, null);
+        assertThat(prices.path("answer").asText()).contains("Giá niêm yết", "phút");
+        assertThat(prices.path("choices").size()).isPositive();
+        var slots = turn(s, prices, "MESSAGE", "Tìm giờ dưỡng lông chuyên sâu cho bé Mimi vào ngày mai, ưu tiên buổi sáng. Chỉ xem giờ trống, chưa đặt lịch.", null, null);
+        assertThat(slots.path("tools")).extracting(JsonNode::asText).contains("find_available_slots");
+        assertThat(slots.path("slots").size()).isPositive();
+        assertThat(slots.path("draft").isNull()).isTrue();
+        var again = turn(s, slots, "MESSAGE", "Thế sáng mai thì sao?", null, null);
+        assertThat(again.at("/slots/0/startTime").asText()).startsWith(s.date().toString());
+        var draft = turn(s, again, "MESSAGE", "1", null, null);
+        assertThat(draft.path("stage").asText()).isEqualTo("CONFIRM");
+        assertThat(jdbc.queryForObject("select count(*) from bookings", Long.class)).isZero();
+        verifyNoInteractions(agent);
+    }
+
+    @Test void constrainedSearchNeedsOnlyOneAgentStepForAnExplicitInquiry() {
+        var s = newScenario("STAFF");
+        jdbc.update("update services set name='Tỉa lông chân' where id=?", s.serviceId());
+        when(agent.step(anyList(), anyMap(), anyLong())).thenAnswer(call -> {
+            JsonNode context = MAPPER.valueToTree(call.getArgument(1));
+            assertThat(context.path("catalog").size()).isEqualTo(1);
+            assertThat(context.path("slotSearch").asBoolean()).isTrue();
+            return tool(0, "find_available_slots", selection(s));
+        });
+        var slots = turn(s, null, "MESSAGE", "Tìm giờ tỉa lông chân cho Mimi từ 8h đến 10h sáng mai. Chỉ xem giờ trống.", null, null);
+        assertThat(slots.path("slots").size()).isPositive();
+        assertThat(slots.path("draft").isNull()).isTrue();
+        verify(agent).step(anyList(), anyMap(), anyLong());
+    }
+
+    @Test void modelFailureKeepsLocalBookingAvailableAndSymptomRoutingNeverCallsTheModel() {
         var s = newScenario("STAFF");
         when(agent.step(anyList(), anyMap(), anyLong())).thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Agent đang bận"));
-        assertThat(send(HttpMethod.POST, "/api/v1/ai/booking-chat", s.customer().token(),
-                body(null, "MESSAGE", "Đặt lịch cho tôi", null, null, "failure")).getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        var busy = turn(s, null, "MESSAGE", "Tìm giờ dưỡng lông sáng mai và so sánh các lựa chọn", null, null);
+        assertThat(busy.path("stage").asText()).isEqualTo("AGENT_BUSY");
+        verify(agent).step(anyList(), anyMap(), anyLong());
         clearInvocations(agent);
+        var menu = turn(s, busy, "MESSAGE", "Đặt lịch cho tôi", null, null);
+        assertThat(menu.path("choices").size()).isPositive();
         var emergency = turn(s, null, "MESSAGE", "Mèo đang khó thở", null, null);
         assertThat(emergency.path("answer").asText()).contains("cơ sở thú y");
         verifyNoInteractions(agent);

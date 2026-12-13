@@ -117,23 +117,41 @@ class AgentTest(unittest.TestCase):
                 main.step(self.request())
         self.assertNotIn("private-key", error.exception.detail)
 
-    def test_provider_retry_obeys_retry_after_and_has_a_hard_limit(self):
-        def limited(delay):
-            return HTTPError("https://provider.invalid", 429, "limited", {"Retry-After": delay}, io.BytesIO(b"limited"))
+    def test_rate_limit_skips_provider_until_retry_after_then_recovers(self):
+        limited = HTTPError("https://provider.invalid", 429, "limited", {"Retry-After": "20"}, io.BytesIO())
+        ok = {"choices": [{"message": {"content": "ok"}}]}
+        with patch.multiple(main, _usage={}, PROVIDERS=("groq", "gemini"), GROQ_KEY="g", GEMINI_KEY="m"), \
+                patch.object(main.time, "monotonic", return_value=100) as clock, \
+                patch.object(main, "ask_model", side_effect=[limited, ok, ok, ok]) as ask:
+            self.assertEqual(main.step(self.request())["provider"], "gemini")
+            self.assertEqual(main.health()["usageSinceStart"]["groq"]["cooldownSeconds"], 20)
+            self.assertEqual(main.step(self.request())["provider"], "gemini")
+            clock.return_value = 121
+            self.assertEqual(main.step(self.request())["provider"], "groq")
+            self.assertEqual(ask.call_count, 4)
+
+    def test_rate_limit_without_headers_does_not_retry_or_sleep(self):
+        limited = HTTPError("https://provider.invalid", 429, "limited", {}, None)
+        with patch.multiple(main, _usage={}, GROQ_KEY="g"), patch.object(main, "ask_model", side_effect=limited) as ask:
+            for _ in range(2):
+                with self.assertRaises(HTTPException) as error:
+                    main.step(self.request())
+                self.assertEqual(error.exception.status_code, 503)
+            ask.assert_called_once()
+
+    def test_usage_summary_and_scoped_booking_tools(self):
         response = unittest.mock.MagicMock()
-        response.__enter__.return_value.read.return_value = b'{"choices": []}'
-        with patch.object(main, "urlopen", side_effect=[limited("1"), response]) as http, \
-                patch.object(main.time, "sleep") as sleep:
-            self.assertEqual(main.ask_model({}), {"choices": []})
-            self.assertEqual(http.call_count, 2)
-            sleep.assert_called_once_with(1.15)
-        for errors in ([limited("30")], [limited("1"), limited("1")],
-                       [HTTPError("https://provider.invalid", 401, "unauthorized", {}, None)]):
-            with self.subTest(errors=len(errors)), patch.object(main, "urlopen", side_effect=errors) as http, \
-                    patch.object(main.time, "sleep"):
-                with self.assertRaises(HTTPError):
-                    main.ask_model({})
-                self.assertEqual(http.call_count, len(errors))
+        response.__enter__.return_value.read.return_value = b'{"usage":{"total_tokens":76}}'
+        response.__enter__.return_value.headers = {"x-ratelimit-remaining-tokens": "88"}
+        with patch.multiple(main, _usage={}, GROQ_KEY="test"), patch.object(main, "urlopen", return_value=response):
+            main.ask_model({})
+            stats = main.health()["usageSinceStart"]["groq"]
+            self.assertEqual(stats["tokens"], 76)
+            self.assertEqual(stats["lastRemainingTokens"], 88)
+        names = {item["function"]["name"] for item in main.available_tools({"slotSearch": True})}
+        self.assertIn("find_available_slots", names)
+        self.assertNotIn("recommend_services", names)
+        self.assertNotIn("search_products", names)
 
     def test_bootstrap_data_avoids_refresh_tool_calls_without_exposing_a_commit_tool(self):
         request = self.request()

@@ -140,7 +140,8 @@ public final class ClinicFaq {
         String answer() {
             String cost = price ? " có giá niêm yết " + NumberFormat.getIntegerInstance(VIETNAMESE).format(service.getBasePrice()) + " đ" : "";
             String time = duration ? (price ? " và" : "") + " mất khoảng " + service.getDurationMinutes() + " phút" : "";
-            return service.getName() + cost + time + ".";
+            return service.getName() + cost + time + (price && !duration
+                    ? ". Bạn dành khoảng " + service.getDurationMinutes() + " phút cho bé nhé." : ".");
         }
     }
 
@@ -148,12 +149,13 @@ public final class ClinicFaq {
     static Optional<ServiceDetail> serviceDetail(String text, UUID previous, Supplier<List<CareService>> catalog) {
         String q = BookingChatLanguage.fold(text).replaceAll("[.!?]+$", "");
         boolean duration = q.matches(".*\\b(mat bao lau|keo dai bao lau|thoi luong|bao nhieu phut|may phut)\\b.*");
-        boolean price = q.matches(".*\\b(gia|chi phi|bao nhieu tien|may tien)\\b.*");
-        if ((!duration && !price) || q.matches(".*\\b(dat|book|hen|mua|goi y|so sanh|ngan sach|khuyen mai|giam gia|danh gia|sua tam|mot lan|moi lan|tai nha|bao lau sau)\\b.*"))
+        boolean price = q.matches(".*\\b(gia|chi phi|bao nhieu tien|may tien)\\b.*")
+                || q.matches(".*\\bbao nhieu( vay| a| nhe| shop| ban| oi)*");
+        if ((!duration && !price) || q.matches(".*\\b(dat|book|hen|mua|goi y|so sanh|ngan sach|khuyen mai|giam gia|danh gia|sua tam|mot lan|moi lan|tai nha|bao lau sau|gio trong|con lich|tim gio|con gio)\\b.*"))
             return Optional.empty();
         var active = catalog.get().stream().filter(CareService::isActive)
                 .filter(s -> !s.isRequiresVeterinarian() && !isClinicalService(s.getName())).toList();
-        if (previous != null && q.matches("(con |vay )?(gia( bao nhieu| thi sao)?|bao nhieu tien|may tien|mat bao lau|bao nhieu phut|may phut)( a| vay| nhe)?"))
+        if (previous != null && q.matches("(con |vay |the )?(gia( bao nhieu| thi sao)?|bao nhieu( tien)?|may tien|mat bao lau|bao nhieu phut|may phut)( a| vay| nhe)?"))
             return active.stream().filter(s -> previous.equals(s.getId())).findFirst().map(s -> new ServiceDetail(s, price, duration));
         var match = BookingChatSelection.mentions(text, active);
         if (match.clarify() || match.services().size() != 1) return Optional.empty();

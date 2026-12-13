@@ -168,7 +168,12 @@ public class BookingChatService {
         }
         if (message) {
             String social = socialReply(request.message());
-            if (social != null) return aside(session, request, social, List.of(), tools);
+            if (social != null) {
+                s.lastServiceInquiry = previousInquiry;
+                if (greeting(request.message()) && s.petId != null && s.draft == null && s.offers.isEmpty())
+                    social = "Chào bạn! Hôm nay mình có thể giúp gì cho bé " + pet(s, owned).getName() + "?";
+                return aside(session, request, social, List.of(), tools);
+            }
         }
         if ("PET".equals(request.action()) && s.advice != null) {
             if (owned.stream().noneMatch(p -> p.getId().equals(request.choiceId())))
@@ -256,7 +261,30 @@ public class BookingChatService {
                 return historyReply(session, request, user, owned, question, index < owned.size() ? owned.get(index) : null, tools);
             }
         }
-        if (useAgent) return agentTurn(session, request, user, owned, tools);
+        if (useAgent) {
+            String q = fold(request.message()).replaceAll("[.!?,]+$", "");
+            if (q.matches("(?:(?:shop|ben minh|petcare|studio) )?(?:co (?:nhung )?dich vu (?:gi|nao)|(?:xem )?danh sach dich vu|(?:cho minh |cho toi )?(?:xem )?bang gia(?: dich vu)?)(?: a| vay| nhe)?")) {
+                var catalog = getServices(tools).stream().filter(v -> !v.isRequiresVeterinarian()).toList();
+                if (!catalog.isEmpty()) {
+                    var quote = ClinicFaq.priceQuote("Bảng giá", catalog).orElseThrow();
+                    var choices = catalog.stream().limit(10).map(item -> new Choice(item.getId(),
+                            "Đặt lịch " + item.getName(), "", "MESSAGE")).toList();
+                    return finish(session, request, quote.answer(), choices, List.of(), null, tools, "PRICE",
+                            List.of(new Source(ClinicFaq.CATALOG.get("header"), ClinicFaq.CATALOG.get("sourceUrl"))));
+                }
+            }
+            if (s.bookingId == null && s.draft == null && s.serviceIds.isEmpty()
+                    && q.matches("(minh muon |toi muon |cho minh )?(dat lich|dat hen|book lich)( cho toi| cho minh| nhe| a)?"))
+                return suggest(session, request, user, owned, getServices(tools), tools, "");
+            var slots = simpleSlots(session, request, owned, tools);
+            if (slots != null) return slots;
+            boolean slotNumber = "SLOT".equals(s.awaiting) && !s.offers.isEmpty() && session.lastResponse() != null
+                    && fold(request.message()).matches("(chon |lay |khung |gio )?[1-9][0-9]?")
+                    && !decode(session.lastResponse(), Response.class).slots().isEmpty();
+            if (!slotNumber && !(request.choiceId() != null && session.lastResponse() != null
+                    && "PRICE".equals(decode(session.lastResponse(), Response.class).stage())))
+                return agentTurn(session, request, user, owned, tools);
+        }
         List<CareService> catalog=getServices(tools);
         if ("MESSAGE".equals(request.action())) {
             String text = request.message();
@@ -697,6 +725,47 @@ public class BookingChatService {
         return finish(session, request, reply.text(), reply.choices(), List.of(), null, tools, "ADVICE");
     }
 
+    private Response simpleSlots(Session session, Request request, List<Pet> owned, List<String> tools) {
+        var s = session.state();
+        if (s.bookingId != null || s.draft != null || s.petId == null || s.budget != null
+                || s.preferredStaffName != null || s.maxDurationMinutes != null) return null;
+        boolean hasSelection = ("SLOT".equals(s.awaiting) || "DATE".equals(s.awaiting)) && !s.serviceIds.isEmpty();
+        var time = slotInquiry(request.message(), pet(s, owned).getName(), hasSelection, LocalDate.now(ZONE));
+        if (time == null) return null;
+        var catalog = getServices(tools).stream().filter(v -> !v.isRequiresVeterinarian()).toList();
+        if (time.service() != null) {
+            String service = time.service();
+            var match = BookingChatSelection.mentions(service, catalog);
+            if (match.clarify() || match.services().size() != 1) return null;
+            var item = match.services().getFirst();
+            if (!service.equals(fold(item.getName())) && !service.matches("tam|cat tia|cao long|ve sinh tai|chai long|go roi")) return null;
+            if (catalog.stream().filter(v -> fold(v.getName()).equals(fold(item.getName()))).count() != 1) return null;
+            if (item.getDurationMinutes() > 210) return null;
+            s.serviceIds.clear();
+            s.serviceIds.add(item.getId());
+        }
+        var selected = BookingChatSelection.selected(s.serviceIds, catalog);
+        if (selected.size() != s.serviceIds.size() || selected.stream().mapToInt(CareService::getDurationMinutes).sum() > 210)
+            return null;
+        s.historyQuestion = null;
+        s.recommendations = null;
+        s.date = time.date(); s.period = time.period(); s.minute = null; s.untilMinute = null;
+        s.offers = agentSlots(s, tools);
+        s.awaiting = "SLOT";
+        return slotReply(session, request, owned, tools);
+    }
+
+    private Response slotReply(Session session, Request request, List<Pet> owned, List<String> tools) {
+        var s = session.state();
+        String day = s.date.format(DATE);
+        String answer = s.offers.isEmpty()
+                ? "Mình chưa thấy giờ phù hợp cho bé " + pet(s, owned).getName() + " ngày " + day + ". Bạn muốn xem buổi khác hay đổi ngày?"
+                : "Ngày " + day + ", bé " + pet(s, owned).getName() + " có thể đến từ "
+                    + s.offers.getFirst().startTime().format(DateTimeFormatter.ofPattern("HH:mm"))
+                    + ". Bạn chọn giờ và nhân viên phù hợp bên dưới nhé.";
+        return finish(session, request, answer, List.of(), s.offers, null, tools, "SLOT");
+    }
+
     private Response agentTurn(Session session, Request request, UUID user, List<Pet> owned, List<String> tools) {
         State s = session.state();
         // Successful free-text turns invalidate the old draft; failures roll back with the session transaction.
@@ -710,7 +779,7 @@ public class BookingChatService {
             refs.put("s" + (refs.size() + 1), service.getId());
         var messages = new ArrayList<Map<String, Object>>();
         s.historyQuestion = null;
-        s.messages.stream().skip(Math.max(0, s.messages.size() - 12))
+        s.messages.stream().skip(Math.max(0, s.messages.size() - 7))
                 .filter(m -> !"care_history".equals(m.kind())).forEach(m ->
                 messages.add(Map.of("role", m.role(), "content", m.text())));
         var sources = new ArrayList<Source>();
@@ -721,6 +790,23 @@ public class BookingChatService {
         UUID shoppingPet = null;
         var stated = ChatRecommendations.shoppingRequest(request.message(), catalog);
         Long statedBudget = ChatRecommendations.statedBudget(request.message());
+        String question = fold(request.message());
+        boolean slotSearch = question.matches(".*\\b(tim gio|xem gio|gio trong|con lich|tim lich|xem lich trong)\\b.*")
+                && !question.matches(".*\\b(goi y|tu van|ngan sach|so sanh|mua|gia|san pham|phuong an|dich vu khac|combo)\\b.*")
+                && stated == null && statedBudget == null && ChatRecommendations.productTerms(question).isEmpty();
+        var promptCatalog = catalog;
+        if (slotSearch && !question.matches(".*\\b(lan truoc|gan nhat|lich su|nhu cu|lan cuoi|nhu lan|giong lan|hoac|thay vi)\\b.*")) {
+            var match = BookingChatSelection.mentions(request.message(), catalog);
+            if (!match.clarify() && !match.services().isEmpty()) {
+                var ids = new HashSet<>(s.serviceIds);
+                for (var item : match.services()) {
+                    ids.add(item.getId());
+                    ids.addAll(item.getIncludedServiceIds());
+                }
+                promptCatalog = catalog.stream().filter(item -> ids.contains(item.getId())
+                        || match.services().stream().anyMatch(m -> fold(m.getName()).equals(fold(item.getName())))).toList();
+            }
+        }
         var mentioned = owned.stream().filter(p -> names(request.message(), p.getName())).toList();
         if (mentioned.size() == 1 && !mentioned.getFirst().getId().equals(s.petId)) {
             s.petId = mentioned.getFirst().getId();
@@ -738,17 +824,28 @@ public class BookingChatService {
             tools.add("agent_step");
             for (var slot : s.offers) if (!refs.containsValue(slot.id())) refs.put("t" + (refs.size() + 1), slot.id());
             var context = agentContext(s);
+            if (slotSearch) context.put("slotSearch", true);
             if (statedBudget != null && statedBudget > 0) context.put("customerBudgetVnd", statedBudget);
             if (stated != null && stated.services()) context.put("requestedPlan", stated);
             context.put("pets", owned.stream().map(ChatProfileUpdate::context).toList());
             context.put("catalogColumns", List.of("id", "name", "price", "durationMinutes", "components"));
-            context.put("catalog", catalog.stream().map(v -> List.of(v.getId(), v.getName(), v.getBasePrice(),
+            context.put("catalog", promptCatalog.stream().map(v -> List.of(v.getId(), v.getName(), v.getBasePrice(),
                     v.getDurationMinutes(), v.getIncludedServiceIds())).toList());
             JsonNode assistant;
             try {
                 assistant = agent.step(messages, json.convertValue(agentReferences(json.valueToTree(context), refs),
                         new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}), deadline);
             } catch (org.springframework.web.server.ResponseStatusException unavailable) {
+                if (round == 0 && unavailable.getStatusCode().value() == 503) {
+                    // Reload the locked session before saving a reply. No speculative edits or new draft.
+                    var original = lock(user, session.id());
+                    if (original.revision() == 0 && owned.size() == 1) original.state().petId = owned.getFirst().getId();
+                    original.state().messages.add(new Message("user", request.message().trim()));
+                    tools.add("agent_unavailable");
+                    return finish(original, request, "Trợ lý AI đang bận. Mình vẫn tra được giá, giờ mở cửa và lịch trống. "
+                            + "Bạn thử nhắn “Tìm giờ tắm sáng mai” hoặc mở mục Đặt lịch nhé.",
+                            List.of(), List.of(), null, tools, "AGENT_BUSY");
+                }
                 if (shopping == null && !tools.contains("search_products") && !tools.contains("recommend_services")
                         && !tools.contains("find_available_slots")) throw unavailable;
                 break; // Still show validated offers when the explanation provider times out.
@@ -851,6 +948,10 @@ public class BookingChatService {
                         result = executeAgentTool(name, args, user, owned, catalog, s, tools, request.message());
                     }
                     if ("prepare_booking_draft".equals(name)) return draftResponse(session, request, tools);
+                    if (slotSearch && "find_available_slots".equals(name) && calls.size() == 1
+                            && question.matches(".*\\b(chi xem gio trong|chi tra lich|chi xem lich)\\b.*")
+                            && !question.matches(".*\\b(nhap|dia chi|hotline|mo cua|tai sao|giai thich|bao lau)\\b.*"))
+                        return slotReply(session, request, owned, tools);
                     if ("ask_care_knowledge".equals(name) && result instanceof Map<?, ?> advice) {
                         groundedCareAnswer = Objects.toString(advice.get("answer"), "Chưa có thông tin phù hợp.");
                         for (var source : links((Map<String, Object>) advice))
@@ -966,7 +1067,9 @@ public class BookingChatService {
                     }
                 }
                 s.awaiting = "SLOT";
-                return Map.of("date", s.date.toString(), "slots", s.offers, "message", s.offers.isEmpty()
+                var offered = s.offers.stream().map(o -> Map.of("id", o.id(), "start", o.startTime().toLocalTime(),
+                        "end", o.endTime().toLocalTime(), "staffName", Objects.toString(o.staffName(), ""))).toList();
+                return Map.of("date", s.date.toString(), "slots", offered, "message", s.offers.isEmpty()
                         ? "Không có giờ phù hợp. Chỉ thử ngày/buổi/nhân viên khác khi khách cho phép."
                         : "Chỉ dùng slotId từ danh sách này. Nếu khách đã nhờ chọn giờ sớm nhất và chuẩn bị nháp, gọi prepare_booking_draft ngay.");
             }
@@ -1254,7 +1357,7 @@ public class BookingChatService {
                 tools.contains("get_care_history") ? "care_history" : tools.contains("public_care") ? "care" : null,sources));
         if(s.messages.size()>40) s.messages=new ArrayList<>(s.messages.subList(s.messages.size()-40,s.messages.size()));
         Response response=new Response(session.id(),session.revision()+1,OffsetDateTime.now(ZONE),stage,answer,choices,slots,
-                stage.startsWith("PROFILE_") || Set.of("CARE_HISTORY","PRICE","STUDIO_INFO","SERVICE_INFO","CARE").contains(stage)
+                stage.startsWith("PROFILE_") || Set.of("CARE_HISTORY","PRICE","STUDIO_INFO","SERVICE_INFO","CARE","AGENT_BUSY").contains(stage)
                         ? null : s.draft,booking,List.copyOf(s.messages),List.copyOf(tools),s.petId);
         jdbc.update("UPDATE booking_chat_sessions SET revision=?,state=?,last_request_id=?,last_response=?,confirmed_booking_id=?,updated_at=now() WHERE id=?",
                 response.revision(),encode(s),request.requestId(),encode(response),s.bookingId,session.id());
