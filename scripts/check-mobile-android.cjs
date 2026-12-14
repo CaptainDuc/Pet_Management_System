@@ -56,6 +56,15 @@ const pass = text => { results.push(text); console.log('PASS: ' + text); };
 async function tab(label, title) {
   tap(nodes().filter(item => item.text === label).at(-1)); await wait(title);
 }
+async function openBooking() {
+  await tab('Lịch hẹn', 'Đặt lịch mới');
+  const items = nodes();
+  const labels = ['Tổng quan', 'Thú cưng', 'Lịch hẹn', 'Cửa hàng', 'Hồ sơ'];
+  const tabs = items.map(item => item.text).filter(text => labels.includes(text) || text === 'Đặt lịch');
+  assert.deepEqual(tabs, labels, 'Lịch hẹn must be the middle of five tabs');
+  click('Đặt lịch mới', items);
+  await wait('Dịch vụ');
+}
 async function openPet(name) {
   const items = find(name);
   const title = items.find(item => item.text === name);
@@ -109,13 +118,20 @@ async function main() {
     assert.ok(!has(nodes(), testName));
     pass('Deleted only the temporary E2E pet');
   } else { run('shell', 'input', 'keyevent', '4'); await wait('Thú cưng của tôi'); }
-  await tab('Đặt lịch', 'Dịch vụ'); capture('booking');
+  await openBooking(); capture('booking');
   pass('Booking screen, prices and sticky next action render natively');
   await tab('Lịch hẹn', 'Sắp tới'); click('Lịch sử'); await delay(400);
   const history = await wait('Lịch sử');
   assert.ok(history.some(item => item.selected === 'true' && item['content-desc'].includes('Lịch sử')), 'History filter must be selected');
   capture('history');
   await tab('Hồ sơ', 'Hồ sơ cá nhân'); capture('profile');
+  click('Đổi mật khẩu', find('Đổi mật khẩu'));
+  await wait('Mật khẩu hiện tại');
+  click('Lưu mật khẩu mới', find('Lưu mật khẩu mới'));
+  await wait('Vui lòng nhập mật khẩu hiện tại.');
+  run('shell', 'input', 'keyevent', '4');
+  await wait('Hồ sơ cá nhân');
+  pass('Password form shows validation before sending and returns to profile');
   click('Hạng thành viên', find('Hạng thành viên')); await wait('Điểm hiện có'); capture('loyalty');
   await tab('Hồ sơ', 'Hồ sơ cá nhân'); click('Ưu đãi của tôi', find('Ưu đãi của tôi')); await wait('Ưu đãi của tôi'); capture('promotions');
   await tab('Hồ sơ', 'Hồ sơ cá nhân'); click('Hóa đơn', find('Hóa đơn')); await wait('Hóa đơn'); capture('invoices');
@@ -125,4 +141,4 @@ async function main() {
   fs.writeFileSync('.impeccable/review/android-check-results.json', JSON.stringify({ results }, null, 2));
 }
 if (require.main === module) main().catch(error => { capture('failure'); console.error(error.message); process.exitCode = 1; });
-module.exports = { run, nodes, has, tap, click, wait, swipe, find, capture, tab, pass, openPet };
+module.exports = { run, nodes, has, tap, click, wait, swipe, find, capture, tab, pass, openPet, openBooking };

@@ -7,9 +7,10 @@
 | Màn hình | Kết quả cần quan sát |
 |---|---|
 | Đăng nhập | Kiểm tra mật khẩu sai, ẩn và hiện mật khẩu, lưu phiên, khởi động lại và đăng xuất. |
+| Hồ sơ → Đổi mật khẩu | Thử bỏ trống, nhập sai mật khẩu hiện tại và nhập lại không khớp. Lỗi phải hiện ngay trên nút lưu. Dùng tài khoản thử để đổi thành công, kiểm tra thông báo khi trở về hồ sơ, phiên đăng nhập và đăng nhập lại bằng mật khẩu mới. |
 | Tổng quan | Tên, ảnh, lịch sắp tới, dịch vụ và ưu đãi đúng tài khoản. Thử khi chưa có thú cưng. |
 | Hồ sơ | Thêm và sửa hồ sơ chó hoặc mèo, thử quyền chọn ảnh, hủy chỉnh sửa và tải lại. |
-| Đặt lịch | Chọn từ hồ sơ và danh mục. Thử nhiều dịch vụ, gói trùng, ngày hết chỗ, quay lại, đổi người phụ trách, áp mã và xác nhận một lần. |
+| Đặt lịch | Mở tab Lịch hẹn ở giữa 5 tab, chọn Đặt lịch mới ngay đầu danh sách. Thử cả lối tắt từ Tổng quan, hồ sơ thú cưng và ưu đãi. Kiểm tra nhiều dịch vụ, gói trùng, ngày hết chỗ, quay lại, đổi người phụ trách, áp mã và xác nhận một lần. |
 | Lịch hẹn | Đối chiếu ba nhóm với [vòng đời lịch](appointment-lifecycle.md) trước và sau khi đưa ứng dụng về nền. Thử thay đổi từng dịch vụ. |
 | Thanh toán và mua hàng | Đối chiếu giá và số còn thiếu. Thử giỏ hàng riêng và kèm lịch, trạng thái nhận hàng và hóa đơn trong môi trường thử. |
 | Trợ lý | Gửi tin nhắn, mở bàn phím, xem nguồn, chọn giờ, xem nháp và gửi lại sau sự cố mạng. Xem [luồng hội thoại](mobile-ai-chat.md). |

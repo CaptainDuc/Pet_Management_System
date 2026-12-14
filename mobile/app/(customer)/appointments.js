@@ -159,7 +159,9 @@ export default function Appointments() {
     <Text style={S.body}>BK-{item.id.slice(0, 8).toUpperCase()} · {item.items?.map(service => service.staffName).filter(Boolean).join(', ') || 'Chưa phân công'}</Text>
     <View style={[S.row, { borderTopWidth: 1, borderTopColor: C.border, paddingTop: 12 }]}>{showAppointmentPaymentStatus(item) && <Text style={S.body}>{paymentStatusLabel(item.paymentStatus)}</Text>}<Text style={[S.label, { flex: 1, textAlign: 'right' }]}>{money(item.totalAmount)}</Text></View>
   </Pressable>);
-  return <Page scrollKey={selected?.id || `${filter}:${lastCreated}`} title="Lịch hẹn của tôi" subtitle="Lịch mới đặt hiển thị trước, phân nhóm theo giờ hẹn và trạng thái." refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { setLinkError(''); load(); }} tintColor={C.navy} colors={[C.navy]} />}>
+  const book = <Button title="Đặt lịch mới" icon="add-outline" onPress={() => router.push('/(customer)/booking')} />;
+  return <Page scrollKey={selected?.id || `${filter}:${lastCreated}`} title="Lịch hẹn của tôi" refreshControl={<RefreshControl refreshing={loading} onRefresh={() => { setLinkError(''); load(); }} tintColor={C.navy} colors={[C.navy]} />}>
+    {!selected && !opening && book}
     <Message loading={loading || opening} error={!selected ? linkError || error : null} retry={() => linkError && lastTarget.current ? router.setParams({ appointmentId: lastTarget.current }) : load()} />
     {!loading && !opening && !selected && <>
       {filter === 'upcoming' && addon(justCreated)}
@@ -212,6 +214,6 @@ export default function Appointments() {
       <Button title="Xem hóa đơn" secondary onPress={() => router.push({ pathname: '/(customer)/invoices', params: { bookingId: selected.id } })} />
       <Button title="Đóng chi tiết" secondary disabled={busy} onPress={() => setSelected(null)} />
     </View>}
-    <Button title="Đặt lịch mới" icon="add-outline" onPress={() => router.push('/(customer)/booking')} />
+    {selected && book}
   </Page>;
 }

@@ -1,6 +1,6 @@
 import { Redirect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { Image, Pressable, Text, View, AppState } from 'react-native';
+import { Image, Pressable, Text, View, AppState, useWindowDimensions } from 'react-native';
 import { useEffect } from 'react';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ const icon = name => ({ color, focused }) => <Ionicons name={focused ? name : `$
 export default function CustomerLayout() {
   const { isAuthenticated, isReady, user } = useAuthStore();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { unread, setUnread } = useNotificationStore();
   useEffect(() => {
     let active = true;
@@ -38,15 +39,15 @@ export default function CustomerLayout() {
     <Pressable accessibilityRole="button" accessibilityLabel="Hồ sơ cá nhân" onPress={() => router.push('/(customer)/profile')} style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}><View style={{ width: 36, height: 36, borderRadius: 18, overflow: 'hidden', backgroundColor: '#FFDFBF', alignItems: 'center', justifyContent: 'center' }}>{user?.avatarUrl ? <Image accessibilityLabel="Ảnh đại diện của bạn" source={{ uri: user.avatarUrl }} style={{ width: 36, height: 36 }} /> : <Text style={{ fontFamily: F.bold, color: C.navy }}>{user?.fullName?.trim().split(/\s+/).slice(-1)[0]?.[0]?.toUpperCase() || 'B'}</Text>}</View></Pressable>
   </View></Header>, tabBarActiveTintColor: C.navy, tabBarInactiveTintColor: C.muted,
     tabBarActiveBackgroundColor: C.selected,
-    tabBarItemStyle: { borderRadius: 13, marginHorizontal: 2, paddingVertical: 5 },
+    tabBarItemStyle: { borderRadius: 13, overflow: 'hidden', marginHorizontal: width < 360 ? 0 : 2, paddingVertical: 5 },
     tabBarStyle: { backgroundColor: C.white, borderTopColor: C.border, height: 76 + insets.bottom, paddingHorizontal: 4, paddingTop: 7, paddingBottom: Math.max(insets.bottom, 8) },
-    tabBarLabelStyle: { fontFamily: F.bold, fontSize: 10, lineHeight: 17 }, tabBarHideOnKeyboard: true }}>
+    tabBarLabelStyle: { fontFamily: F.bold, fontSize: width < 360 ? 10 : 11, lineHeight: 17 }, tabBarHideOnKeyboard: true }}>
     <Tabs.Screen name="dashboard" options={{ title: 'Tổng quan', tabBarIcon: icon('home') }} />
     <Tabs.Screen name="pets" options={{ title: 'Thú cưng', tabBarIcon: icon('paw') }} />
-    <Tabs.Screen name="booking" options={{ title: 'Đặt lịch', tabBarIcon: () => <View style={{ width: 44, height: 30, borderRadius: 11, backgroundColor: C.navy, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="add" size={23} color={C.white} /></View> }} />
-    <Tabs.Screen name="appointments" options={{ title: 'Lịch hẹn', tabBarIcon: icon('time') }} />
+    <Tabs.Screen name="appointments" options={{ title: 'Lịch hẹn', tabBarIcon: icon('calendar') }} />
     <Tabs.Screen name="shop" options={{ title: 'Cửa hàng', tabBarIcon: icon('bag-handle') }} />
     <Tabs.Screen name="profile" options={{ title: 'Hồ sơ', tabBarIcon: icon('person') }} />
+    <Tabs.Screen name="booking" options={{ href: null }} />
     <Tabs.Screen name="invoices" options={{ href: null }} />
     <Tabs.Screen name="chat" options={{ href: null }} />
     <Tabs.Screen name="payment" options={{ href: null }} />

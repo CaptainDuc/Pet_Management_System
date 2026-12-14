@@ -1,11 +1,11 @@
 // Kiểm tra đến bước xem lại, không gửi yêu cầu tạo lịch.
-const { tab, nodes, click, tap, wait, find, capture, run, has, pass, swipe } = require('./check-mobile-android.cjs');
+const { tab, nodes, click, tap, wait, find, capture, run, has, pass, swipe, openBooking } = require('./check-mobile-android.cjs');
 const assert = require('node:assert/strict');
 
 async function main() {
   const petName = process.env.PETCARE_TEST_PET || 'Milo';
   const service = 'Cạo lông vệ sinh';
-  await tab('Đặt lịch', 'Dịch vụ');
+  await openBooking();
   // Tiêu đề bước 2 trùng chữ trên nút đi tiếp của bước 1.
   let current = nodes();
   for (let i = 0; i < 2 && !has(current, 'Dịch vụ cơ bản'); i++) {

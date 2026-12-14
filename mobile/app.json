@@ -5,13 +5,18 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "splash": { "backgroundColor": "#F3F8FE" },
-    "assetBundlePatterns": ["**/*"],
     "android": {
-      "package": "com.petcare.mobile",
-      "usesCleartextTraffic": true
+      "package": "com.petcare.mobile"
     },
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F3F8FE"
+        }
+      ]
+    ],
     "scheme": "petcare"
   }
 }
