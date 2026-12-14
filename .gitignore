@@ -1,0 +1,56 @@
+# ─── Build output ───────────────────────────────────────────────────────────────
+target/
+build/
+out/
+*.class
+*.jar
+*.war
+
+# ─── Dependencies ───────────────────────────────────────────────────────────────
+node_modules/
+.virtualenv/
+.venv/
+__pycache__/
+*.pyc
+
+# ─── Environment & secrets ──────────────────────────────────────────────────────
+.env
+.env.local
+*.pem
+*.key
+
+# ─── IDE / Editor ───────────────────────────────────────────────────────────────
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# ─── OS ─────────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+
+# ─── Logs & local runtime ───────────────────────────────────────────────────────
+*.log
+logs/
+
+/.github
+
+web/dist/
+.vite/
+/mobile/android/
+/mobile/.expo-export/
+/mobile/.expo/
+.agents
+.claude
+.impeccable
+!/web/.impeccable/
+/web/.impeccable/*
+!/web/.impeccable/design.json
+.scripts
+
+# Local test login credentials
+/TAI_KHOAN_KIEM_THU*.local.txt
+/.local-backups/
+/ai/rag/pgvector_ingest_report.json

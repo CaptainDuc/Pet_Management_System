@@ -1,309 +1,248 @@
-# Pet Care Platform — API Contracts
+# Tra cứu API PetCare Studio
 
-Base URL: `http://localhost:8080/api/v1`  
-Auth: `Authorization: Bearer <JWT>` (all endpoints unless marked Public)  
-Swagger UI: `http://localhost:8080/swagger-ui.html`
+Ứng dụng dùng `http://localhost:8000/api/v1`. Web qua Nginx có thể dùng đường dẫn tương đối `/api/v1`. Các bảng dưới bỏ tiền tố này. Đối chiếu tham số, kiểu dữ liệu và cấu trúc phản hồi của Core trong [Swagger UI](http://localhost:8000/swagger-ui.html) hoặc [OpenAPI dạng JSON](http://localhost:8000/api-docs).
 
----
+## Cách gọi
 
-## Common Response Envelope
+1. Xem danh mục bằng `GET /services`. Đăng ký qua [xác nhận email](tai-khoan.md) hoặc dùng `POST /auth/login` với `email` và `password`.
+2. Với API cần đăng nhập, gửi `Authorization: Bearer <accessToken>`. Khi làm mới, lưu cả hai mã vừa nhận. Vai trò, quyền và chủ sở hữu được kiểm tra trên máy chủ.
+3. Khi phản hồi dùng `ApiResponse`, đọc `success`, `message` và `data`. Một số API trả trực tiếp đối tượng hoặc mảng. Kiểm tra mã HTTP trước khi đọc nội dung. Đối chiếu kiểu phản hồi riêng của từng dịch vụ.
+4. Dùng `GET /pets` và `GET /schedules/slots/available` để lấy định danh hiện hành. Với `POST /bookings`, truyền `petId` và danh sách `items` có `serviceId`, `timeSlotId`. Chế độ `SEQUENTIAL` dùng chung ô đầu và người mong muốn cho các dịch vụ liên tiếp. Có thể gửi `promotionCode` và `notes`. Xem [quy tắc đặt lịch](care-services.md).
+5. Khi gặp 401, kiểm tra phiên. Với 403, kiểm tra quyền. Hồ sơ của khách khác có thể trả 404. Nếu giờ vừa bị giữ, tải lại giờ trống. Với hội thoại, gửi lại cùng `requestId` để tránh tạo trùng.
 
-```json
-{
-  "status": 200,
-  "success": true,
-  "message": "Success",
-  "data": { ... },
-  "timestamp": "2024-01-01T00:00:00Z"
-}
+```powershell
+$api = 'http://localhost:8000/api/v1'
+(Invoke-RestMethod "$api/services").data
+(Invoke-RestMethod 'http://localhost:8000/api-docs').paths.PSObject.Properties.Name
 ```
 
-## Pagination Response
+## Core
 
-```json
-{
-  "content": [...],
-  "page": 0,
-  "size": 20,
-  "totalElements": 100,
-  "totalPages": 5
-}
-```
+Bảng tra theo nhóm nghiệp vụ, đối chiếu với OpenAPI khi Core đã áp dụng Flyway V46. Các tên như `CreateBookingRequest` dẫn tới cấu trúc dữ liệu trong phần `Schemas` của Swagger UI. Các đường dẫn `internal` dành cho giao tiếp giữa các dịch vụ và cần khóa nội bộ.
 
----
+### Trợ lý và gợi ý
 
-## Auth — `/api/v1/auth`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| POST | `/auth/register` | Public | Register new customer |
-| POST | `/auth/login` | Public | Login, returns JWT |
-| POST | `/auth/refresh` | Public | Refresh access token |
-| POST | `/auth/logout` | Bearer | Revoke refresh token |
-
-**POST /auth/login** Request:
-```json
-{ "email": "user@example.com", "password": "secret123" }
-```
-Response `data`:
-```json
-{
-  "accessToken": "eyJ...",
-  "refreshToken": "eyJ...",
-  "expiresIn": 86400,
-  "user": { "id": "uuid", "email": "...", "fullName": "...", "role": "CUSTOMER" }
-}
-```
-
----
-
-## Users — `/api/v1/users`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/users/me` | CUSTOMER+ | Get own profile |
-| PUT | `/users/me` | CUSTOMER+ | Update own profile |
-| GET | `/users` | ADMIN+ | List all users (paginated) |
-| GET | `/users/{id}` | ADMIN+ | Get user by ID |
-| PATCH | `/users/{id}/activate` | ADMIN+ | Activate/deactivate user |
-
----
-
-## Pets — `/api/v1/pets`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/pets` | CUSTOMER | List own pets |
-| POST | `/pets` | CUSTOMER | Create pet |
-| GET | `/pets/{id}` | CUSTOMER | Get pet detail |
-| PUT | `/pets/{id}` | CUSTOMER | Update pet |
-| DELETE | `/pets/{id}` | CUSTOMER | Delete pet |
-| GET | `/pets/breeds` | Public | List all breeds |
-| GET | `/pets/species` | Public | List all species |
-
-**POST /pets** Request:
-```json
-{
-  "name": "Mochi",
-  "breedId": "uuid",
-  "birthDate": "2022-03-15",
-  "weightKg": 4.5,
-  "gender": "FEMALE",
-  "avatarUrl": "https://..."
-}
-```
-
----
-
-## Medical — `/api/v1/medical`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/medical/pets/{petId}/records` | CUSTOMER/STAFF+ | Medical history |
-| POST | `/medical/records` | STAFF+ | Create medical record |
-| GET | `/medical/records/{id}` | STAFF+ | Get record |
-| POST | `/medical/vaccinations` | STAFF+ | Record vaccination |
-| GET | `/medical/pets/{petId}/vaccinations` | CUSTOMER+ | Vaccination history |
-
----
-
-## Service Catalog — `/api/v1/services`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/services` | Public | List all active services |
-| GET | `/services/{id}` | Public | Service detail |
-| GET | `/services/categories` | Public | List categories |
-| POST | `/services` | ADMIN+ | Create service |
-| PUT | `/services/{id}` | ADMIN+ | Update service |
-| PATCH | `/services/{id}/toggle` | ADMIN+ | Activate/deactivate |
-
----
-
-## Bookings — `/api/v1/bookings`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/bookings` | CUSTOMER | Own bookings (paginated) |
-| POST | `/bookings` | CUSTOMER | Create booking |
-| GET | `/bookings/{id}` | CUSTOMER | Booking detail |
-| PATCH | `/bookings/{id}/cancel` | CUSTOMER | Cancel booking |
-| GET | `/bookings/branch/{branchId}` | STAFF+ | Branch bookings |
-| PATCH | `/bookings/{id}/confirm` | STAFF+ | Confirm booking |
-| PATCH | `/bookings/{id}/start` | STAFF+ | Mark in-progress |
-| PATCH | `/bookings/{id}/complete` | STAFF+ | Mark completed |
-
-**POST /bookings** Request:
-```json
-{
-  "branchId": "uuid",
-  "scheduledAt": "2024-02-01T10:00:00Z",
-  "promoCode": "SAVE20",
-  "notes": "Pet is shy",
-  "items": [
-    { "serviceId": "uuid", "petId": "uuid", "staffId": "uuid" }
-  ]
-}
-```
-
----
-
-## Scheduling — `/api/v1/schedules`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/schedules/staff/{staffId}` | STAFF+ | Staff schedule |
-| POST | `/schedules` | ADMIN+ | Create schedule |
-| GET | `/schedules/slots/available` | CUSTOMER | Available slots `?branchId&serviceId&date` |
-| DELETE | `/schedules/{id}` | ADMIN+ | Delete schedule |
-
----
-
-## Staff — `/api/v1/staff`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/staff` | ADMIN+ | List staff (paginated, filterable by branch) |
-| POST | `/staff` | ADMIN+ | Create staff |
-| GET | `/staff/{id}` | ADMIN+ | Get staff detail |
-| PUT | `/staff/{id}` | ADMIN+ | Update staff |
-| GET | `/staff/{id}/skills` | ADMIN+ | Staff skills |
-| POST | `/staff/{id}/skills` | ADMIN+ | Add skill |
-
----
-
-## Branch — `/api/v1/branches`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/branches` | Public | List active branches |
-| GET | `/branches/{id}` | Public | Branch detail |
-| POST | `/branches` | SUPER_ADMIN | Create branch |
-| PUT | `/branches/{id}` | ADMIN+ | Update branch |
-
----
-
-## Payments — `/api/v1/payments`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| POST | `/payments` | CUSTOMER | Initiate payment |
-| GET | `/payments/{id}` | CUSTOMER | Payment status |
-| GET | `/payments/booking/{bookingId}` | CUSTOMER | Payment for booking |
-| POST | `/payments/{id}/refund` | ADMIN+ | Issue refund |
-
----
-
-## Invoices — `/api/v1/invoices`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/invoices/me` | CUSTOMER | Own invoices |
-| GET | `/invoices/{id}` | CUSTOMER | Invoice detail |
-| GET | `/invoices` | ADMIN+ | All invoices (paginated) |
-
----
-
-## Promotions — `/api/v1/promotions`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/promotions` | ADMIN+ | List all promotions |
-| POST | `/promotions` | ADMIN+ | Create promotion |
-| PUT | `/promotions/{id}` | ADMIN+ | Update promotion |
-| POST | `/promotions/validate` | CUSTOMER | Validate promo code |
-
----
-
-## Loyalty — `/api/v1/loyalty`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/loyalty/me` | CUSTOMER | Own loyalty account |
-| GET | `/loyalty/me/transactions` | CUSTOMER | Point history |
-| POST | `/loyalty/redeem` | CUSTOMER | Redeem points |
-
----
-
-## Inventory — `/api/v1/inventory`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/inventory` | ADMIN+ | List inventory `?branchId` |
-| POST | `/inventory/items` | ADMIN+ | Add item |
-| PUT | `/inventory/items/{id}` | ADMIN+ | Update item |
-| POST | `/inventory/movements` | STAFF+ | Record stock movement |
-| GET | `/inventory/low-stock` | ADMIN+ | Items below threshold |
-
----
-
-## Notifications — `/api/v1/notifications`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/notifications` | CUSTOMER+ | Own notifications |
-| PATCH | `/notifications/{id}/read` | CUSTOMER+ | Mark as read |
-| PATCH | `/notifications/read-all` | CUSTOMER+ | Mark all read |
-
----
-
-## Reviews — `/api/v1/reviews`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| POST | `/reviews` | CUSTOMER | Create review |
-| GET | `/reviews/staff/{staffId}` | Public | Staff reviews |
-| GET | `/reviews/branch/{branchId}` | Public | Branch reviews |
-| DELETE | `/reviews/{id}` | ADMIN+ | Remove review |
-
----
-
-## Search — `/api/v1/search`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/search?q=&type=` | Public | Full-text search (services, branches, staff) |
-
----
-
-## Analytics — `/api/v1/analytics`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/analytics/revenue` | ADMIN+ | Revenue metrics `?branchId&from&to` |
-| GET | `/analytics/bookings` | ADMIN+ | Booking metrics |
-| GET | `/analytics/top-services` | ADMIN+ | Top services by revenue |
-| GET | `/analytics/customer-retention` | SUPER_ADMIN | Retention rates |
-
----
-
-## Audit — `/api/v1/audit`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/audit/logs` | SUPER_ADMIN | Audit logs (paginated, filterable) |
-| GET | `/audit/logs/{entityType}/{entityId}` | ADMIN+ | Entity change history |
-
----
-
-## AI — `/api/v1/ai`
-
-| Method | Endpoint | Auth | Description |
-|---|---|---|---|
-| GET | `/ai/conversations` | CUSTOMER+ | Own conversations |
-| POST | `/ai/conversations` | CUSTOMER+ | Start new conversation |
-| GET | `/ai/conversations/{id}/messages` | CUSTOMER+ | Message history |
-| POST | `/ai/chat` | CUSTOMER+ | Send message, get AI response |
-
----
-
-## Python AI Services (Direct)
-
-| Service | Port | Key Endpoints |
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
 |---|---|---|
-| `ai-agent` | 8001 | `GET /health`, `POST /chat`, `GET /metrics` |
-| `ai-rag` | 8002 | `GET /health`, `POST /upload`, `POST /retrieve`, `GET /metrics` |
-| `ai-vision` | 8003 | `GET /health`, `POST /detect-breed`, `GET /metrics` |
-| `ai-recommendation` | 8004 | `GET /health`, `POST /recommend`, `GET /metrics` |
-| `ai-forecasting` | 8005 | `GET /health`, `POST /forecast`, `GET /metrics` |
-| `ai-optimization` | 8006 | `GET /health`, `POST /optimize-schedule`, `GET /metrics` |
+| `/ai/booking-chat` | POST | `Request` |
+| `/ai/booking-chat/{id}` | GET | — |
+| `/ai/recommendations` | POST | `Request` |
+| `/ai/recommendations/options` | GET | — |
+| `/ai/recommendations/products` | POST | `Request` |
+| `/ai/tips` | POST | `ChatRequest` |
+
+### Thống kê
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/analytics/dashboard` | GET | — |
+
+### Nhật ký
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/audit` | GET | — |
+
+### Xác thực
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/auth/login` | POST | `LoginRequest` |
+| `/auth/logout` | POST | `LogoutRequest` |
+| `/auth/password/forgot` | POST | `EmailRequest` |
+| `/auth/password/reset` | POST | `ResetPasswordRequest` |
+| `/auth/refresh` | POST | `RefreshTokenRequest` |
+| `/auth/register` | POST | `RegisterRequest` |
+| `/auth/register/resend` | POST | `EmailRequest` |
+| `/auth/register/verify` | POST | `VerifyEmailRequest` |
+
+### Lịch hẹn và tiếp đón
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/bookings` | GET, POST | `CreateBookingRequest` |
+| `/bookings/by-shift/{shiftId}` | GET | — |
+| `/bookings/payment-reviews` | GET | — |
+| `/bookings/queue` | GET | — |
+| `/bookings/queue/client-pets` | POST | `Contact` |
+| `/bookings/queue/clients` | GET | — |
+| `/bookings/queue/messages` | GET | — |
+| `/bookings/queue/mine` | GET | — |
+| `/bookings/queue/pending` | GET | — |
+| `/bookings/queue/walk-in/{customerId}` | POST | `CreateBookingRequest` |
+| `/bookings/queue/{id}/messages` | GET | — |
+| `/bookings/queue/{id}/messages/{throughId}/read` | POST | — |
+| `/bookings/queue/{id}/no-show` | POST | — |
+| `/bookings/queue/{id}/{itemId}/assign` | POST | `Assignment` |
+| `/bookings/queue/{id}/{itemId}/candidates` | GET | — |
+| `/bookings/queue/{id}/{itemId}/check-in` | POST | `Slot` |
+| `/bookings/queue/{id}/{itemId}/complete` | POST | `Completion` |
+| `/bookings/queue/{id}/{itemId}/previous-care` | GET | — |
+| `/bookings/queue/{id}/{itemId}/start` | POST | — |
+| `/bookings/{id}` | GET | — |
+| `/bookings/{id}/cancel` | POST | `CancelRequest` |
+| `/bookings/{id}/complete` | POST | — |
+| `/bookings/{id}/confirm` | POST | — |
+| `/bookings/{id}/items/{itemId}/reschedule` | POST | `MoveRequest` |
+| `/bookings/{id}/items/{itemId}/slots` | GET | — |
+| `/bookings/{id}/mark-paid` | POST | — |
+| `/bookings/{id}/record-refund` | POST | `RefundRequest` |
+| `/bookings/{id}/report` | POST | `ReportIssueRequest` |
+| `/bookings/{id}/start` | POST | — |
+
+### Tra cứu nội bộ
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/internal/bookings/{id}/payable` | GET | — |
+| `/internal/bookings/{id}/reminder-state` | GET | — |
+| `/internal/invoices/{id}/payable` | GET | — |
+| `/internal/loyalty/discount/{userId}` | GET | — |
+| `/internal/orders/{id}/payable` | GET | — |
+
+### Hóa đơn
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/invoices` | GET, POST | `IssueInvoiceRequest` |
+| `/invoices/by-booking/{bookingId}` | GET | — |
+| `/invoices/{id}` | GET | — |
+
+### Điểm và hạng thành viên
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/loyalty/adjust` | POST | `AdjustPointsRequest` |
+| `/loyalty/customer/{customerId}` | GET | — |
+| `/loyalty/customer/{customerId}/discount` | GET | — |
+| `/loyalty/discount` | GET | — |
+| `/loyalty/me` | GET | — |
+| `/loyalty/next-tier` | GET | — |
+| `/loyalty/tiers` | GET | — |
+
+### Ghi nhận và tiêm phòng
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/medical/records` | POST | `CreateMedicalRecordRequest` |
+| `/medical/records/pet/{petId}` | GET | — |
+| `/medical/records/{id}` | GET, PUT | `UpdateMedicalRecordRequest` |
+| `/medical/vaccinations` | POST | `CreateVaccinationRequest` |
+| `/medical/vaccinations/due` | GET | — |
+| `/medical/vaccinations/pet/{petId}` | GET | — |
+| `/medical/vaccinations/{id}` | PUT | `UpdateVaccinationRequest` |
+
+### Hồ sơ thú cưng
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/pets` | GET, POST | `CreatePetRequest` |
+| `/pets/{id}` | GET, PUT, DELETE | `CreatePetRequest` |
+| `/pets/{id}/care-history` | GET | — |
+
+### Khuyến mãi
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/promotions` | GET, POST | `CreatePromotionRequest` |
+| `/promotions/mine` | GET | — |
+| `/promotions/validate` | POST | `PromotionValidationRequest` |
+| `/promotions/{id}` | GET, PUT, DELETE | `UpdatePromotionRequest` |
+| `/promotions/{id}/toggle` | PATCH | — |
+
+### Vai trò và quyền
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/rbac/permissions` | GET, POST | `CreatePermissionRequest` |
+| `/rbac/permissions/{id}` | GET | — |
+| `/rbac/roles` | GET, POST | `CreateRoleRequest` |
+| `/rbac/roles/{id}` | GET, PUT, DELETE | `CreateRoleRequest` |
+| `/rbac/roles/{roleId}/permissions` | POST | `AssignPermissionsRequest` |
+| `/rbac/roles/{roleId}/permissions/{permissionId}` | DELETE | — |
+
+### Đánh giá
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/reviews/public` | GET | — |
+| `/reviews/{booking}` | GET, POST | `Review` |
+
+### Ca làm và giờ trống
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/schedules` | GET, POST | `CreateScheduleRequest` |
+| `/schedules/attendance/me` | GET, PUT | `ClockRequest` |
+| `/schedules/doctors/available` | GET | — |
+| `/schedules/slots/available` | GET | — |
+| `/schedules/staff` | GET | — |
+| `/schedules/{id}` | PUT, DELETE | `UpdateScheduleRequest` |
+| `/schedules/{id}/availability` | PATCH | `Availability` |
+
+### Danh mục dịch vụ
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/services` | GET, POST | `CreateServiceRequest` |
+| `/services/categories` | GET, POST | `CreateCategoryRequest` |
+| `/services/hours` | GET | — |
+| `/services/{id}` | GET, PUT, DELETE | `CreateServiceRequest` |
+
+### Cửa hàng
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/shop/addons` | GET | — |
+| `/shop/catalog` | GET | — |
+| `/shop/orders` | GET, POST | `Request` |
+| `/shop/orders/{id}` | GET | — |
+| `/shop/orders/{id}/cancel` | POST | — |
+| `/shop/orders/{id}/complete` | POST | — |
+| `/shop/orders/{id}/confirm` | POST | — |
+| `/shop/products` | POST | `Product` |
+| `/shop/products/{id}` | PUT | `Product` |
+| `/shop/variants` | POST | `Variant` |
+| `/shop/variants/{id}` | PUT | `Variant` |
+
+### Nhân sự
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/staff` | GET, POST | `CreateStaffRequest` |
+| `/staff/doctors` | GET | — |
+| `/staff/roster` | GET | — |
+| `/staff/{id}` | GET | — |
+| `/staff/{id}/active` | PATCH | `SetActiveRequest` |
+| `/staff/{id}/skills` | GET, POST | `AssignSkillsRequest` |
+| `/staff/{staffId}/skills/{skillId}` | PUT, DELETE | `UpdateSkillRequest` |
+
+### Tài khoản
+
+| Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
+|---|---|---|
+| `/users` | GET | — |
+| `/users/me` | GET, PUT | `UpdateUserRequest` |
+| `/users/me/password` | POST | `ChangePasswordRequest` |
+| `/users/{id}` | GET | — |
+| `/users/{id}/roles` | POST | `AssignRolesRequest` |
+| `/users/{id}/status` | PATCH | `UserStatusUpdateRequest` |
+
+## Thanh toán và thông báo
+
+| Phương thức và đường dẫn | Mục đích |
+|---|---|
+| `POST /payments/create` | Tạo yêu cầu thanh toán theo `bookingId`, `invoiceId` hoặc `orderId`. Đối chiếu số tiền từ Core. |
+| `GET /orders/{orderCode}/status` | Tra trạng thái theo mã đơn thanh toán. |
+| `POST /webhooks/sepay` | Nhận sự kiện từ SePay. Dùng dữ liệu mô phỏng trong kiểm thử. |
+| `GET /notifications` | Đọc danh sách của người đăng nhập. |
+| `GET /notifications/unread-count` | Đếm số chưa đọc. |
+| `GET /notifications/{id}` | Xem một thông báo. |
+| `PATCH /notifications/{id}` | Đánh dấu đã đọc. |
+| `PATCH /notifications/read-all` | Đánh dấu tất cả đã đọc. |
+
+`POST /internal/auth-email` được Core gọi trực tiếp tới dịch vụ thông báo, nằm ngoài tiền tố `/api/v1`. Xem [đối soát](payments.md) và [nhắc lịch](notifications.md).
+
+## Dịch vụ AI
+
+Ứng dụng dùng nhóm `/ai` của Core. Các dịch vụ Python có `GET /health`. [Agent](booking-agent.md) dùng `POST /step`, [RAG](ai-triage-release.md) dùng `POST /query`, [gợi ý](recommendations.md) dùng `POST /recommend` và `POST /recommend-products`.

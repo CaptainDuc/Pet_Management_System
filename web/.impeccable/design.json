@@ -1,0 +1,453 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T09:12:46.186Z",
+  "title": "Design System: Pet Service Customer Workspace",
+  "extensions": {
+    "colorMeta": {
+      "navy": {
+        "role": "primary",
+        "displayName": "Navy",
+        "tonalRamp": [
+          "oklch(15% 0.0508 272.5)",
+          "oklch(26% 0.0815 272.5)",
+          "oklch(38% 0.1040 272.5)",
+          "oklch(50% 0.1118 272.5)",
+          "oklch(62% 0.1040 272.5)",
+          "oklch(74% 0.0815 272.5)",
+          "oklch(86% 0.0476 272.5)",
+          "oklch(95% 0.0175 272.5)"
+        ]
+      },
+      "navy-hover": {
+        "role": "primary",
+        "displayName": "Navy Hover",
+        "tonalRamp": [
+          "oklch(15% 0.0545 271.5)",
+          "oklch(26% 0.0875 271.5)",
+          "oklch(38% 0.1116 271.5)",
+          "oklch(50% 0.1200 271.5)",
+          "oklch(62% 0.1116 271.5)",
+          "oklch(74% 0.0875 271.5)",
+          "oklch(86% 0.0511 271.5)",
+          "oklch(95% 0.0188 271.5)"
+        ]
+      },
+      "sky": {
+        "role": "primary",
+        "displayName": "Sky",
+        "tonalRamp": [
+          "oklch(15% 0.0545 239.5)",
+          "oklch(26% 0.0875 239.5)",
+          "oklch(38% 0.1116 239.5)",
+          "oklch(50% 0.1200 239.5)",
+          "oklch(62% 0.1116 239.5)",
+          "oklch(74% 0.0875 239.5)",
+          "oklch(86% 0.0511 239.5)",
+          "oklch(95% 0.0188 239.5)"
+        ]
+      },
+      "sky-soft": {
+        "role": "primary",
+        "displayName": "Sky Soft",
+        "tonalRamp": [
+          "oklch(15% 0.0076 236.7)",
+          "oklch(26% 0.0121 236.7)",
+          "oklch(38% 0.0155 236.7)",
+          "oklch(50% 0.0167 236.7)",
+          "oklch(62% 0.0155 236.7)",
+          "oklch(74% 0.0121 236.7)",
+          "oklch(86% 0.0071 236.7)",
+          "oklch(95% 0.0026 236.7)"
+        ]
+      },
+      "peach": {
+        "role": "secondary",
+        "displayName": "Peach",
+        "tonalRamp": [
+          "oklch(15% 0.0250 67.1)",
+          "oklch(26% 0.0401 67.1)",
+          "oklch(38% 0.0512 67.1)",
+          "oklch(50% 0.0551 67.1)",
+          "oklch(62% 0.0512 67.1)",
+          "oklch(74% 0.0401 67.1)",
+          "oklch(86% 0.0234 67.1)",
+          "oklch(95% 0.0086 67.1)"
+        ]
+      },
+      "warm-surface": {
+        "role": "secondary",
+        "displayName": "Warm Surface",
+        "tonalRamp": [
+          "oklch(15% 0.0081 64.9)",
+          "oklch(26% 0.0130 64.9)",
+          "oklch(38% 0.0166 64.9)",
+          "oklch(50% 0.0178 64.9)",
+          "oklch(62% 0.0166 64.9)",
+          "oklch(74% 0.0130 64.9)",
+          "oklch(86% 0.0076 64.9)",
+          "oklch(95% 0.0028 64.9)"
+        ]
+      },
+      "warm-border": {
+        "role": "secondary",
+        "displayName": "Warm Border",
+        "tonalRamp": [
+          "oklch(15% 0.0161 66.0)",
+          "oklch(26% 0.0258 66.0)",
+          "oklch(38% 0.0329 66.0)",
+          "oklch(50% 0.0354 66.0)",
+          "oklch(62% 0.0329 66.0)",
+          "oklch(74% 0.0258 66.0)",
+          "oklch(86% 0.0151 66.0)",
+          "oklch(95% 0.0055 66.0)"
+        ]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Canvas",
+        "tonalRamp": [
+          "oklch(15% 0.0026 264.5)",
+          "oklch(26% 0.0042 264.5)",
+          "oklch(38% 0.0053 264.5)",
+          "oklch(50% 0.0057 264.5)",
+          "oklch(62% 0.0053 264.5)",
+          "oklch(74% 0.0042 264.5)",
+          "oklch(86% 0.0024 264.5)",
+          "oklch(95% 0.0009 264.5)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "tonalRamp": [
+          "oklch(15% 0.0000 89.9)",
+          "oklch(26% 0.0000 89.9)",
+          "oklch(38% 0.0000 89.9)",
+          "oklch(50% 0.0000 89.9)",
+          "oklch(62% 0.0000 89.9)",
+          "oklch(74% 0.0000 89.9)",
+          "oklch(86% 0.0000 89.9)",
+          "oklch(95% 0.0000 89.9)"
+        ]
+      },
+      "field-surface": {
+        "role": "neutral",
+        "displayName": "Field Surface",
+        "tonalRamp": [
+          "oklch(15% 0.0015 247.9)",
+          "oklch(26% 0.0025 247.9)",
+          "oklch(38% 0.0032 247.9)",
+          "oklch(50% 0.0034 247.9)",
+          "oklch(62% 0.0032 247.9)",
+          "oklch(74% 0.0025 247.9)",
+          "oklch(86% 0.0015 247.9)",
+          "oklch(95% 0.0005 247.9)"
+        ]
+      },
+      "divider": {
+        "role": "neutral",
+        "displayName": "Divider",
+        "tonalRamp": [
+          "oklch(15% 0.0031 247.9)",
+          "oklch(26% 0.0050 247.9)",
+          "oklch(38% 0.0064 247.9)",
+          "oklch(50% 0.0069 247.9)",
+          "oklch(62% 0.0064 247.9)",
+          "oklch(74% 0.0050 247.9)",
+          "oklch(86% 0.0029 247.9)",
+          "oklch(95% 0.0011 247.9)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "tonalRamp": [
+          "oklch(15% 0.0057 255.5)",
+          "oklch(26% 0.0092 255.5)",
+          "oklch(38% 0.0117 255.5)",
+          "oklch(50% 0.0126 255.5)",
+          "oklch(62% 0.0117 255.5)",
+          "oklch(74% 0.0092 255.5)",
+          "oklch(86% 0.0054 255.5)",
+          "oklch(95% 0.0020 255.5)"
+        ]
+      },
+      "body": {
+        "role": "neutral",
+        "displayName": "Body",
+        "tonalRamp": [
+          "oklch(15% 0.0178 257.3)",
+          "oklch(26% 0.0285 257.3)",
+          "oklch(38% 0.0364 257.3)",
+          "oklch(50% 0.0392 257.3)",
+          "oklch(62% 0.0364 257.3)",
+          "oklch(74% 0.0285 257.3)",
+          "oklch(86% 0.0167 257.3)",
+          "oklch(95% 0.0061 257.3)"
+        ]
+      },
+      "secondary": {
+        "role": "neutral",
+        "displayName": "Secondary",
+        "tonalRamp": [
+          "oklch(15% 0.0170 257.3)",
+          "oklch(26% 0.0273 257.3)",
+          "oklch(38% 0.0348 257.3)",
+          "oklch(50% 0.0374 257.3)",
+          "oklch(62% 0.0348 257.3)",
+          "oklch(74% 0.0273 257.3)",
+          "oklch(86% 0.0159 257.3)",
+          "oklch(95% 0.0059 257.3)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "tonalRamp": [
+          "oklch(15% 0.0185 257.4)",
+          "oklch(26% 0.0297 257.4)",
+          "oklch(38% 0.0379 257.4)",
+          "oklch(50% 0.0407 257.4)",
+          "oklch(62% 0.0379 257.4)",
+          "oklch(74% 0.0297 257.4)",
+          "oklch(86% 0.0173 257.4)",
+          "oklch(95% 0.0064 257.4)"
+        ]
+      },
+      "nav-selected": {
+        "role": "neutral",
+        "displayName": "Nav Selected",
+        "tonalRamp": [
+          "oklch(15% 0.0044 273.4)",
+          "oklch(26% 0.0070 273.4)",
+          "oklch(38% 0.0090 273.4)",
+          "oklch(50% 0.0096 273.4)",
+          "oklch(62% 0.0090 273.4)",
+          "oklch(74% 0.0070 273.4)",
+          "oklch(86% 0.0041 273.4)",
+          "oklch(95% 0.0015 273.4)"
+        ]
+      },
+      "pending-surface": {
+        "role": "neutral",
+        "displayName": "Pending Surface",
+        "tonalRamp": [
+          "oklch(15% 0.0128 74.3)",
+          "oklch(26% 0.0205 74.3)",
+          "oklch(38% 0.0262 74.3)",
+          "oklch(50% 0.0282 74.3)",
+          "oklch(62% 0.0262 74.3)",
+          "oklch(74% 0.0205 74.3)",
+          "oklch(86% 0.0120 74.3)",
+          "oklch(95% 0.0044 74.3)"
+        ]
+      },
+      "pending-text": {
+        "role": "neutral",
+        "displayName": "Pending Text",
+        "tonalRamp": [
+          "oklch(15% 0.0469 61.1)",
+          "oklch(26% 0.0753 61.1)",
+          "oklch(38% 0.0960 61.1)",
+          "oklch(50% 0.1032 61.1)",
+          "oklch(62% 0.0960 61.1)",
+          "oklch(74% 0.0753 61.1)",
+          "oklch(86% 0.0440 61.1)",
+          "oklch(95% 0.0161 61.1)"
+        ]
+      },
+      "success-surface": {
+        "role": "neutral",
+        "displayName": "Success Surface",
+        "tonalRamp": [
+          "oklch(15% 0.0079 164.7)",
+          "oklch(26% 0.0127 164.7)",
+          "oklch(38% 0.0162 164.7)",
+          "oklch(50% 0.0174 164.7)",
+          "oklch(62% 0.0162 164.7)",
+          "oklch(74% 0.0127 164.7)",
+          "oklch(86% 0.0074 164.7)",
+          "oklch(95% 0.0027 164.7)"
+        ]
+      },
+      "success-text": {
+        "role": "neutral",
+        "displayName": "Success Text",
+        "tonalRamp": [
+          "oklch(15% 0.0429 158.0)",
+          "oklch(26% 0.0689 158.0)",
+          "oklch(38% 0.0879 158.0)",
+          "oklch(50% 0.0946 158.0)",
+          "oklch(62% 0.0879 158.0)",
+          "oklch(74% 0.0689 158.0)",
+          "oklch(86% 0.0403 158.0)",
+          "oklch(95% 0.0148 158.0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Page heading",
+        "purpose": "Workspace page headings; 24px at the phone breakpoint."
+      },
+      "title": {
+        "displayName": "Section title",
+        "purpose": "Section and pet headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Workspace reading text and inherited control family."
+      },
+      "label": {
+        "displayName": "Control label",
+        "purpose": "Compact action and filter text; individual field labels retain their source weight."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-rest",
+        "value": "0 4px 20px -2px #2731720a",
+        "purpose": "Workspace cards, panels and bookings."
+      },
+      {
+        "name": "search-floating",
+        "value": "0 12px 36px -12px #27317240",
+        "purpose": "Search results overlay."
+      },
+      {
+        "name": "button-hover",
+        "value": "0 6px 18px -10px #27317280",
+        "purpose": "Enabled customer button hover."
+      }
+    ],
+    "motion": [
+      {
+        "name": "button-feedback",
+        "value": "background .18s,box-shadow .18s",
+        "purpose": "Inherited customer button feedback."
+      },
+      {
+        "name": "workspace-entry",
+        "value": "none",
+        "purpose": "The workspace content disables inherited arrival animation."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "Global reduced-motion animation and transition duration."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "overview-collapse",
+        "value": "1250px"
+      },
+      {
+        "name": "sidebar-collapse",
+        "value": "1023px"
+      },
+      {
+        "name": "phone",
+        "value": "760px"
+      },
+      {
+        "name": "single-column-cards",
+        "value": "540px"
+      }
+    ],
+    "notes": [
+      "Scope: pc-workspace-app and pc-workspace-dialog only.",
+      "Tonal ramps are synthesized preview metadata, not implemented CSS scales or normative UI tokens.",
+      "Component snippets resolve scoped tokens to literals because these workspace variables are not declared on :root.",
+      "Sources: src/customer-workspace.css; src/customer.css; src/components/CustomerPortal.jsx; src/components/CustomerRecords.jsx; src/pages/dashboard/CustomerDashboard.jsx; src/pages/dashboard/CustomerExtras.jsx; index.html.",
+      "public/images/customer-clinic.jpg comes from the supplied reference; provenance is embedded in the asset.",
+      "Legacy global design tokens still appear in the AI chat internals. Their gradients, bubble radii and role colors are not canonized here."
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Navy action with the existing hover shadow and sky focus.",
+      "html": "<button class=\"ds-button\">Đặt lịch hẹn mới</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:10px 18px;border:1px solid transparent;border-radius:12px;font:600 14px/1.6 'DM Sans','Nunito Sans',sans-serif;background:#273172;color:#fff;cursor:pointer;transition:background .18s,box-shadow .18s;white-space:nowrap}.ds-button:hover:not(:disabled){background:#354490;box-shadow:0 6px 18px -10px #27317280}.ds-button:focus-visible{outline:3px solid #49b3f4;outline-offset:4px}.ds-button:disabled{opacity:.5;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-button{transition-duration:.01ms}}"
+    },
+    {
+      "name": "Soft button",
+      "kind": "button",
+      "refersTo": "button-soft",
+      "description": "Soft sky secondary action.",
+      "html": "<button class=\"ds-button ds-soft\">Sổ sức khỏe</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:10px 18px;border:1px solid transparent;border-radius:12px;font:600 14px/1.6 'DM Sans','Nunito Sans',sans-serif;background:#273172;color:#fff;cursor:pointer;transition:background .18s,box-shadow .18s;white-space:nowrap}.ds-button:hover:not(:disabled){background:#354490;box-shadow:0 6px 18px -10px #27317280}.ds-button:focus-visible{outline:3px solid #49b3f4;outline-offset:4px}.ds-button:disabled{opacity:.5;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-button{transition-duration:.01ms}}.ds-soft{background:#ebf7ff;color:#273172}.ds-soft:hover:not(:disabled){background:#d9edff}"
+    },
+    {
+      "name": "Outlined button",
+      "kind": "button",
+      "refersTo": "button-line",
+      "description": "White secondary action with inherited customer border.",
+      "html": "<button class=\"ds-button ds-line\">Cập nhật điểm</button>",
+      "css": ".ds-button{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:10px 18px;border:1px solid transparent;border-radius:12px;font:600 14px/1.6 'DM Sans','Nunito Sans',sans-serif;background:#273172;color:#fff;cursor:pointer;transition:background .18s,box-shadow .18s;white-space:nowrap}.ds-button:hover:not(:disabled){background:#354490;box-shadow:0 6px 18px -10px #27317280}.ds-button:focus-visible{outline:3px solid #49b3f4;outline-offset:4px}.ds-button:disabled{opacity:.5;cursor:not-allowed}@media(prefers-reduced-motion:reduce){.ds-button{transition-duration:.01ms}}.ds-line{background:#fff;color:#273172;border-color:#dce5f0}.ds-line:hover:not(:disabled){background:#f3f8fe}"
+    },
+    {
+      "name": "Text field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Customer form field with its existing sky focus treatment.",
+      "html": "<label class=\"ds-field\">Tên thú cưng<input type=\"text\" placeholder=\"Nhập tên của bé\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:7px;color:#273172;font:800 13px/1.6 'DM Sans','Nunito Sans',sans-serif}.ds-field input{min-height:47px;border:1px solid #e2e8f0;border-radius:11px;padding:11px 13px;background:#fff;color:#334155;font:400 16px 'DM Sans','Nunito Sans',sans-serif;outline-offset:2px}.ds-field input:focus{outline:2px solid #49b3f4;border-color:transparent}"
+    },
+    {
+      "name": "Workspace navigation",
+      "kind": "nav",
+      "description": "Actual selected desktop navigation treatment; icon paths are inline.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Menu chính\"><button type=\"button\" aria-current=\"page\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/></svg>Tổng quan</button></nav>",
+      "css": ".ds-nav{display:grid;gap:4px}.ds-nav button{display:flex;align-items:center;gap:12px;min-height:46px;padding:10px 13px;border:0;border-radius:12px;background:transparent;color:#475569;text-align:left;font:500 13px/1.6 'DM Sans','Nunito Sans',sans-serif;cursor:pointer}.ds-nav button:hover{background:#f3f8fe;color:#273172}.ds-nav button[aria-current=page]{background:#ebedf4;color:#273172;font-weight:700}.ds-nav button:focus-visible{outline:3px solid #49b3f4;outline-offset:4px}"
+    },
+    {
+      "name": "Confirmed status",
+      "kind": "chip",
+      "refersTo": "status-confirmed",
+      "description": "Written appointment state; a noninteractive label.",
+      "html": "<span class=\"ds-status\"><svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"m9 12 2 2 4-4\"/></svg>Đã xác nhận</span>",
+      "css": ".ds-status{display:inline-flex;align-items:center;gap:6px;background:#e8f6ef;color:#26704b;border-radius:100px;padding:6px 10px;font:800 12px/1.6 'DM Sans','Nunito Sans',sans-serif}"
+    },
+    {
+      "name": "Workspace panel",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Quiet white surface used for records, benefits and overview details.",
+      "html": "<section class=\"ds-card\"><h2>Bệnh án</h2><p>Lịch sử khám và điều trị</p></section>",
+      "css": ".ds-card{padding:24px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 4px 20px -2px #2731720a;color:#334155;font:400 14px/1.6 'DM Sans','Nunito Sans',sans-serif}.ds-card h2{margin:0 0 18px;color:#273172;font:700 18px 'Plus Jakarta Sans','Fira Sans',sans-serif;letter-spacing:-.025em}.ds-card p{margin:0;color:#64748b}"
+    },
+    {
+      "name": "Booking filters",
+      "kind": "custom",
+      "description": "The existing segmented filter treatment.",
+      "html": "<div class=\"ds-segments\" aria-label=\"Lọc lịch hẹn\"><button type=\"button\" aria-pressed=\"true\">Sắp tới</button><button type=\"button\" aria-pressed=\"false\">Lịch sử</button></div>",
+      "css": ".ds-segments{display:flex;gap:4px;flex-wrap:wrap;width:fit-content;padding:5px;border:1px solid #e2e8f0;border-radius:13px;background:#fff}.ds-segments button{min-height:44px;padding:8px 16px;border:0;border-radius:9px;background:transparent;color:#64748b;font:600 13px/1.6 'DM Sans','Nunito Sans',sans-serif;cursor:pointer}.ds-segments button[aria-pressed=true]{color:#fff;background:#273172}.ds-segments button:focus-visible{outline:3px solid #49b3f4;outline-offset:4px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "A personal home for each pet",
+    "overview": "A light, warm customer workspace follows the user's supplied reference in `C:/Study/HDV/untitled`. Navy anchors clear headings and actions; sky and peach bring small, friendly accents to white surfaces.\n\nThis document applies only inside `pc-workspace-app` and `pc-workspace-dialog`. The project-root design document continues to govern its existing landing, authentication and native surfaces; staff screens also retain their own styling. The source of truth here is `src/customer-workspace.css`, together with inherited customer rules in `src/customer.css`.",
+    "keyCharacteristics": [
+      "White, softly rounded surfaces on a cool light canvas.",
+      "Plus Jakarta Sans headings and DM Sans reading text.",
+      "Compact pet portraits, factual records and clear next actions.",
+      "Quiet resting shadows with visible keyboard focus."
+    ],
+    "rules": [],
+    "dos": [
+      "Do scope this system to the authenticated customer workspace and its dialogs.",
+      "Do pair navy headings and actions with white surfaces, soft sky accents and restrained peach warmth.",
+      "Do preserve the implemented responsive stacking, visible focus and written status labels.",
+      "Do display recorded pet, appointment, health and membership data with explicit empty or loading states."
+    ],
+    "donts": [
+      "Don't extend these workspace overrides to landing, authentication, staff or native screens.",
+      "Don't turn supplied demonstration profiles, health scores or VIP labels into customer facts.",
+      "Don't add decorative entrance motion to ordinary workspace content."
+    ]
+  }
+}

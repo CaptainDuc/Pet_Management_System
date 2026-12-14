@@ -1,0 +1,22 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const source = await readFile(new URL('../mobile/src/petPresentation.js', import.meta.url), 'utf8');
+const { petAge, petGender, vaccinationSummary } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const today = new Date(2026, 10, 30);
+assert.equal(petAge('2024-11-30', today), '2 tuổi');
+assert.equal(petAge('2024-12-01', today), '1 tuổi 11 tháng');
+assert.equal(petAge('2026-10-30', today), '1 tháng');
+assert.equal(petAge('2026-11-20', today), 'Dưới 1 tháng');
+for (const date of ['', null, '2026-02-31', '2026-12-01']) assert.equal(petAge(date, today), 'Chưa có ngày sinh');
+assert.equal(petGender('Đực').icon, 'male');
+assert.equal(petGender('FEMALE').label, 'Cái');
+assert.equal(petGender('unknown'), null);
+assert.equal(vaccinationSummary(undefined, '2026-11-30').icon, 'time-outline');
+assert.equal(vaccinationSummary(null, '2026-11-30').icon, 'cloud-offline-outline');
+assert.equal(vaccinationSummary([], '2026-11-30').title, 'Chưa có hồ sơ tiêm');
+assert.equal(vaccinationSummary([{ administeredDate: '2026-12-01' }], '2026-11-30').title, 'Chưa có hồ sơ tiêm');
+assert.equal(vaccinationSummary([{ administeredDate: '2026-01-01', nextDueDate: '2026-11-30' }], '2026-11-30').tone, 'warm');
+assert.equal(vaccinationSummary([{ administeredDate: '2026-01-01', nextDueDate: '2026-12-01' }], '2026-11-30').title, 'Nhắc tiêm 01/12');
+assert.equal(vaccinationSummary([{ administeredDate: '2026-01-01' }], '2026-11-30').title, '1 lần tiêm đã ghi nhận');
+console.log('PASS: pet age boundaries, unknown gender, missing vaccination data, future records and reminder dates');

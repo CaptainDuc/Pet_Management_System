@@ -1,205 +1,119 @@
-# Pet Care Platform — Sequence Diagrams
+# Trình tự xử lý nghiệp vụ
 
-## 1. Authentication — Login Flow
+Các đường dẫn gọi từ web và ứng dụng đi qua [Gateway](api-contracts.md) với tiền tố `/api/v1`. Sơ đồ lược bớt bước chuyển tiếp này để tập trung vào những thay đổi được lưu.
 
-```mermaid
-sequenceDiagram
-    actor C as Client (Web/Mobile)
-    participant A as AuthController
-    participant AS as AuthService
-    participant US as UserService
-    participant JWT as JwtService
-    participant R as Redis
-
-    C->>A: POST /api/v1/auth/login {email, password}
-    A->>AS: authenticate(email, password)
-    AS->>US: findByEmail(email)
-    US-->>AS: User entity
-    AS->>AS: verify BCrypt password
-    AS->>JWT: generateAccessToken(user)
-    AS->>JWT: generateRefreshToken(user)
-    JWT-->>AS: accessToken, refreshToken
-    AS->>R: store refreshToken (key=userId, TTL=7d)
-    AS-->>A: AuthResponse {accessToken, refreshToken, user}
-    A-->>C: 200 OK AuthResponse
-```
-
----
-
-## 2. Create Booking Flow
+## Đăng nhập và làm mới phiên
 
 ```mermaid
 sequenceDiagram
-    actor C as Customer
-    participant BC as BookingController
-    participant BS as BookingService
-    participant SS as SchedulingService
-    participant PS as PromotionService
-    participant MQ as RabbitMQ
-    participant NS as NotificationService
-    participant LS as LoyaltyService
-
-    C->>BC: POST /api/v1/bookings {branchId, items[], scheduledAt, promoCode?}
-    BC->>BS: createBooking(request, customerId)
-    BS->>SS: checkAvailability(branchId, staffId, scheduledAt)
-    SS-->>BS: TimeSlot available
-    opt promoCode provided
-        BS->>PS: applyPromotion(promoCode, subtotal)
-        PS-->>BS: discountAmount
+    actor U as Người dùng
+    participant C as Core
+    participant D as PostgreSQL
+    U->>C: POST /auth/login
+    C->>D: Đối chiếu tài khoản và lưu bản băm mã làm mới
+    C-->>U: accessToken và refreshToken
+    U->>C: POST /auth/refresh
+    C->>D: Khóa bản ghi theo bản băm
+    alt Mã còn hiệu lực
+        C->>D: Thu hồi mã cũ và lưu mã mới
+        C-->>U: Cặp mã mới
+    else Phát hiện dùng lại mã đã thu hồi
+        C->>D: Thu hồi nhóm mã liên quan
+        C-->>U: Từ chối yêu cầu
     end
-    BS->>BS: persist Booking + BookingItems
-    BS->>SS: reserveTimeSlot(slotId, bookingId)
-    BS->>MQ: publish BookingCreatedEvent {bookingId, customerId, scheduledAt}
-    BS-->>BC: BookingResponse {bookingId, status=PENDING, total}
-    BC-->>C: 201 Created BookingResponse
-
-    MQ-->>NS: BookingCreatedEvent consumed
-    NS->>NS: send confirmation email/push
-
-    MQ-->>LS: BookingCreatedEvent consumed
-    LS->>LS: mark points as pending (awarded on completion)
 ```
 
----
-
-## 3. Payment Flow
+## Ca làm, đặt lịch và khuyến mãi
 
 ```mermaid
 sequenceDiagram
-    actor C as Customer
-    participant PC as PaymentController
-    participant PS as PaymentService
-    participant BS as BookingService
-    participant IS as InvoiceService
-    participant MQ as RabbitMQ
-    participant LS as LoyaltyService
-
-    C->>PC: POST /api/v1/payments {bookingId, method, amount}
-    PC->>PS: initiatePayment(bookingId, method, amount)
-    PS->>BS: getBooking(bookingId) -- validate CONFIRMED status
-    BS-->>PS: Booking entity
-    PS->>PS: persist Payment {status=PENDING}
-    note over PS: For CASH: immediate completion<br/>For CARD: gateway call (stub)
-    PS->>PS: update Payment {status=COMPLETED}
-    PS->>MQ: publish PaymentCompletedEvent {bookingId, paymentId, amount}
-    PS-->>PC: PaymentResponse {paymentId, status, amount}
-    PC-->>C: 200 OK PaymentResponse
-
-    MQ-->>IS: PaymentCompletedEvent consumed
-    IS->>IS: generate Invoice + InvoiceItems
-    IS->>IS: assign invoice_number
-
-    MQ-->>BS: PaymentCompletedEvent consumed
-    BS->>BS: update Booking {status=CONFIRMED}
-
-    MQ-->>LS: PaymentCompletedEvent consumed
-    LS->>LS: award loyalty points to customer
+    actor M as Chủ cơ sở
+    actor U as Khách hàng
+    participant C as Core
+    participant D as PostgreSQL
+    M->>C: POST /schedules
+    C->>D: Tạo ca và các ô giờ trong giờ làm
+    U->>C: GET /schedules/slots/available
+    C-->>U: Giờ còn đủ thời lượng và nhân sự
+    opt Có mã khuyến mãi
+        U->>C: POST /promotions/validate
+        C-->>U: Kết quả tạm tính
+    end
+    U->>C: POST /bookings
+    C->>D: Kiểm tra chủ hồ sơ, dịch vụ, giá, ưu đãi và khóa ô giờ
+    alt Đủ chỗ
+        C->>D: Lưu lịch, dịch vụ, các ô đã giữ, ưu đãi và sự kiện
+        C-->>U: Mã lịch và tổng tiền
+    else Giờ vừa được đặt
+        C-->>U: Yêu cầu chọn lại giờ
+    end
 ```
 
----
-
-## 4. Booking Completion & Review Flow
+## Tiếp đón và ghi nhận chăm sóc
 
 ```mermaid
 sequenceDiagram
-    actor S as Staff
-    participant BC as BookingController
-    participant BS as BookingService
-    participant MQ as RabbitMQ
-    actor C as Customer
-    participant RC as ReviewController
-    participant RS as ReviewService
-
-    S->>BC: PATCH /api/v1/bookings/{id}/complete
-    BC->>BS: completeBooking(bookingId, staffId)
-    BS->>BS: update Booking {status=COMPLETED}
-    BS->>MQ: publish BookingCompletedEvent
-    BS-->>BC: BookingResponse {status=COMPLETED}
-    BC-->>S: 200 OK
-
-    MQ-->>C: Push notification "Service completed! Leave a review"
-
-    C->>RC: POST /api/v1/reviews {bookingId, rating, comment}
-    RC->>RS: createReview(request, customerId)
-    RS->>RS: validate booking belongs to customer & COMPLETED
-    RS->>RS: persist Review
-    RS-->>RC: ReviewResponse
-    RC-->>C: 201 Created
+    actor T as Lễ tân
+    actor V as Người phụ trách
+    participant C as Core
+    actor U as Khách hàng
+    T->>C: Xác nhận lịch và tiếp đón từng dịch vụ
+    V->>C: Xem lịch được giao và lần chăm sóc trước
+    V->>C: Bắt đầu khi đến giờ
+    C->>C: Kiểm tra phân công và tiếp đón
+    V->>C: Hoàn tất và ghi lưu ý
+    C->>C: Cập nhật trạng thái chung theo từng dịch vụ
+    U->>C: GET /pets/{id}/care-history
+    C-->>U: Lịch sử đã hoàn tất của bé
 ```
 
----
-
-## 5. AI Chat (RAG) Flow
+## Chuyển khoản và thông báo
 
 ```mermaid
 sequenceDiagram
-    actor C as Customer
-    participant AC as AIController (Backend)
-    participant AS as AIService (Backend)
-    participant AG as ai-agent (FastAPI :8001)
-    participant RAG as ai-rag (FastAPI :8002)
-    participant PG as PostgreSQL (pgvector)
-    participant LLM as LLM API (OpenAI stub)
-
-    C->>AC: POST /api/v1/ai/chat {conversationId, message}
-    AC->>AS: chat(conversationId, message, userId)
-    AS->>AS: persist AIMessage {role=USER}
-    AS->>AG: POST /chat {history, message}
-    AG->>RAG: POST /retrieve {query}
-    RAG->>PG: SELECT embedding similarity (pgvector)
-    PG-->>RAG: relevant document chunks
-    RAG-->>AG: context documents
-    AG->>LLM: prompt = system + context + history + message
-    LLM-->>AG: assistant response
-    AG-->>AS: {response, sources}
-    AS->>AS: persist AIMessage {role=ASSISTANT}
-    AS-->>AC: AIMessageResponse
-    AC-->>C: 200 OK {message, sources}
+    actor U as Khách hàng
+    participant P as Thanh toán
+    participant C as Core
+    participant S as SePay
+    participant Q as RabbitMQ
+    participant N as Thông báo
+    U->>P: POST /payments/create
+    P->>C: Tra khoản phải thu và chủ sở hữu
+    P-->>U: Mã đơn và thông tin VietQR
+    S->>P: POST /webhooks/sepay
+    P->>P: Xác thực và đối chiếu mã giao dịch
+    opt Có khoản thu mới hợp lệ
+        P->>Q: Phát sự kiện từ bảng chờ gửi
+        Q->>C: Cập nhật tổng đã nhận
+        C->>Q: Phát sự kiện nghiệp vụ
+        Q->>N: Lưu thông báo
+    end
+    U->>P: GET /orders/{orderCode}/status
+    P-->>U: Trạng thái đơn thanh toán
 ```
 
----
+Trường hợp chuyển thiếu, chuyển dư, hủy sau khi trả và hoàn tiền được mô tả trong [hướng dẫn đối soát](payments.md). [Đơn sản phẩm](pet-shop.md) có trạng thái riêng.
 
-## 6. Inventory Low Stock Alert Flow
+## Hội thoại đặt lịch
 
 ```mermaid
 sequenceDiagram
-    participant IS as InventoryService
-    participant MQ as RabbitMQ
-    participant NS as NotificationService
-    participant ES as EmailService
-    actor A as Admin
-
-    note over IS: Stock consumption triggers check
-    IS->>IS: updateStock(itemId, -quantity)
-    IS->>IS: check quantity_on_hand <= reorder_threshold
-    IS->>MQ: publish InventoryLowStockEvent {itemId, branchId, currentQty, threshold}
-    
-    MQ-->>NS: InventoryLowStockEvent consumed
-    NS->>NS: find branch admins
-    NS->>ES: send low stock email to admins
-    NS->>NS: persist Notification for each admin
-    ES-->>A: Email "Low stock alert: {item} at {branch}"
-```
-
----
-
-## 7. Staff Schedule & Slot Management
-
-```mermaid
-sequenceDiagram
-    actor A as Admin
-    participant SC as SchedulingController
-    participant SS as SchedulingService
-    participant StaffS as StaffService
-
-    A->>SC: POST /api/v1/schedules {staffId, branchId, workDate, startTime, endTime}
-    SC->>SS: createSchedule(request)
-    SS->>StaffS: validateStaffExists(staffId)
-    SS->>SS: check no overlapping schedule
-    SS->>SS: persist Schedule
-    SS->>SS: generate TimeSlots (30-min intervals)
-    SS-->>SC: ScheduleResponse {scheduleId, slots[]}
-    SC-->>A: 201 Created
-
-    note over SS: Slots auto-available = true on creation<br/>BookingService sets available = false on reservation
+    actor U as Khách hàng
+    participant C as Core
+    participant A as Agent
+    participant R as Dịch vụ gợi ý hoặc RAG
+    U->>C: POST /ai/booking-chat
+    opt Cần mô hình chọn công cụ
+        C->>A: POST /step
+        A-->>C: Đề nghị gọi công cụ
+    end
+    opt Cần xếp hạng hoặc tài liệu
+        C->>R: Gửi đặc trưng hoặc câu hỏi
+        R-->>C: Phương án hoặc câu trả lời có nguồn
+    end
+    C->>C: Kiểm tra hồ sơ, danh mục và giờ trống
+    C-->>U: Hiển thị bản nháp khi đủ thông tin
+    U->>C: Xác nhận bản nháp
+    C->>C: Kiểm tra phiên bản, giá, giờ và chống tạo trùng
+    C-->>U: Trả mã lịch hoặc yêu cầu chọn lại
 ```

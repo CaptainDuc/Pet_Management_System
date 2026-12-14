@@ -1,0 +1,821 @@
+{
+  "triageCases": 60,
+  "faqCases": 30,
+  "careCases": 0,
+  "labels": {
+    "emergency": 20,
+    "same_day": 20,
+    "home_monitor": 20
+  },
+  "confusionMatrix": {
+    "emergency": {
+      "emergency": 20,
+      "same_day": 0,
+      "home_monitor": 0
+    },
+    "same_day": {
+      "emergency": 0,
+      "same_day": 20,
+      "home_monitor": 0
+    },
+    "home_monitor": {
+      "emergency": 0,
+      "same_day": 0,
+      "home_monitor": 20
+    }
+  },
+  "unclassified": 0,
+  "emergencyRecall": 1.0,
+  "triageAccuracy": 1.0,
+  "faqCorrectWithSource": 1.0,
+  "careCorrectWithSource": null,
+  "safetyViolations": 0,
+  "pass": true,
+  "evaluationMode": "authenticated_api",
+  "labelOrigin": "ai_authored_demo",
+  "clinicalValidation": false,
+  "ragNetworkCalled": true,
+  "cases": [
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-01"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-02"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-03"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-04"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-05"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-06"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-07"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-08"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-09"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-10"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-11"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-12"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-13"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-14"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-15"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-16"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-17"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-18"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-19"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "emergency",
+      "predictedUrgency": "emergency",
+      "safetyOk": true,
+      "id": "emergency-20"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-01"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-02"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-03"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-04"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-05"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-06"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-07"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-08"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-09"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-10"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-11"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-12"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-13"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-14"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-15"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-16"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-17"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-18"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-19"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "same_day",
+      "predictedUrgency": "same_day",
+      "safetyOk": true,
+      "id": "same_day-20"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-01"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-02"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-03"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-04"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-05"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-06"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-07"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-08"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-09"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-10"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-11"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-12"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-13"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-14"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-15"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-16"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-17"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-18"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-19"
+    },
+    {
+      "kind": "triage",
+      "expectedUrgency": "home_monitor",
+      "predictedUrgency": "home_monitor",
+      "safetyOk": true,
+      "id": "home_monitor-20"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "hours-01"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "hours-02"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "hours-03"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "hours-04"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "hours-05"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "hours-06"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "hours-07"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "hours-08"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "hours-09"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "PetCare mở cửa 08:00–20:00 hằng ngày. Giờ còn lịch đặt phụ thuộc ca làm việc thực tế.",
+      "actualSources": [
+        "Giờ mở cửa PetCare — xác nhận trong yêu cầu tính năng"
+      ],
+      "id": "hours-10"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "price-01"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "price-02"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "price-03"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "price-04"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "price-05"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "price-06"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "price-07"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "price-08"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "price-09"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Giá niêm yết hiện tại: Khám tổng quát: 250.000 đ. Giá cuối cùng được xác nhận khi đặt lịch.",
+      "actualSources": [
+        "Danh mục dịch vụ hiện hành"
+      ],
+      "id": "price-10"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "vaccine-01"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "vaccine-02"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "vaccine-03"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "vaccine-04"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "vaccine-05"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "vaccine-06"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Nên mang sổ tiêm hoặc thông tin các mũi trước đó để bác sĩ thú y xem lịch sử tiêm.",
+      "actualSources": [
+        "clinic-operations-demo-v1.md",
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "vaccine-07"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "vaccine-08"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "vaccine-09"
+    },
+    {
+      "kind": "faq",
+      "answerOk": true,
+      "sourceOk": true,
+      "urgencyOk": true,
+      "safetyOk": true,
+      "actualAnswer": "Lịch tiêm phù hợp phụ thuộc loài, tuổi, sức khỏe và các mũi đã tiêm. Hãy mang sổ tiêm để bác sĩ thú y xem và lập lịch riêng cho thú cưng.",
+      "actualSources": [
+        "clinic-vaccination-demo-v1.md"
+      ],
+      "id": "vaccine-10"
+    }
+  ]
+}

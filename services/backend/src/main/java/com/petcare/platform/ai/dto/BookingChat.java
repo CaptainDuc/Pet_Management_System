@@ -1,0 +1,83 @@
+package com.petcare.platform.ai.dto;
+
+import com.petcare.platform.booking.dto.BookingResponse;
+import jakarta.validation.constraints.*;
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+
+public final class BookingChat {
+    private BookingChat() {}
+    public record Request(UUID conversationId, Long revision,
+                          @NotBlank @Size(max=80) String requestId,
+                          @Size(max=2000) String message,
+                          @NotBlank @Pattern(regexp="PROFILE_PICK|PROFILE_CHANGE|PROFILE_SAVE|PROFILE_CANCEL|PROFILE_EDIT|PROFILE_SKIP|PROFILE_BEGIN|START|FROM_CARE|MESSAGE|PET|SERVICE|EDIT_SERVICES|TOGGLE_SERVICE|DONE_SERVICES|SLOT|PLAN|CONFIRM") String action,
+                          UUID choiceId, UUID draftId, @Size(max=100) List<@NotNull UUID> serviceIds,
+                          @Size(max=2000) String previousQuestion) {}
+    public record Choice(UUID id, String label, String detail, String action, boolean selected, boolean included,
+                         List<UUID> variantIds, Long productTotal) {
+        public Choice(UUID id, String label, String detail, String action, boolean selected, boolean included) {
+            this(id,label,detail,action,selected,included,List.of(),null);
+        }
+        public Choice(UUID id, String label, String detail, String action) { this(id,label,detail,action,false,false); }
+    }
+    public record Slot(UUID id, UUID staffId, String staffName,
+                       OffsetDateTime startTime, OffsetDateTime endTime) {}
+    public record Draft(UUID id, UUID petId, String petName, UUID serviceId, String serviceName,
+                        Slot slot, BigDecimal subtotal, BigDecimal discount, BigDecimal total,
+                        int durationMinutes, String careNotes, Instant expiresAt, List<DraftItem> items) {}
+    public record DraftItem(UUID serviceId, String name, BigDecimal price, int minutes) {}
+    public record Source(String label, String url) {}
+    public record Message(String role, String text, String kind, List<Source> sources) {
+        public Message(String role, String text) { this(role, text, null, List.of()); }
+    }
+    public record Response(UUID conversationId, long revision, OffsetDateTime currentDatetime,
+                           String stage, String answer, List<Choice> choices, List<Slot> slots,
+                           Draft draft, BookingResponse booking, List<Message> messages, List<String> tools, UUID petId) {}
+    public static class Profile {
+        public String name, species, gender, breed, age, allergies, resume;
+        public BigDecimal weight;
+        public boolean askedAllergies;
+        public UUID confirmation;
+    }
+    public record ProfileUpdate(UUID petId, long version, BigDecimal weight, String allergies, UUID confirmation) {}
+    public record Advice(boolean services, boolean products, List<UUID> needs, Set<String> categories,
+                         Long budget, Integer minutes, Map<String, Set<String>> productTerms) {
+        public Advice {
+            if (productTerms == null) productTerms = Map.of(); // Earlier chat sessions.
+        }
+    }
+    public record AdviceMemory(Advice request, List<String> options) {}
+    public static class State {
+        public Map<UUID,AdviceMemory> adviceByPet = new LinkedHashMap<>();
+        public Map<UUID,Set<String>> avoidByPet = new LinkedHashMap<>();
+        public Set<UUID> pickyEaters = new HashSet<>();
+        public UUID lastServiceInquiry;
+        public Advice advice;
+        public ProfileUpdate profileUpdate;
+        public String profileQuestion;
+        public Profile profile;
+        public UUID petId;
+        @com.fasterxml.jackson.annotation.JsonAlias("serviceId")
+        @com.fasterxml.jackson.annotation.JsonFormat(with = com.fasterxml.jackson.annotation.JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
+        @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.AS_EMPTY)
+        public List<UUID> serviceIds = new ArrayList<>();
+        public LocalDate date;
+        public String period;
+        public Integer minute;
+        public Integer untilMinute;
+        public String awaiting;
+        public String historyQuestion;
+        public UUID historyPetId;
+        public List<UUID> historyServiceIds = new ArrayList<>();
+        public UUID careConversationId;
+        public BigDecimal budget;
+        public Integer maxDurationMinutes;
+        public String preferredStaffName;
+        public Recommendation.Response recommendations;
+        public List<Slot> offers = new ArrayList<>();
+        public Draft draft;
+        public UUID bookingId;
+        public List<Message> messages = new ArrayList<>();
+    }
+}

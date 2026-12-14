@@ -1,0 +1,62 @@
+# Thử đặt lịch bằng dữ liệu DEMO
+
+Web cần có dịch vụ, người phụ trách và giờ làm việc trước khi nhận đặt lịch. Trên một
+database mới, dùng script DEMO bên dưới để tạo dữ liệu thử; trên database đã
+có lịch trống thì không cần chạy lại. Xem [danh mục và hướng dẫn chăm sóc](care-services.md).
+
+## Lần đầu trên máy local
+
+Mở Docker Desktop, mở PowerShell trong thư mục dự án và chạy:
+
+```powershell
+docker compose up -d --wait --wait-timeout 180
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-booking-demo.ps1 -Bootstrap
+```
+
+Lệnh cuối tạo tài khoản quản trị DEMO mới, hồ sơ nhân viên DEMO và ca từ 08:00
+đến 16:30 vào hai ngày sau ngày chạy. Script dùng một dịch vụ 30 phút đang có
+trong danh mục, ưu tiên dịch vụ nhân viên đã có kỹ năng; không tạo thêm dịch vụ
+DEMO. Có thể chỉ định dịch vụ bằng `-ServiceId ID_DICH_VU_HIEN_CO`. Nếu danh mục
+chưa có dịch vụ phù hợp, tạo dịch vụ trong phần quản lý trước. Script chỉ dùng
+với Docker local, không đổi mật khẩu, quyền hoặc ca đang có của tài khoản khác.
+
+Khi được hỏi, nhập email thử chưa đăng ký mà bạn nhận được thư, rồi đặt mật khẩu
+DEMO từ 8 ký tự trở lên. Mật khẩu không hiển thị. Nhập mã xác nhận gửi về email
+để hoàn tất tạo tài khoản; SMTP Gmail cần được cấu hình trong `.env`.
+Cuối lệnh, ghi lại email quản trị DEMO và ngày đặt lịch được in ra; dùng email
+này cùng mật khẩu vừa nhập nếu muốn thử giao diện quản trị/khuyến mãi.
+Không chạy lại `-Bootstrap` nếu chỉ muốn dùng lại dữ liệu; mỗi lần bootstrap
+tạo tài khoản và hồ sơ nhân viên DEMO riêng.
+
+Sau đó:
+
+1. Mở `http://localhost:3000`, dùng tài khoản **khách hàng** riêng. Có thể đăng ký
+   mới trên web nếu chưa có; không dùng tài khoản quản trị DEMO làm khách hàng.
+2. Vào **Bảng điều khiển → Thú cưng của tôi → Thêm thú cưng**, điền tên và lưu.
+3. Nhấn **Đặt lịch**, chọn đúng tên dịch vụ được script in ra.
+4. Chọn đúng ngày được script in ra, rồi chọn một giờ trống.
+5. Kiểm tra tổng tiền theo dịch vụ đã chọn, ghi chú và xác nhận.
+6. Mở **Lịch hẹn** để xem kết quả. Có thể hủy lịch thử chưa thanh toán theo
+   thời hạn hủy của studio. Không cần chuyển tiền thật để thử đặt lịch.
+
+## Những lần sau
+
+Dùng tài khoản quản trị đã tạo để bổ sung ngày thử khác, ví dụ:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-booking-demo.ps1 -Email EMAIL_QUAN_TRI_DEMO -Date ((Get-Date).AddDays(2).ToString("yyyy-MM-dd"))
+```
+
+Lệnh chọn ngày cách hiện tại hai ngày. Script hỏi mật khẩu. Nếu cần
+chọn nhân viên cụ thể, thêm `-StaffId ID_NHAN_VIEN` (ID được in ở lần chạy đầu).
+Script dùng lại dịch vụ trong danh mục, không thay ca hoặc kỹ năng đã gán.
+
+## Ảnh thú cưng
+
+Trong form thêm/sửa thú cưng, kéo một file từ thư mục trên máy vào vùng **Ảnh
+của bé**, hoặc nhấn vùng đó để chọn file. Xem trước rồi nhấn **Lưu hồ sơ**.
+JPG/PNG/WebP tối đa 5 MB; ảnh được thu nhỏ tối đa 640 px để làm ảnh hồ sơ.
+**Bỏ ảnh đang chọn** chỉ có hiệu lực sau khi lưu. **Để sau** bỏ các thay đổi
+chưa lưu. Đường dẫn ảnh HTTP/HTTPS vẫn dùng được trong mục mở rộng.
+
+Ảnh lưu trong database cùng hồ sơ, không phụ thuộc thư mục tạm của container.
