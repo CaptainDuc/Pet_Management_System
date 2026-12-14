@@ -32,8 +32,6 @@ docker compose up -d --build --wait
 docker compose ps
 ```
 
-Trên Windows, có thể chạy `.\start.ps1` từ gốc dự án. [Script PowerShell](start.ps1) kiểm tra Docker, tạo `.env` nếu thiếu và khởi động các dịch vụ. Không cần cấu hình lại WSL.
-
 | Địa chỉ cục bộ | Công dụng |
 |---|---|
 | [PetCare Studio](http://localhost:3000/) | Trang chủ, danh mục, bảng giá và đăng nhập |
