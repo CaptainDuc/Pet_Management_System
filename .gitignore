@@ -35,7 +35,7 @@ Thumbs.db
 *.log
 logs/
 
-/.github/*.bak
+/.github
 
 web/dist/
 .vite/
