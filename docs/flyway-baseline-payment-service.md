@@ -22,7 +22,9 @@ python scripts/normalize-payment-history.py
 python scripts/normalize-payment-history.py --apply
 ```
 
-Công cụ sao lưu bằng `pg_dump` vào `.local-backups/` trước khi sửa. Nếu sao lưu thất bại, lịch sử giữ nguyên. Công cụ khóa bảng lịch sử, đối chiếu cấu trúc, ghi lại V2 và V3 đã hiện diện, khôi phục khả năng để trống `payment_id` và giá trị mặc định của `transaction_type`, `provider`, `idempotency_key`. Kiểm tra số dòng nghiệp vụ trước và sau. Giữ bản sao lưu đến khi xác minh xong.
+Khi dùng `--apply` với lịch sử V1 và V4 cũ đã biết, công cụ tự tạo `.local-backups/` nếu thiếu và chạy `pg_dump` trước khi sửa. Nếu sao lưu thất bại, lịch sử giữ nguyên. PostgreSQL lưu dữ liệu đang dùng trong volume Docker riêng. Các bản sao cục bộ nằm ngoài Git, nên giữ chúng đến khi xác minh xong.
+
+Công cụ khóa bảng lịch sử, đối chiếu cấu trúc, ghi lại V2 và V3 đã hiện diện, khôi phục khả năng để trống `payment_id` và giá trị mặc định của `transaction_type`, `provider`, `idempotency_key`. Kiểm tra số dòng nghiệp vụ trước và sau.
 
 Khởi động lại dịch vụ để Flyway xác thực và chạy các phiên bản còn thiếu. `repair` không đánh dấu các phiên bản chưa chạy là đã thực hiện.
 

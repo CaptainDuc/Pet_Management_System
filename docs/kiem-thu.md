@@ -2,19 +2,22 @@
 
 Bộ chạy [run_checks.py](../scripts/run_checks.py) kiểm tra hệ thống Docker trên máy cục bộ, mã nguồn và năm vai trò. Các bài ghi dữ liệu nghiệp vụ Java chạy trong Testcontainers. Kịch bản trình duyệt dùng tài khoản kiểm thử trên Docker, có đăng nhập, đăng xuất và tải dữ liệu. Các thao tác đặt nhiều dịch vụ trong trình duyệt dùng phản hồi mô phỏng.
 
-## Kết quả chạy cục bộ ngày 13/12/2026
+## Kết quả chạy cục bộ ngày 14/12/2026
 
 | Hạng mục | Kết quả |
 |---|---|
-| Hạ tầng và API | Đạt 54/54 phép kiểm tra trên hệ thống gồm 13 thành phần Docker. Kho RAG có 610 tài liệu, cấu hình tạo véc-tơ khớp với chỉ mục. |
-| Java | Đạt 323 ca, gồm 285 ca Core, 19 ca thanh toán, 15 ca thông báo và 4 ca AI chạy riêng. Gateway dựng thành công và được kiểm tra qua HTTP. |
-| AI trực tiếp | Đạt 3 ca Agent về tra lịch sử, lập nháp đặt lịch, gợi ý theo ngân sách và truy xuất kiến thức. Đạt thêm 1 ca RAG về bảo quản thức ăn và dẫn nguồn. |
+| Hạ tầng và API | Đạt 54/54 phép kiểm tra trên 13 thành phần Docker sau khi dựng lại web, Core và thanh toán. Kho RAG có dữ liệu và cấu hình tạo véc-tơ khớp với chỉ mục. |
+| Java | Đạt 323 ca gồm 289 ca Core, 19 ca thanh toán và 15 ca thông báo. Gateway dựng thành công và được kiểm tra qua HTTP. |
+| AI trực tiếp | Bỏ qua 4 ca gọi nhà cung cấp bên ngoài trong lần chạy mặc định. Các ca này không tính vào số ca Java đạt. |
 | Python | Đạt 19 ca Agent, 13 ca RAG, 19 ca gợi ý và 5 ca công cụ. |
-| Web | Đạt 16 ca tự động. Dựng Vite thành công, có cảnh báo một gói JavaScript 525,72 kB sau rút gọn. Trang chủ, đặt nhiều dịch vụ và 35 mục của 5 vai trò đạt ở hai độ rộng. |
-| Di động | Xuất thành công gói Expo cho Android, iOS và web. Đạt 3 kịch bản trên trình giả lập Android với hồ sơ Mun. Quay lại từ màn hình xác nhận vẫn giữ đúng giờ. Chưa chạy ứng dụng trên iOS hoặc thiết bị thật. |
+| Web | Đạt 16 ca tự động. Dựng Vite thành công, có cảnh báo một gói JavaScript 522,69 kB sau rút gọn. Kiểm tra trên trình duyệt đạt với đăng nhập, trang chủ, đặt nhiều dịch vụ và 35 mục của 5 vai trò ở hai độ rộng. |
+| Di động | Xuất thành công gói Expo cho Android, iOS và web khi không có thư mục `mobile/android`. Đạt kiểm tra phân nhóm lịch, hiển thị hồ sơ, phiên đăng nhập và loài thú cưng. |
+| Expo Go trên Android | Đạt 3 kịch bản với tài khoản mẫu 08 và hồ sơ Mun. Kiểm tra hồ sơ, thông báo, lối tắt chọn dịch vụ và nhãn trợ năng bước 1. Quay lại từ xác nhận vẫn giữ đúng giờ. Bài thử dừng trước khi tạo lịch. |
 | Dữ liệu mô phỏng | Cả 8 khách đăng nhập được và có đúng một vai trò. Hai hồ sơ chưa từng sử dụng dịch vụ có điểm lịch sử 0. Sáu hồ sơ còn lại có 10 điểm cho dịch vụ gần nhất. Mỗi hồ sơ nhận 3 phương án sản phẩm trong mức 300.000 đồng. |
 
-Bốn ca AI đã nằm trong tổng số ca Java. Thư và sự kiện thanh toán dùng dữ liệu mô phỏng. Lượt thử Android dừng ở bước xem lại để giữ nguyên lịch trống.
+Máy giả lập `PetCare_Booking_QA` chạy Expo Go với SDK 58. Đăng nhập qua `10.0.2.2:8000` hết thời gian chờ. Cả ba kịch bản đã dùng [chuyển tiếp cổng qua ADB](mobile-qa.md#android-emulator). Chưa kiểm tra trên điện thoại thật hoặc trình giả lập iOS.
+
+Thư và sự kiện thanh toán dùng dữ liệu mô phỏng. Lần kiểm tra riêng ngày 13/12/2026 ghi nhận 4 ca AI trực tiếp đều đạt.
 
 ## Chuẩn bị trên Windows
 
@@ -25,20 +28,22 @@ Bốn ca AI đã nằm trong tổng số ca Java. Thư và sự kiện thanh to�
 
 ## Chạy và đọc kết quả
 
-Trong PowerShell ở gốc dự án, dùng Python đã cài hoặc thay `python` bằng `.\.venv\Scripts\python.exe` nếu máy có môi trường ảo.
+Trong PowerShell ở gốc dự án, chạy lệnh sau. Nếu máy dùng môi trường ảo, thay `py -3.11` bằng `.\.venv\Scripts\python.exe`.
 
 ```powershell
 $env:PYTHONUTF8 = '1'
-python scripts/run_checks.py
+py -3.11 scripts/run_checks.py
 ```
 
-Mỗi nhóm ghi nhật ký vào `logs/kiem-thu/`, lần chạy mới thay nhật ký cùng tên. Mã thoát khác 0 nếu có nhóm lỗi. Chạy lại một nhóm bằng `--group services`, `--group clients`, `--group browser` hoặc `--group java`. Các phép thử với nhà cung cấp mô hình bên ngoài được tách riêng. Chạy `python scripts/run_checks.py --live-ai` để kiểm tra cả bốn ca cần dịch vụ thật. Chế độ này mở cổng tạm trên 127.0.0.1, gửi tình huống giả lập qua nhà cung cấp đã cấu hình, dùng hạn mức API và dừng các container tạm sau khi chạy. Xem [kiểm thử Agent](booking-agent.md).
+Mỗi nhóm ghi nhật ký vào `logs/kiem-thu/`, lần chạy mới thay nhật ký cùng tên. Mã thoát khác 0 nếu có nhóm lỗi. Chạy lại một nhóm bằng `--group services`, `--group clients`, `--group browser` hoặc `--group java`. Có thể dọn `web/dist/`, `mobile/.expo-export/` và `target/` của từng dịch vụ sau khi đọc kết quả. Lần dựng tiếp theo sẽ tạo lại các thư mục này.
+
+Để chạy thêm bốn ca gọi nhà cung cấp mô hình bên ngoài, dùng `py -3.11 scripts/run_checks.py --group java --live-ai`. Chế độ này mở cổng tạm trên 127.0.0.1, gửi tình huống giả lập qua nhà cung cấp đã cấu hình, dùng hạn mức API và dừng các container tạm sau khi chạy. Xem [kiểm thử Agent](booking-agent.md).
 
 | Nhóm | Phạm vi và tiêu chí đạt |
 |---|---|
 | `services` | Kiểm tra 13 thành phần Docker, trạng thái Spring, đường dẫn Gateway, OpenAPI, CORS, quyền truy cập ẩn danh, cấu hình AI và chỉ mục RAG. Chạy kiểm thử Python của Agent, RAG, gợi ý và các công cụ đánh giá. Nếu có tệp tài khoản AI, kiểm tra thêm tám hồ sơ mô phỏng. |
 | `clients` | Chạy các tệp `*.test.js` của web, kiểm tra phân nhóm lịch, hồ sơ, phiên đăng nhập, loài và dựng web. Expo xuất gói JavaScript cho Android, iOS và web. Việc xuất gói chưa xác nhận ứng dụng chạy trên thiết bị. |
-| `browser` | Mở hồ sơ trình duyệt tạm, kiểm tra đăng nhập, điều hướng, quyền và đăng xuất ở 1440 và 390 px. Kiểm tra trang chủ, chọn dịch vụ lẻ và gói, thay đổi khuyến mãi và xử lý giờ vừa bị đặt. |
+| `browser` | Kiểm tra khách mở trợ lý được chuyển tới `/login?next=ai-chat`, thông báo sai mật khẩu và trang chủ trên web Docker. Kiểm tra đăng nhập, điều hướng, quyền và đăng xuất ở 1440 và 390 px. Luồng đặt nhiều dịch vụ dùng Vite ở cổng 3002 với dữ liệu mô phỏng. |
 | `java` | Chạy Maven cho Core, thanh toán, thông báo và Gateway. Kiểm tra đăng ký, mã xác nhận, phân quyền, ca làm, đặt đồng thời, thu tiền, cửa hàng, điểm, đánh giá, nhắc lịch và hội thoại. Gateway được kiểm tra qua các yêu cầu HTTP trong nhóm `services`. |
 
 Nếu Docker mới từ chối phiên bản API của Testcontainers, có thể đặt `$env:JAVA_TOOL_OPTIONS='-Dapi.version=1.44 -Dfile.encoding=UTF-8'` trong phiên PowerShell đang chạy. Đọc nguyên nhân đầu tiên trong nhật ký. Không xóa vùng lưu dữ liệu để xử lý lỗi kiểm thử.
@@ -70,9 +75,9 @@ Các luồng ghi dữ liệu được kiểm tra theo từng lớp và nhóm tí
 [seed_ai_customers.py](../scripts/seed_ai_customers.py) dùng PostgreSQL của `backend-postgres` qua Docker Compose trên máy cục bộ. Chỉ chạy ở môi trường phát triển. Thử trước khi ghi bằng lệnh đầu, dùng lệnh thứ hai một lần trên cơ sở dữ liệu chưa có bộ mẫu. Nếu đã tạo, chỉ chạy lệnh cuối.
 
 ```powershell
-python scripts/seed_ai_customers.py
-python scripts/seed_ai_customers.py --apply
-python scripts/seed_ai_customers.py --verify
+py -3.11 scripts/seed_ai_customers.py
+py -3.11 scripts/seed_ai_customers.py --apply
+py -3.11 scripts/seed_ai_customers.py --verify
 ```
 
 Tám tài khoản có địa chỉ từ `ai.demo.01@petcare.invalid` đến `ai.demo.08@petcare.invalid`. Mật khẩu ngẫu nhiên lưu trong `TAI_KHOAN_KIEM_THU_AI.local.txt` ngoài Git. Công cụ dùng `pgcrypto` để băm mật khẩu, gán duy nhất quyền `CUSTOMER` và không gửi email. Trùng email hoặc thiếu dữ liệu bắt buộc làm hủy giao dịch. Công cụ từ chối ghi đè tệp đăng nhập hiện có.

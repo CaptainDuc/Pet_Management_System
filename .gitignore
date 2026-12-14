@@ -38,6 +38,8 @@ logs/
 /.github/*.bak
 
 web/dist/
+.vite/
+/mobile/android/
 /mobile/.expo-export/
 /mobile/.expo/
 .agents

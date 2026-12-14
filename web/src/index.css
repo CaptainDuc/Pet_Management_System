@@ -46,53 +46,8 @@ body {
   --duration-fast: 150ms;
   --duration-normal: 250ms;
   --duration-entrance: 500ms;
-  --duration-ripple: 650ms;
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-ripple: cubic-bezier(0.1, 0.8, 0.25, 1);
-}
-
-.auth-background {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  height: 100dvh;
-  background-color: #070B14;
-  background-image: url("/husky-bg.png");
-  background-size: cover;
-  background-position: left center;
-  background-repeat: no-repeat;
-  z-index: 1;
-}
-
-.water-ripple {
-  position: fixed;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  pointer-events: none;
-  transform: translate(-50%, -50%) scale(0.2);
-  border: 2px solid rgba(255, 255, 255, 0.9);
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.35) 0%, rgba(56, 189, 248, 0.15) 50%, transparent 75%);
-  box-shadow: 0 0 16px rgba(255, 255, 255, 0.8), inset 0 0 8px rgba(56, 189, 248, 0.4);
-  animation: waterRippleExpand var(--duration-ripple) var(--ease-ripple) forwards;
-  will-change: transform, opacity;
-  z-index: 4;
-}
-
-@keyframes waterRippleExpand {
-  0% {
-    transform: translate(-50%, -50%) scale(0.2);
-    opacity: 0.85;
-  }
-  45% {
-    opacity: 0.55;
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1.25);
-    opacity: 0;
-  }
 }
 
 @keyframes formEntrance {
@@ -150,8 +105,5 @@ body {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-  .water-ripple {
-    display: none !important;
   }
 }

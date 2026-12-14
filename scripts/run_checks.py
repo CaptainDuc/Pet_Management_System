@@ -96,6 +96,7 @@ def browser():
                 time.sleep(0.2)
             port, endpoint = portfile.read_text().splitlines()[:2]
             env = dict(os.environ, PETCARE_CDP_PORT=port)
+            run("dang-nhap", ["node", "scripts/check-web-login.mjs"], env=env, timeout=120)
             run("vai-tro", ["node", "scripts/check-workspaces.mjs"], env=env, timeout=240)
             run("trang-chu", ["node", "scripts/check-landing-actions.mjs"], env=env, timeout=240)
             vite = subprocess.Popen(["node", "node_modules/vite/bin/vite.js", "--host", "127.0.0.1",

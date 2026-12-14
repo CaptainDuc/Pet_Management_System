@@ -1,4 +1,4 @@
-// Requires a dedicated headless browser listening on localhost:9222.
+// Requires a dedicated browser on PETCARE_CDP_PORT (default 9222).
 // Creates one clearly named test account when --register is supplied.
 // Registration/reset tests require PETCARE_TEST_EMAIL and interactively entered Gmail codes.
 import assert from 'node:assert/strict';
@@ -8,41 +8,20 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
-// sessionStorage shim for test harness - app uses sessionStorage for BookingChat
-// Polyfill sessionStorage in the browser context via CDP
-async function installSessionStorageShim() {
-  await cdp('Page.addScriptToEvaluateOnNewDocument', {
-    source: `
-      if (typeof window.sessionStorage === 'undefined') {
-        const sessionStore = {};
-        window.sessionStorage = {
-          getItem: (key) => sessionStore[key] ?? null,
-          setItem: (key, value) => { sessionStore[key] = String(value); },
-          removeItem: (key) => { delete sessionStore[key]; },
-          clear: () => { Object.keys(sessionStore).forEach(k => delete sessionStore[k]); },
-          get length() { return Object.keys(sessionStore).length; },
-          key: (index) => Object.keys(sessionStore)[index] ?? null,
-        };
-      }
-    `
-  });
-}
-
 const base = process.argv.find(arg => /^https?:/.test(arg)) || 'http://localhost:3000';
 const testEmail = process.env.PETCARE_TEST_EMAIL?.trim().toLowerCase();
 if (process.argv.includes('--register')) {
   assert.ok(testEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testEmail) && !testEmail.endsWith('.invalid'),
     'Set PETCARE_TEST_EMAIL to a new, unused email address you control; verification codes are entered from Gmail');
 }
-const pages = await (await fetch('http://127.0.0.1:9222/json')).json();
-const page = pages.find(item => item.type === 'page');
+const cdpBase = 'http://127.0.0.1:' + (process.env.PETCARE_CDP_PORT || '9222');
+const page = await (await fetch(cdpBase + '/json/new?about:blank', { method: 'PUT' })).json();
 const socket = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((resolve, reject) => {
   socket.onopen = resolve;
   socket.onerror = reject;
 });
 let sequence = 0;
-await installSessionStorageShim();
 const pending = new Map();
 const requests = new Map();
 const runtimeErrors = [];
@@ -349,18 +328,11 @@ try {
   await waitFor("!!document.querySelector('a[href=\"/login\"]')");
   await evaluate('localStorage.clear()');
   await reloadPage();
-  await waitFor("!!document.querySelector('[aria-label=\"Mở trợ lý AI thú y\"]')");
-  await evaluate("document.querySelector('[aria-label=\"Mở trợ lý AI thú y\"]').click()");
-  await waitFor("!!document.querySelector('[aria-label=\"Câu hỏi cho trợ lý AI\"]')");
-  await fill('[aria-label="Câu hỏi cho trợ lý AI"]', 'Tôi muốn đặt lịch khám');
-  await evaluate("document.querySelector('[aria-label=\"Câu hỏi cho trợ lý AI\"]').closest('form').requestSubmit()");
-  await waitFor("document.body.innerText.includes('Bạn cần đăng nhập để đặt lịch')");
-  await capture('public-ai-desktop');
-  await capture('public-ai-mobile', 390, 844);
-  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-  console.log('PASS: public AI booking intent uses real backend and requires login');
-  await cdp('Page.navigate', { url: base + '/login' });
-  await waitFor("!!document.querySelector('#login-email')");
+  await waitFor("!!document.querySelector('header a[aria-label=\"Mở trợ lý AI\"]')");
+  await evaluate("document.querySelector('header a[aria-label=\"Mở trợ lý AI\"]').click()");
+  await waitFor("location.pathname === '/login' && !!document.querySelector('#login-email')");
+  assert.equal(await evaluate("new URLSearchParams(location.search).get('next')"), 'ai-chat');
+  console.log('PASS: guest assistant link preserves the chat destination through login');
   if (process.argv.includes('--customer-flow')) {
     await capture('login-desktop');
     await capture('login-mobile', 390, 844);

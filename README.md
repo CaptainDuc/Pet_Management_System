@@ -32,6 +32,8 @@ docker compose up -d --build --wait
 docker compose ps
 ```
 
+Trên Windows, có thể chạy `.\start.ps1` từ gốc dự án. [Script PowerShell](start.ps1) kiểm tra Docker, tạo `.env` nếu thiếu và khởi động các dịch vụ. Không cần cấu hình lại WSL.
+
 | Địa chỉ cục bộ | Công dụng |
 |---|---|
 | [PetCare Studio](http://localhost:3000/) | Trang chủ, danh mục, bảng giá và đăng nhập |
@@ -112,12 +114,19 @@ cd services/backend
 .\mvnw.cmd test
 ```
 
-**Mobile.** Từ thư mục gốc, chạy ứng dụng trên Android Emulator đã khởi động và có Android SDK.
+### Expo Go
+
+Cài Expo Go tương thích với SDK 58 trên điện thoại và kết nối cùng mạng Wi-Fi với máy chạy Docker. Dùng Node.js 24.14.1 hoặc phiên bản tương thích với [Expo của dự án](mobile/package.json). Từ **gốc dự án**, mở PowerShell và thay `192.168.1.10` bằng IPv4 của máy chạy Docker. Chỉ chạy `npm.cmd ci` lần đầu hoặc khi các gói phụ thuộc thay đổi.
 
 ```powershell
 cd mobile
 npm.cmd ci
-npm.cmd run android
+$env:EXPO_PUBLIC_API_URL = 'http://192.168.1.10:8000/api/v1'
+npm.cmd start
 ```
 
-Android Emulator mặc định gọi `http://10.0.2.2:8000/api/v1`. Để thử trên điện thoại thật cùng mạng Wi-Fi, đặt `EXPO_PUBLIC_API_URL` thành `http://<IP-LAN-của-máy-chạy-Docker>:8000/api/v1` trước khi khởi động ứng dụng.
+Quét mã QR bằng Expo Go trên Android hoặc Camera trên iOS. Nếu vào được ứng dụng nhưng không đăng nhập được, thử mở `http://192.168.1.10:8000/api/v1/services` trên trình duyệt điện thoại với cùng địa chỉ IPv4. Sau khi đổi `EXPO_PUBLIC_API_URL`, khởi động lại Metro.
+
+Trên Android Emulator, dùng `npm.cmd run android` trong `mobile` để mở Expo Go. Xem [cách chuyển từ điện thoại sang giả lập và chạy kiểm thử](docs/mobile-qa.md#android-emulator).
+
+Expo Go không cần thư mục `mobile/android` hay Android SDK trên máy khi dùng điện thoại thật. Nếu cần biên dịch ứng dụng Android riêng, cài Android SDK và chạy `npx expo run:android` trong `mobile`. Expo sẽ [tạo lại dự án Android](https://docs.expo.dev/workflow/continuous-native-generation/) từ cấu hình trong [app.json](mobile/app.json).

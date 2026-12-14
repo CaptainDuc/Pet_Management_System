@@ -9,6 +9,8 @@ import { speciesLabel } from '../../src/petSpecies';
 
 import { componentLabel, coveredServiceIds, groupServices, groupSlotTimes, rebookingDraft, slotGroupKey, toggleService } from '../../../web/src/components/bookingSelection';
 
+const bookingSteps = ['Dịch vụ', 'Ngày & giờ', 'Xác nhận'];
+
 async function loadAll(path) {
   const items = [];
   let page = 0;
@@ -188,8 +190,9 @@ export default function Booking() {
       load();
     }} /> : null}
     {!loading && !loadError && <>
-      <View style={{ flexDirection: 'row', gap: 12 }} accessibilityLabel={`Bước ${step + 1} trên 3`}>
-        {['Dịch vụ', 'Ngày & giờ', 'Xác nhận'].map((label, index) => <View key={label} style={{ flex: 1, borderBottomWidth: 2, borderBottomColor: index <= step ? C.sky : C.border, paddingBottom: 12, gap: 8 }}>
+      <View style={{ flexDirection: 'row', gap: 12 }} accessible
+        accessibilityLabel={`Bước ${step + 1} trên ${bookingSteps.length}, ${bookingSteps[step]}`}>
+        {bookingSteps.map((label, index) => <View key={label} style={{ flex: 1, borderBottomWidth: 2, borderBottomColor: index <= step ? C.sky : C.border, paddingBottom: 12, gap: 8 }}>
           <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: index <= step ? C.navy : C.selected, alignItems: 'center', justifyContent: 'center' }}>{index < step ? <Ionicons name="checkmark" size={17} color={C.white} /> : <Text style={[S.label, { color: index === step ? C.white : C.muted }]}>{index + 1}</Text>}</View><Text style={[S.label, { fontSize: 12, color: index === step ? C.navy : C.muted }]}>{label}</Text>
         </View>)}
       </View>

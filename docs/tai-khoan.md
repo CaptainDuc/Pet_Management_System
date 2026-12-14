@@ -58,4 +58,6 @@ Sau khi chỉ thay cấu hình thư, chạy `docker compose up -d --no-deps --wa
 
 `EmailVerificationTest`, `AuthEmailControllerTest` và `UserProfileTest` kiểm tra mã hết hạn, gửi lại, lỗi SMTP, đổi mật khẩu, thu hồi phiên và giới hạn chỉnh sửa hồ sơ bằng dữ liệu tạm. Phần gửi thư được mô phỏng.
 
-Nếu cần kiểm tra thủ công bằng hộp thư thử có thể truy cập, mở trình duyệt hỗ trợ CDP ở cổng 9222, đặt biến `PETCARE_TEST_EMAIL` rồi chạy `node scripts/check-web-login.mjs --register --reset-password`. Lệnh này tạo tài khoản và gửi thư thật.
+Từ gốc dự án, chạy `py -3.11 scripts/run_checks.py --group browser` để kiểm tra chuyển hướng khách mở trợ lý tới trang đăng nhập, thông báo sai mật khẩu và đăng nhập theo vai trò. Bộ chạy tự mở trình duyệt tạm và không gửi thư. Xem [điều kiện kiểm thử](kiem-thu.md).
+
+Nếu cần kiểm tra thủ công bằng hộp thư thử có thể truy cập, mở trình duyệt riêng hỗ trợ CDP ở cổng 9222, đặt biến `PETCARE_TEST_EMAIL` rồi chạy `node scripts/check-web-login.mjs --register --reset-password`. Lệnh này tạo tài khoản và gửi thư thật.

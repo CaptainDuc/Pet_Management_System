@@ -94,7 +94,7 @@ try {
   await cdp('Network.enable');
   await cdp('Network.setBlockedURLs', {urls:['*://fonts.googleapis.com/*','*://fonts.gstatic.com/*']});
   await cdp('Network.setCacheDisabled', {cacheDisabled:true});
-  await cdp('Page.addScriptToEvaluateOnNewDocument', {source:`window.__landingSeen=false;new MutationObserver(()=>{if(document.querySelector('header a[href="#dich-vu"]'))window.__landingSeen=true;}).observe(document,{childList:true,subtree:true});`});
+  await cdp('Page.addScriptToEvaluateOnNewDocument', {source:`window.__landingSeen=false;new MutationObserver(()=>{if(document.querySelector('header a[href="#bang-gia"]'))window.__landingSeen=true;}).observe(document,{childList:true,subtree:true});`});
   for (const account of accounts.filter(item => baseline ? item.role !== 'CUSTOMER' : true)) {
     console.log('Kiểm tra',account.role);
     await viewport(1440,1000);

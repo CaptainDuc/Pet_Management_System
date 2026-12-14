@@ -48,14 +48,6 @@ export {
   AVATAR_STATUSES,
 } from './Avatar/Avatar';
 
-// Tooltips
-export {
-  default as Tooltip,
-  TOOLTIP_POSITIONS,
-  TOOLTIP_VARIANTS,
-  TOOLTIP_SIZES,
-} from './Tooltip/Tooltip';
-
 // Re-export all as namespace for convenience
 export * from './Button/Button';
 export * from './Input/Input';
@@ -66,4 +58,3 @@ export * from './Table/Table';
 export * from './Modal/Modal';
 export * from './Sidebar/Sidebar';
 export * from './Avatar/Avatar';
-export * from './Tooltip/Tooltip';
