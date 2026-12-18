@@ -1,4 +1,9 @@
 import { cartWithRecommendation, readCart, saveCart } from '../utils/shop';
+import RecommendationCard, { RecommendationPriority } from './RecommendationCard';
+import RecommendationFeedback from './RecommendationFeedback';
+import useRecommendationFeedback from './useRecommendationFeedback';
+import useRecommendationExposure from './useRecommendationExposure';
+import { canRefine } from './recommendation';
 import ChatSources from './ChatSources';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CalendarDays, Send, SquarePen } from 'lucide-react';
@@ -28,6 +33,11 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
   const composer = useRef(null);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
+  const feedback = useRecommendationFeedback(user.id, token);
+  const plans = useRef(null);
+  const showChoices = !busy && !failure && !!reply?.choices?.length;
+  useRecommendationExposure(pane, reply?.choices, showChoices && !paying && !resetOpen, token, user.id);
+
   async function addProducts(choice) {
     if (adding) return;
     setAdding(true); setAdded(false); setNotice('');
@@ -42,7 +52,10 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
     } finally { setAdding(false); }
   }
   const key = `petcare.bookingChat.${user.id}`;
-  const apply = value => {
+  const apply = (value, snapshot = false) => {
+    if (!alive.current || (current.current && (value.conversationId !== current.current.conversationId ||
+        value.revision < current.current.revision))) return;
+    feedback.receive(value, snapshot);
     current.current = value; setReply(value);
     if (['PROFILE_SAVED', 'PROFILE_STALE', 'PROFILE_VIEW'].includes(value.stage)) {
       clinicApi.listAllPets(token).then(onPetsLoaded).catch(() => {
@@ -51,45 +64,96 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
     }
     sessionStorage.setItem(key, value.conversationId);
   };
-  async function send(action = 'MESSAGE', text = input, choiceId, draftId, retry) {
-    if (adding || pending.current || (action === 'MESSAGE' && !text?.trim() && !retry)) return;
+  function send(action = 'MESSAGE', text = input, choiceId, draftId) {
+    if (adding || pending.current || (action === 'MESSAGE' && !text?.trim())) return;
     const previous = current.current;
-    const body = retry || { conversationId: previous?.conversationId, revision: previous?.revision,
-      requestId: requestId(), action, message: text?.trim() || undefined, choiceId, draftId };
-    pending.current = true; setBusy(true); setFailure(null); setNotice(''); setAdded(false);
+    if (action === 'MESSAGE' && !choiceId && text === input) setInput('');
+    return submit({ conversationId: previous?.conversationId, revision: previous?.revision,
+      requestId: requestId(), action, message: text?.trim() || undefined, choiceId, draftId });
+  }
+
+  function choosePlan(choice, tracking) {
+    if (adding || pending.current || current.current !== reply) return;
+    return submit({ conversationId: reply.conversationId, revision: reply.revision, requestId: requestId(),
+      action: 'PLAN', message: 'Chọn dịch vụ trong ' + choice.label, choiceId: choice.id, ...tracking });
+  }
+
+  async function submit(body) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true); setFailure(null); setNotice(''); setAdded(false);
     setSending(body.action === 'MESSAGE' ? body.message : '');
-    if (!retry && action === 'MESSAGE' && !choiceId) setInput('');
     try {
-      const value = await clinicApi.bookingChat(token, body);
-      if (alive.current) apply(value);
+      apply(await clinicApi.bookingChat(token, body), body.action === 'START');
     } catch (err) {
       if (!alive.current) return;
-      if (err.status === 409 && body.conversationId && !err.message.includes('CHAT_EXPIRED')) {
-        try { const value = await clinicApi.getBookingChat(body.conversationId, token); if (alive.current) { apply(value); setNotice('Đã cập nhật hội thoại. Bạn kiểm tra bản nháp mới nhất trước khi xác nhận nhé.'); } return; }
-        catch { /* Keep the request identifier when the latest response is unavailable. */ }
+      if (err.status === 409 && body.conversationId) {
+        await loadConversation(body.conversationId, true);
+        return;
       }
-      if (alive.current) setFailure({ body, text: err.message.includes('CHAT_EXPIRED')
-        ? 'Cuộc trò chuyện đã hết hạn. Bạn chọn Trò chuyện mới để tiếp tục nhé.'
-        : body.action === 'MESSAGE' ? 'Chưa nhận được phản hồi. Bạn thử gửi lại tin nhắn nhé.'
+      setFailure({ body, text: body.action === 'MESSAGE' ? 'Chưa nhận được phản hồi. Bạn thử gửi lại tin nhắn nhé.'
+        : body.action === 'PLAN' ? 'Chưa nhận được kết quả chọn dịch vụ. Bạn thử lại nhé.'
         : 'Chưa nhận được kết quả. Nếu vừa xác nhận, gửi lại yêu cầu sẽ kiểm tra cùng một lịch, tránh tạo trùng.' });
-    } finally { pending.current = false; if (alive.current) { setSending(''); setBusy(false); } }
+    } finally {
+      pending.current = false;
+      if (alive.current) { setSending(''); setBusy(false); }
+    }
   }
+
+  async function loadConversation(id, conflict) {
+    try {
+      const value = await clinicApi.getBookingChat(id, token);
+      if (!alive.current) return;
+      apply(value, true);
+      if (conflict) setNotice('Đã cập nhật hội thoại. Bạn kiểm tra lại lựa chọn trước khi tiếp tục nhé.');
+    } catch (err) {
+      if (!alive.current) return;
+      if (err.status === 404) {
+        sessionStorage.removeItem(key);
+        current.current = null;
+        setReply(null);
+        if (!conflict) return 'start';
+        setNotice('Cuộc trò chuyện đã hết hạn. Bạn chọn Trò chuyện mới để tiếp tục nhé.');
+      } else {
+        setFailure({ body: null, text: 'Chưa tải được cuộc trò chuyện. Bạn thử lại để kiểm tra lịch và bản nháp đang có nhé.' });
+      }
+    }
+  }
+
   async function restore() {
+    if (pending.current) return;
     const id = sessionStorage.getItem(key);
     if (!id) return send('START', '');
-    setBusy(true); setFailure(null);
-    try { const value = await clinicApi.getBookingChat(id, token); if (alive.current) apply(value); }
-    catch (err) {
-      if (!alive.current) return;
-      if (err.status === 404) { sessionStorage.removeItem(key); await send('START', ''); }
-      else setFailure({ body: null, text: 'Chưa tải được cuộc trò chuyện. Bạn thử lại để kiểm tra lịch và bản nháp đang có nhé.' });
-    } finally { if (alive.current) setBusy(false); }
+    pending.current = true;
+    setBusy(true); setFailure(null); setNotice('');
+    const result = await loadConversation(id, false);
+    pending.current = false;
+    if (alive.current) {
+      if (result === 'start') return send('START', '');
+      setBusy(false);
+    }
   }
-  useEffect(() => { alive.current = true; restore(); return () => { alive.current = false; }; }, [user.id]);
+
+  useEffect(() => {
+    alive.current = true;
+    // Defer the first request so StrictMode can cancel its probe mount.
+    let cancelled = false;
+    queueMicrotask(() => { if (!cancelled) restore(); });
+    return () => { cancelled = true; alive.current = false; };
+  }, [user.id]);
   useLayoutEffect(() => {
     const container = pane.current;
     if (!container) return;
-    container.scrollTop = container.scrollHeight;
+    const list = plans.current;
+    if (list && !notice && list.offsetHeight > container.clientHeight - 32) {
+      container.scrollTop += list.getBoundingClientRect().top - container.getBoundingClientRect().top - 12;
+    } else {
+      container.scrollTop = container.scrollHeight;
+      if (reply?.feedbackPrompt && !busy && !failure) {
+        const answer = container.querySelector('[data-last-answer]');
+        if (answer) container.scrollTop += Math.min(0, answer.getBoundingClientRect().top - container.getBoundingClientRect().top - 10);
+      }
+    }
     if (reply || failure || notice) {
       composer.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
     }
@@ -109,13 +173,14 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
         <SquarePen aria-hidden="true" /><span>Trò chuyện mới</span>
       </button>
     </div>
-    <div ref={pane} role="log" aria-label="Tin nhắn" className="space-y-4 overflow-y-auto rounded-xl bg-[var(--color-bg-secondary)] p-4"
+    <div ref={pane} role="log" tabIndex={0} aria-label="Tin nhắn" className="space-y-4 overflow-y-auto rounded-xl bg-[var(--color-bg-secondary)] p-4"
       aria-busy={busy}>
       {(pendingText ? [...messages, { role: 'user', text: pendingText }] : messages).map((message, index) => {
         const mine = message.role === 'user';
         const author = mine ? 'Bạn' : message.kind === 'care_history' ? 'Hồ sơ chăm sóc tại studio'
           : message.kind === 'care' ? 'Hướng dẫn tham khảo' : 'Trợ lý PetCare';
-        return <div key={index} data-chat-kind={message.kind} className={'flex ' + (mine ? 'justify-end' : 'justify-start')}>
+        return <div key={index} data-chat-kind={message.kind} data-last-answer={!mine && index === messages.length - 1 ? '' : undefined}
+          className={'flex ' + (mine ? 'justify-end' : 'justify-start')}>
           <div className={'max-w-[94%] rounded-2xl p-4 text-sm leading-relaxed whitespace-pre-wrap break-words ' +
             (mine ? 'bg-[var(--color-brand-primary)] text-white' : 'bg-white border border-slate-200')}>
             <p className="font-semibold mb-1">{author}</p>
@@ -124,25 +189,33 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
           </div>
         </div>;
       })}
-      {!busy && reply?.choices?.length > 0 && <div className="flex flex-col gap-2" aria-label="Lựa chọn tiếp theo">{reply.choices.map(choice => {
-        if (['PRODUCT', 'PLAN'].includes(choice.action)) return <article key={choice.id}
-          className="rounded-xl bg-white border border-slate-200 p-4 space-y-3 break-words">
-          <h3 className="font-semibold">{choice.label}</h3>
-          <p className="whitespace-pre-line text-sm leading-relaxed">{choice.detail}</p>
-          <div className="flex flex-wrap gap-2">
-            {!!choice.variantIds?.length && <button type="button" className="pc-button pc-button--soft pc-button--small"
-              disabled={adding} onClick={() => addProducts(choice)}>Thêm vào giỏ</button>}
-            {choice.action === 'PLAN' && <button type="button" className="pc-button pc-button--small"
-              disabled={adding} onClick={() => send('PLAN', 'Chọn dịch vụ trong ' + choice.label, choice.id)}>Đặt lịch</button>}
-          </div>
-        </article>;
-        const service = choice.action === 'SERVICE';
-        return <button key={choice.id} type="button" aria-pressed={service ? !!choice.selected : undefined} disabled={choice.included}
-          style={{ whiteSpace: 'normal' }} className={'pc-button text-left justify-start min-h-12 ' + (choice.action === 'PROFILE_SAVE' ? '' : choice.selected ? 'pc-button--soft' : 'pc-button--line')}
-          onClick={() => send(service ? 'TOGGLE_SERVICE' : choice.action, choice.selected ? 'Bỏ ' + choice.label : choice.label, choice.id)}>
-          <span><strong className="block">{choice.selected && '✓ '}{choice.label}</strong>{choice.detail && <span className="block text-sm font-normal">{choice.included ? 'Đã gồm trong combo' : choice.action === 'PET' ? speciesLabel(choice.detail) : choice.detail.replace(/^(\d+(?:\.\d+)?) đ/, (_, amount) => formatMoney(amount))}</span>}</span>
-        </button>;
-      })}{reply.choices.some(choice => choice.selected) && <button type="button" className="pc-button" onClick={() => send('DONE_SERVICES', 'Tiếp tục với các dịch vụ đã chọn')}>Tiếp tục</button>}</div>}
+      {showChoices && <div ref={reply.choices.some(c => c.action === 'PLAN') ? plans : null} className="flex flex-col gap-3" aria-label="Lựa chọn tiếp theo">
+        {canRefine(reply) && <RecommendationPriority disabled={adding} onRequest={message => send('MESSAGE', message)} />}
+        <div className={reply.choices.every(c => c.action === 'PLAN') ? 'pc-plans' : 'flex flex-col gap-2'}>
+          {reply.choices.map((choice, index) => {
+            if (choice.action === 'PLAN') return <RecommendationCard key={choice.id + ':' + index} choices={reply.choices} index={index}
+              disabled={adding} onCart={addProducts} onReload={restore} onPlan={choosePlan} />;
+            if (choice.action === 'PRODUCT') return <article key={choice.id}
+              className="rounded-xl bg-white border border-slate-200 p-4 space-y-3 break-words">
+              <h3 className="font-semibold">{choice.label}</h3>
+              <p className="whitespace-pre-line text-sm leading-relaxed">{choice.detail}</p>
+              <div className="flex flex-wrap gap-2">
+                {!!choice.variantIds?.length && <button type="button" className="pc-button pc-button--soft pc-button--small"
+                  disabled={adding} onClick={() => addProducts(choice)}>Thêm vào giỏ</button>}
+              </div>
+            </article>;
+            const service = choice.action === 'SERVICE';
+            return <button key={choice.id} type="button" aria-pressed={service ? !!choice.selected : undefined} disabled={choice.included}
+              style={{ whiteSpace: 'normal' }} className={'pc-button text-left justify-start min-h-12 ' + (choice.action === 'PROFILE_SAVE' ? '' : choice.selected ? 'pc-button--soft' : 'pc-button--line')}
+              onClick={() => send(service ? 'TOGGLE_SERVICE' : choice.action, choice.selected ? 'Bỏ ' + choice.label : choice.label, choice.id)}>
+              <span><strong className="block">{choice.selected && '✓ '}{choice.label}</strong>{choice.detail && <span className="block text-sm font-normal">{choice.included ? 'Đã gồm trong combo' : choice.action === 'PET' ? speciesLabel(choice.detail) : choice.detail.replace(/^(\d+(?:\.\d+)?) đ/, (_, amount) => formatMoney(amount))}</span>}</span>
+            </button>;
+          })}
+        </div>
+        {reply.choices.some(choice => choice.selected) && <button type="button" className="pc-button"
+          onClick={() => send('DONE_SERVICES', 'Tiếp tục với các dịch vụ đã chọn')}>Tiếp tục</button>}
+      </div>}
+      <RecommendationFeedback feedback={feedback} />
       {!busy && ['DATE','TIME','SLOT','CONFIRM','CLARIFY'].includes(reply?.stage) && <button type="button" className="pc-text-button" onClick={() => send('EDIT_SERVICES', 'Chỉnh dịch vụ')}>Chỉnh dịch vụ</button>}
       {!busy && reply?.slots?.length > 0 && <div className="flex flex-col gap-2" aria-label="Giờ còn trống">{reply.slots.map((slot, index) => <button key={slot.id} type="button" className="pc-button pc-button--line text-left justify-start min-h-12" onClick={() => send('SLOT', `Chọn giờ ${date(slot.startTime)} · ${slot.staffName}`, slot.id)}><span><strong className="block">{index + 1}. {date(slot.startTime)} – {date(slot.endTime)}</strong><span className="block text-sm font-normal">{slot.staffName}</span></span></button>)}</div>}
       {draft && <section className="space-y-3 border-y border-slate-200 py-4" aria-label="Bản nháp lịch hẹn"><h3 className="font-bold text-lg">Kiểm tra bản nháp</h3><p><strong>{draft.petName}</strong> · {draft.durationMinutes} phút</p>
@@ -151,10 +224,10 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
       {reply?.stage === 'CARE_HISTORY' && <button type="button" className="pc-button pc-button--soft" disabled={busy} onClick={() => send('START', 'Tiếp tục đặt lịch')}>Tiếp tục đặt lịch</button>}
       {busy && <p role="status" className="pc-muted">Mình đang kiểm tra thông tin…</p>}
       {notice && <p role="status">{notice} {added && <button type="button" className="pc-text-button" onClick={onCart}>Xem giỏ hàng</button>}</p>}
-      {failure && <div role="alert" className="space-y-3"><p className="pc-notice">{failure.text}</p><button type="button" className="pc-button pc-button--soft" disabled={busy} onClick={() => failure.body ? send(undefined, undefined, undefined, undefined, failure.body) : restore()}>Gửi lại yêu cầu</button></div>}
+      {failure && <div role="alert" className="space-y-3"><p className="pc-notice">{failure.text}</p><button type="button" className="pc-button pc-button--soft" disabled={busy} onClick={() => failure.body ? submit(failure.body) : restore()}>Gửi lại yêu cầu</button></div>}
     </div>
     <form ref={composer} className="flex items-end gap-2" onSubmit={event => { event.preventDefault(); if (!busy) send(); }}><label className="pc-field min-w-0 flex-1">Tin nhắn cho trợ lý<textarea onFocus={event => event.currentTarget.form.scrollIntoView({block: "nearest"})} onKeyDown={handleKeyDown} value={input} onChange={event => setInput(event.target.value)} maxLength={1000} rows={2} placeholder="Nhắn cho PetCare…" title="Enter để gửi, Shift + Enter để xuống dòng" /></label><button type="submit" className="pc-button min-h-12" disabled={busy || !input.trim()}><Send size={18} /><span>Gửi</span></button></form>
     <Modal open={resetOpen} title="Bắt đầu cuộc trò chuyện mới?" onClose={() => setResetOpen(false)} className="pc-light pc-work pc-work-dialog"><p>Bản nháp chưa xác nhận sẽ được bỏ khỏi màn hình. Lịch đã tạo vẫn được giữ trong Lịch hẹn.</p><div className="pc-form-actions"><button className="pc-button pc-button--line" onClick={() => setResetOpen(false)}>Giữ lại</button><button className="pc-button" onClick={() => { current.current = null; setReply(null); sessionStorage.removeItem(key); setResetOpen(false); send('START', ''); }}>Trò chuyện mới</button></div></Modal>
-    <VietQrPaymentModal open={paying} booking={booking && { ...booking, code: `BK-${booking.id.slice(0, 8).toUpperCase()}` }} onClose={() => setPaying(false)} onPaid={async () => { setPaying(false); setNotice('Đã nhận thanh toán. Bạn xem trạng thái mới nhất trong Lịch hẹn nhé.'); try { const value = await clinicApi.getBookingChat(current.current.conversationId, token); if (alive.current) apply(value); } catch { /* The booking page also reads its current payment status. */ } }} />
+    <VietQrPaymentModal open={paying} booking={booking && { ...booking, code: `BK-${booking.id.slice(0, 8).toUpperCase()}` }} onClose={() => setPaying(false)} onPaid={async () => { setPaying(false); setNotice('Đã nhận thanh toán. Bạn xem trạng thái mới nhất trong Lịch hẹn nhé.'); const previous = current.current; try { const value = await clinicApi.getBookingChat(previous.conversationId, token); if (current.current === previous && !pending.current) apply(value, true); } catch { /* The booking page also reads its current payment status. */ } }} />
   </section>;
 }

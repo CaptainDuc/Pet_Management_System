@@ -1,0 +1,36 @@
+import React from 'react';
+import { ArrowRight, Lightbulb, ShoppingBag, SlidersHorizontal } from 'lucide-react';
+import { planTracking, priorities } from './recommendation';
+
+export function RecommendationPriority({ disabled, onRequest }) {
+  return <div className="pc-priorities" role="group" aria-label="Gợi ý lại theo ưu tiên">
+    <strong><SlidersHorizontal size={16} aria-hidden="true" />Gợi ý lại</strong>
+    {priorities.map(([label, message]) => <button type="button" key={label} className="pc-button pc-button--line pc-button--small"
+      disabled={disabled} onClick={() => onRequest(message)}>{label}</button>)}
+  </div>;
+}
+
+export default function RecommendationCard({ choices, index, disabled, onPlan, onReload, onCart }) {
+  const choice = choices[index];
+  const tracking = planTracking(choice, choices);
+  const reason = tracking?.optionId && choice.modelVersion === 'adaptive-v2' &&
+    typeof choice.personalizationReason === 'string' && choice.personalizationReason.trim();
+
+  return <article className="pc-plan" data-plan-index={index} aria-label={choice.label}>
+    <h3>{choice.label}</h3>
+    {choice.detail && <p className="pc-plan-detail">{choice.detail}</p>}
+    {reason && <div className="pc-plan-reason">
+      <strong><Lightbulb size={16} aria-hidden="true" />Vì sao đề xuất phương án này?</strong>
+      <p>{reason}</p>
+    </div>}
+    {!tracking && <p>Thông tin gợi ý chưa đầy đủ. Bạn tải lại hoặc nhắn để nhận gợi ý mới nhé.</p>}
+    <div className="pc-plan-actions">
+      {!!choice.variantIds?.length && <button type="button" className="pc-button pc-button--soft pc-button--small"
+        disabled={disabled} onClick={() => onCart(choice)}><ShoppingBag size={16} aria-hidden="true" />Thêm vào giỏ</button>}
+      {tracking ? <button type="button" className="pc-button pc-button--small" disabled={disabled}
+        onClick={() => onPlan(choice, tracking)}>Chọn phương án <ArrowRight size={16} aria-hidden="true" /></button>
+        : <button type="button" className="pc-button pc-button--line pc-button--small"
+          disabled={disabled} onClick={onReload}>Tải lại gợi ý</button>}
+    </div>
+  </article>;
+}

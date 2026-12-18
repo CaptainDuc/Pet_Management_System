@@ -1,7 +1,7 @@
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 import { refreshAccessToken } from './session';
 
-async function request(endpoint, { method = "GET", token, body } = {}) {
+async function request(endpoint, { method = "GET", token, body, accept } = {}) {
   const headers = {};
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -49,6 +49,9 @@ async function request(endpoint, { method = "GET", token, body } = {}) {
     throw error;
   }
 
+  if (accept && (!payload?.success || !accept(response.status, payload.data))) {
+    throw new Error('Chưa xác nhận được kết quả từ máy chủ.');
+  }
   return payload?.data;
 }
 
@@ -86,6 +89,15 @@ export const clinicApi = {
   recommendProducts: (body, token) => request('/ai/recommendations/products', { method: 'POST', body, token }),
   recommendationOptions: token => request('/ai/recommendations/options', { token }),
   recommendServices: (token, body) => request('/ai/recommendations', { token, method: 'POST', body }),
+  displayRecommendation: (token, { recommendationId, optionId }) =>
+    request(`/ai/recommendations/${recommendationId}/events`, {
+      token, method: 'POST', body: { optionId, eventType: 'DISPLAYED' }, accept: status => status === 200,
+    }),
+  submitRecommendationFeedback: (token, { recommendationId, optionId, reasons }) =>
+    request(`/ai/recommendations/${recommendationId}/feedback`, {
+      token, method: 'POST', body: { optionId, reasons },
+      accept: (status, data) => status === (data?.duplicate ? 200 : 201),
+    }),
   auditPage: (page, dateTo, token) => request('/audit' + query({ page, size: 30, dateTo }), { token }),
   bookingChat: (token, body) => request('/ai/booking-chat', { token, method: 'POST', body }),
   getBookingChat: (id, token) => request(`/ai/booking-chat/${id}`, { token }),
