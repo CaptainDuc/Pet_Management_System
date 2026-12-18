@@ -16,6 +16,11 @@ public interface PetRepository extends JpaRepository<Pet, UUID> {
 
     Optional<Pet> findByIdAndActiveTrue(UUID id);
 
+    /** Keep the pet active and owned for the caller's transaction. Concurrent readers can share the row. */
+    @Query(value = "SELECT id FROM pets WHERE id = :petId AND owner_id = :customerId AND is_active FOR SHARE",
+            nativeQuery = true)
+    Optional<UUID> lockActiveOwnedPet(UUID customerId, UUID petId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Pet p where p.id = :id")
     Optional<Pet> lockForBooking(UUID id);
