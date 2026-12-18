@@ -1,0 +1,24 @@
+flowchart TD
+    S(["RecommendationRouting.select"]) --> M{"Dịch vụ kèm sản phẩm?"}
+    M -->|"Có"| V1a["MIXED_V1"]
+    M -->|"Không"| T{"Bật V2?"}
+    T -->|"Không"| V1b["FEATURE_DISABLED"]
+    T -->|"Có"| D{"Hồ sơ sai cấu trúc<br/>khi ánh xạ?"}
+    D -->|"Có"| V1c["INVALID_PROFILE"]
+    D -->|"Không"| C{"Thiếu hồ sơ hoặc<br/>feedbackCount bằng 0?"}
+    C -->|"Có"| V1d["COLD_START"]
+    C -->|"Không"| B{"Sai chủ, sai thú cưng<br/>hoặc trọng số ngoài định dạng?"}
+    B -->|"Có"| V1c
+    B -->|"Không"| E{"Ưu tiên giá, thời lượng<br/>hoặc quen thuộc khi có lịch sử?"}
+    E -->|"Có"| V2a["EXPLICIT_PRIORITY<br/>vectơ của một lý do"]
+    E -->|"Không"| V2b["ADAPTIVE<br/>trọng số đã học"]
+    V1a --> K(["V1 · trọng số mặc định"])
+    V1b --> K
+    V1c --> K
+    V1d --> K
+    V2a --> V(["V2 · hồ sơ giữ nguyên"])
+    V2b --> V
+    classDef one fill:#e3f2f5,stroke:#126474,color:#123b47
+    classDef two fill:#def3e9,stroke:#207457,color:#163d2f
+    class V1a,V1b,V1c,V1d,K one
+    class V2a,V2b,V two

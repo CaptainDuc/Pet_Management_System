@@ -1,0 +1,77 @@
+classDiagram
+    direction TB
+    class Request {
+        UUID recommendationId
+        UUID customerId
+        UUID petId
+        UUID conversationId
+        String requestKey
+        int callNo
+    }
+    class RequestHash {
+        byte[] bytes
+    }
+    class CandidateSummary {
+        int candidateCount
+        BigDecimal minPrice
+        Integer minDuration
+    }
+    class Ranking {
+        ModelVersion modelVersion
+        RankingMode rankingMode
+        Criterion priority
+        long profileRevision
+    }
+    class Option {
+        UUID optionId
+        UUID planId
+        BigDecimal totalPrice
+        int durationMinutes
+    }
+    class Scores {
+        BigDecimal rawScore
+        BigDecimal score
+        JsonNode componentScores
+    }
+    class Exposure {
+        int generatedRank
+        Integer offeredRank
+        Instant displayedAt
+        Instant selectedAt
+    }
+    class RecommendationPreference {
+        UUID customerId
+        UUID petId
+        long feedbackCount
+    }
+    class RecommendationFeedback {
+        UUID recommendationId
+        UUID optionId
+        BigDecimal alpha
+        long profileRevision
+    }
+    class Weights {
+        BigDecimal wPrice
+        BigDecimal wDuration
+        BigDecimal wHistory
+        defaults() Weights
+    }
+    class Criterion {
+        <<enumeration>>
+        LOW_PRICE
+        SHORT_DURATION
+        FAMILIAR_SERVICE
+    }
+    Request *-- RequestHash
+    Request *-- Ranking
+    Request *-- CandidateSummary
+    Request "1" --> "0..3" Option : recommendationId
+    Option *-- Exposure
+    Option *-- Scores
+    Option "1" <-- "0..1" RecommendationFeedback : optionId
+    RecommendationPreference "1" <-- "0..*" RecommendationFeedback : customerId, petId
+    RecommendationFeedback --> "2" Weights : beforeWeights, afterWeights
+    RecommendationFeedback --> "1..3" Criterion : reasons
+    RecommendationPreference --> Weights
+    Ranking --> Weights
+    Ranking --> "0..1" Criterion

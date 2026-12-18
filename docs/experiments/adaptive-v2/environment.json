@@ -1,0 +1,11 @@
+{
+  "python": "3.11.9",
+  "java": "java 21.0.12.1 2026-08-18 LTS",
+  "system": "Windows",
+  "arch": "AMD64",
+  "uvicorn": "0.55.0",
+  "warmup": 10,
+  "measurements": 100,
+  "cpu": "12th Gen Intel(R) Core(TM) i7-12650H",
+  "ram_bytes": "16867381248"
+}

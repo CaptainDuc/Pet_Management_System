@@ -1,0 +1,16 @@
+flowchart TB
+    A(["Yêu cầu mới của cùng khách và thú cưng"]) --> R["Chọn V1 hoặc V2 theo điều kiện"]
+    R --> S["Xếp hạng toàn tập hợp lệ<br/>và đề xuất phương án"]
+    S --> C{"Có lựa chọn hợp lệ?"}
+    C -->|"Không"| Z(["Giữ nguyên hồ sơ"])
+    C -->|"Có"| O["Ghi SELECTED<br/>không tự học"]
+    O --> F{"Có phản hồi mới<br/>đủ điều kiện trong 24 giờ?"}
+    F -->|"Không"| Z
+    F -->|"Có"| L["Khóa hồ sơ và lấy trọng số hiện tại"]
+    L --> E["EMA với vectơ lý do<br/>và alpha 0,1"]
+    E --> P[("Lưu phản hồi, trọng số mới<br/>và tăng phiên bản cùng giao dịch")]
+    P -->|"Lần gợi ý tiếp theo"| A
+    classDef green fill:#def3e9,stroke:#207457,color:#163d2f
+    classDef blue fill:#e3f2f5,stroke:#126474,color:#123b47
+    class E,P,L green
+    class A,R,S blue

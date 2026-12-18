@@ -1,0 +1,68 @@
+classDiagram
+    direction TB
+    class RecommendationWorkflow {
+        recommend()
+    }
+    class BookingChatService {
+        turn()
+        get()
+    }
+    class ChatRecommendationWorkflow {
+        begin()
+    }
+    class Turn {
+        recommend()
+        finish()
+        select()
+    }
+    class RecommendationCore {
+        prepare()
+        generate()
+        response()
+    }
+    class RecommendationRouting {
+        select()
+    }
+    class RecommendationTrackingService {
+        recordGeneratedAndOffered()
+        recordChatGenerated()
+        recordChatSelection()
+    }
+    class RecommendationInteractions {
+        record()
+        submit()
+    }
+    class RecommendationFeedbackService {
+        submitFeedback()
+    }
+    class RecommendationPreferenceRepository {
+        findByCustomerAndPet()
+        getOrCreateForUpdate()
+        updateWeights()
+    }
+    class RecommendationTrackingRepository {
+        save()
+        findForUpdate()
+        markSelected()
+    }
+    class RecommendationFeedbackRepository {
+        findByRecommendationId()
+        insertIfAbsent()
+    }
+    BookingChatService --> ChatRecommendationWorkflow
+    ChatRecommendationWorkflow *-- Turn
+    Turn ..> RecommendationCore
+    Turn ..> RecommendationTrackingService
+    RecommendationWorkflow --> RecommendationCore
+    RecommendationWorkflow --> RecommendationTrackingService
+    RecommendationCore --> RecommendationRouting
+    RecommendationCore --> RecommendationClient
+    RecommendationCore ..> RecommendationValidator
+    RecommendationInteractions --> RecommendationTrackingService
+    RecommendationInteractions --> RecommendationFeedbackService
+    RecommendationTrackingService --> RecommendationTrackingRepository
+    RecommendationFeedbackService --> RecommendationTrackingRepository
+    RecommendationFeedbackService --> RecommendationPreferenceRepository
+    RecommendationFeedbackService --> RecommendationFeedbackRepository
+    RecommendationFeedbackService ..> PreferenceCalculator
+    RecommendationRouting --> RecommendationPreferenceRepository

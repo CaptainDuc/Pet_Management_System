@@ -1,0 +1,21 @@
+flowchart TB
+    Web["Khách hàng đã xác thực"] --> D["DIRECT<br/>RecommendationWorkflow"]
+    Web --> C["BookingChatService<br/>CHAT_RULE hoặc CHAT_AGENT"]
+    C --> T["ChatRecommendationWorkflow.Turn"]
+    D --> K["RecommendationCore<br/>danh mục, lịch sử, định tuyến"]
+    T --> K
+    K -->|"HTTP nội bộ"| Py["FastAPI /recommend<br/>sinh, lọc, xếp hạng V1 hoặc V2"]
+    Py --> V["RecommendationValidator<br/>đối chiếu tập hợp lệ và Top 3"]
+    V -->|"Dữ liệu đã kiểm tra"| S["RecommendationTrackingService<br/>sinh mã, lưu kết quả, ghi tương tác"]
+    S --> H[("Yêu cầu và phương án")]
+    Web --> I["RecommendationInteractions"]
+    I -->|"DISPLAYED hoặc SELECTED trực tiếp"| S
+    T -->|"PLAN đã xác minh"| S
+    I -->|"Phản hồi rõ ràng"| F["RecommendationFeedbackService<br/>chính sách và EMA"]
+    H -->|"Lựa chọn đã ghi"| F
+    F --> L[("Phản hồi và hồ sơ<br/>theo khách cùng thú cưng")]
+    L -->|"Trọng số cho lượt mới"| K
+    classDef green fill:#def3e9,stroke:#207457,color:#163d2f
+    classDef blue fill:#e3f2f5,stroke:#126474,color:#123b47
+    class K,Py,V blue
+    class F,L green

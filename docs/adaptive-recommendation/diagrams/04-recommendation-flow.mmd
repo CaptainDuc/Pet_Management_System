@@ -1,0 +1,18 @@
+flowchart TB
+    A(["Yêu cầu mới"]) --> B{"Đúng chủ, thú cưng hoạt động<br/>và nhu cầu hợp lệ?"}
+    B -->|"Không"| R(["Từ chối hoặc yêu cầu bổ sung"])
+    B -->|"Có"| C["Nạp danh mục, lịch sử<br/>và chọn chế độ xếp hạng"]
+    C --> D["Tạo phương án lẻ và từng combo<br/>kèm dịch vụ còn thiếu, loại trùng"]
+    D --> F["Lọc theo thời lượng và ngân sách"]
+    F --> E{"Còn ứng viên?"}
+    E -->|"Không"| Z["Danh sách rỗng và giải thích giới hạn"]
+    E -->|"Có"| G["Tính cực tiểu trên toàn tập hợp lệ<br/>chấm điểm, sắp thứ tự, lấy tối đa 3"]
+    Z --> V{"Java kiểm chứng<br/>được kết quả?"}
+    G --> V
+    V -->|"Không"| X(["Báo lỗi dịch vụ"])
+    V -->|"Có"| J["Lưu yêu cầu, phương án đã sinh<br/>và thứ tự thực sự đề xuất nếu có"]
+    J --> Y(["Trả kết quả"])
+    classDef rule fill:#fff4dc,stroke:#986014,color:#55360a
+    classDef score fill:#e3f2f5,stroke:#126474,color:#123b47
+    class B,E,V rule
+    class D,F,G score

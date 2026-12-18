@@ -1,0 +1,17 @@
+stateDiagram-v2
+    direction TB
+    [*] --> GENERATED
+    GENERATED --> OFFERED : Được đưa vào kết quả
+    OFFERED --> DISPLAYED : Có báo hiển thị
+    OFFERED --> SELECTED : Chọn trực tiếp hoặc PLAN
+    DISPLAYED --> SELECTED : Chọn sau khi xem
+    SELECTED --> SELECTED : Báo hiển thị muộn hoặc chọn lại cùng phương án
+    note right of GENERATED
+        Có thể dừng tại đây
+        nếu thẻ không được gửi
+    end note
+    note right of SELECTED
+        FEEDBACK là nghiệp vụ riêng
+        Có thể gửi nếu đủ điều kiện
+        Không đổi trạng thái phương án
+    end note

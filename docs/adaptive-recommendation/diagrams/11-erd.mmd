@@ -1,0 +1,60 @@
+erDiagram
+    users ||--o{ pets : "sở hữu"
+    users ||--o{ booking_chat_sessions : "mở"
+    bookings o|--o{ booking_chat_sessions : "lịch đã xác nhận"
+    users ||--o{ recommendation_requests : "yêu cầu"
+    users ||--o{ recommendation_preferences : "cá nhân hóa"
+    pets ||--o{ recommendation_requests : "đúng chủ"
+    pets ||--o| recommendation_preferences : "một hồ sơ"
+    booking_chat_sessions o|--o{ recommendation_requests : "ngữ cảnh"
+    recommendation_requests ||--o{ recommendation_options : "sinh tối đa ba"
+    recommendation_requests ||--o| recommendation_feedback : "nhận"
+    recommendation_options ||--o| recommendation_feedback : "được giải thích"
+    recommendation_preferences ||--o{ recommendation_feedback : "các phiên bản"
+    users {
+        uuid id PK
+    }
+    pets {
+        uuid id PK
+        uuid owner_id FK
+    }
+    bookings {
+        uuid id PK
+    }
+    booking_chat_sessions {
+        uuid id PK
+        uuid customer_id FK
+        uuid confirmed_booking_id FK
+        varchar initial_request_id
+        bigint revision
+    }
+    recommendation_requests {
+        uuid id PK
+        uuid customer_id FK
+        uuid pet_id FK
+        uuid conversation_id FK
+        varchar request_key
+        smallint call_no
+        bytea request_hash
+        bigint profile_revision
+    }
+    recommendation_options {
+        uuid id PK
+        uuid recommendation_id FK
+        uuid plan_id
+        smallint generated_rank
+        smallint offered_rank
+        timestamptz selected_at
+    }
+    recommendation_preferences {
+        uuid customer_id PK, FK
+        uuid pet_id PK, FK
+        bigint feedback_count
+    }
+    recommendation_feedback {
+        uuid recommendation_id PK, FK
+        uuid option_id FK
+        uuid customer_id FK
+        uuid pet_id FK
+        bigint profile_revision
+    }

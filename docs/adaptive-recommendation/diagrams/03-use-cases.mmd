@@ -1,0 +1,30 @@
+flowchart LR
+    U["Khách hàng"]
+    subgraph REC["Gợi ý dịch vụ và tương tác"]
+        direction TB
+        D(["Yêu cầu gợi ý trực tiếp"])
+        C(["Tìm phương án qua Booking Chat"])
+        A(["Diễn giải yêu cầu qua Agent"])
+        R(["Lọc và xếp hạng phương án"])
+        X(["Chọn phương án được đề xuất"])
+        F(["Gửi lý do cho lựa chọn"])
+        E(["Cập nhật hồ sơ khi hợp lệ"])
+        H(["Đọc hồ sơ khi đủ điều kiện"])
+    end
+    U --- D
+    U --- C
+    U --- X
+    U --- F
+    D -.->|"bao gồm"| R
+    C -.->|"khi đủ dữ liệu"| R
+    A -.->|"mở rộng"| C
+    R -.->|"dịch vụ riêng, bật V2"| H
+    F -.->|"mở rộng sau lựa chọn"| X
+    F -.->|"phản hồi mới"| E
+    X -.->|"nếu tiếp tục"| B(["Chuẩn bị đặt lịch"])
+    R --- P["Python Recommendation"]
+    A --- L["AI Agent"]
+    classDef client fill:#e3f2f5,stroke:#126474,color:#123b47
+    classDef learn fill:#def3e9,stroke:#207457,color:#163d2f
+    class U,L,P client
+    class F,E,H learn

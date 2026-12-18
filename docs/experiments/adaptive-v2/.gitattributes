@@ -1,0 +1,7 @@
+*.md text eol=lf
+*.csv text eol=lf
+*.json text eol=lf
+performance_*.csv -text
+environment.json -text
+*.svg text eol=lf
+*.html text eol=lf

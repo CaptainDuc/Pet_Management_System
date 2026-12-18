@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" font-family="Arial, sans-serif" role="img">
+<title>Tốc độ học và tỷ lệ đúng hạng nhất</title>
+<rect x="0" y="0" width="1200" height="680" fill="white"/>
+<rect x="48" y="34" width="6" height="71" fill="#007561"/>
+<text x="74" y="62" text-anchor="start" fill="#102d42" font-size="34" font-weight="700">Tốc độ học và tỷ lệ đúng hạng nhất</text>
+<text x="75" y="100" text-anchor="start" fill="#455f70" font-size="21" font-weight="400">90 tình huống   ·   Phản hồi nhất quán   ·   Mỗi cột V2 dùng một giá trị α</text>
+<text x="48" y="151" text-anchor="start" fill="#455f70" font-size="20" font-weight="400">HR@1 (%)    ·    Độ đậm của ô V2 tăng từ 0 đến 100%</text>
+<rect x="935" y="136" width="20" height="16" fill="#3156a1"/>
+<text x="965" y="151" text-anchor="start" fill="#102d42" font-size="20" font-weight="700">V1</text>
+<rect x="1040" y="136" width="20" height="16" fill="#007561"/>
+<text x="1070" y="151" text-anchor="start" fill="#102d42" font-size="20" font-weight="700">V2</text>
+<text x="124" y="208" text-anchor="middle" fill="#102d42" font-size="19" font-weight="700">Số phản hồi</text>
+<text x="284.5" y="208" text-anchor="middle" fill="#3156a1" font-size="19" font-weight="700">V1</text>
+<text x="443.5" y="208" text-anchor="middle" fill="#007561" font-size="19" font-weight="700">V2 · α 0,01</text>
+<text x="602.5" y="208" text-anchor="middle" fill="#007561" font-size="19" font-weight="700">V2 · α 0,05</text>
+<text x="761.5" y="208" text-anchor="middle" fill="#007561" font-size="19" font-weight="700">V2 · α 0,10</text>
+<text x="920.5" y="208" text-anchor="middle" fill="#007561" font-size="19" font-weight="700">V2 · α 0,20</text>
+<text x="1079.5" y="208" text-anchor="middle" fill="#007561" font-size="19" font-weight="700">V2 · α 0,50</text>
+<text x="125" y="264.5" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">0</text>
+<rect x="207" y="226" width="155" height="65" fill="#3156a1"/>
+<text x="284.5" y="265.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">62,22</text>
+<rect x="366" y="226" width="155" height="65" fill="rgb(96,141,132)"/>
+<text x="443.5" y="265.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">62,22</text>
+<rect x="525" y="226" width="155" height="65" fill="rgb(96,141,132)"/>
+<text x="602.5" y="265.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">62,22</text>
+<rect x="684" y="226" width="155" height="65" fill="rgb(96,141,132)"/>
+<text x="761.5" y="265.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">62,22</text>
+<rect x="843" y="226" width="155" height="65" fill="rgb(96,141,132)"/>
+<text x="920.5" y="265.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">62,22</text>
+<rect x="1002" y="226" width="155" height="65" fill="rgb(96,141,132)"/>
+<text x="1079.5" y="265.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">62,22</text>
+<text x="125" y="333.5" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">1</text>
+<rect x="207" y="295" width="155" height="65" fill="#3156a1"/>
+<text x="284.5" y="334.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">62,22</text>
+<rect x="366" y="295" width="155" height="65" fill="rgb(96,141,132)"/>
+<text x="443.5" y="334.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">62,22</text>
+<rect x="525" y="295" width="155" height="65" fill="rgb(88,134,126)"/>
+<text x="602.5" y="334.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">65,56</text>
+<rect x="684" y="295" width="155" height="65" fill="rgb(82,130,121)"/>
+<text x="761.5" y="334.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">67,78</text>
+<rect x="843" y="295" width="155" height="65" fill="rgb(62,116,106)"/>
+<text x="920.5" y="334.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">75,56</text>
+<rect x="1002" y="295" width="155" height="65" fill="rgb(20,85,73)"/>
+<text x="1079.5" y="334.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">92,22</text>
+<text x="125" y="402.5" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">3</text>
+<rect x="207" y="364" width="155" height="65" fill="#3156a1"/>
+<text x="284.5" y="403.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">62,22</text>
+<rect x="366" y="364" width="155" height="65" fill="rgb(91,136,128)"/>
+<text x="443.5" y="403.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">64,44</text>
+<rect x="525" y="364" width="155" height="65" fill="rgb(76,126,117)"/>
+<text x="602.5" y="403.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">70,00</text>
+<rect x="684" y="364" width="155" height="65" fill="rgb(48,106,95)"/>
+<text x="761.5" y="403.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">81,11</text>
+<rect x="843" y="364" width="155" height="65" fill="rgb(20,85,73)"/>
+<text x="920.5" y="403.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">92,22</text>
+<rect x="1002" y="364" width="155" height="65" fill="rgb(0,71,58)"/>
+<text x="1079.5" y="403.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">100,00</text>
+<text x="125" y="471.5" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">5</text>
+<rect x="207" y="433" width="155" height="65" fill="#3156a1"/>
+<text x="284.5" y="472.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">62,22</text>
+<rect x="366" y="433" width="155" height="65" fill="rgb(88,134,126)"/>
+<text x="443.5" y="472.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">65,56</text>
+<rect x="525" y="433" width="155" height="65" fill="rgb(59,114,104)"/>
+<text x="602.5" y="472.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">76,67</text>
+<rect x="684" y="433" width="155" height="65" fill="rgb(28,91,80)"/>
+<text x="761.5" y="472.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">88,89</text>
+<rect x="843" y="433" width="155" height="65" fill="rgb(8,77,65)"/>
+<text x="920.5" y="472.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">96,67</text>
+<rect x="1002" y="433" width="155" height="65" fill="rgb(0,71,58)"/>
+<text x="1079.5" y="472.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">100,00</text>
+<text x="125" y="540.5" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">10</text>
+<rect x="207" y="502" width="155" height="65" fill="#3156a1"/>
+<text x="284.5" y="541.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">62,22</text>
+<rect x="366" y="502" width="155" height="65" fill="rgb(82,130,121)"/>
+<text x="443.5" y="541.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">67,78</text>
+<rect x="525" y="502" width="155" height="65" fill="rgb(28,91,80)"/>
+<text x="602.5" y="541.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">88,89</text>
+<rect x="684" y="502" width="155" height="65" fill="rgb(11,79,67)"/>
+<text x="761.5" y="541.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">95,56</text>
+<rect x="843" y="502" width="155" height="65" fill="rgb(0,71,58)"/>
+<text x="920.5" y="541.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">100,00</text>
+<rect x="1002" y="502" width="155" height="65" fill="rgb(0,71,58)"/>
+<text x="1079.5" y="541.5" text-anchor="middle" fill="white" font-size="22" font-weight="700">100,00</text>
+<text x="600" y="604" text-anchor="middle" fill="#455f70" font-size="19" font-weight="400">V1 giữ nguyên vì không học từ phản hồi. α mặc định của V2 bằng 0,10.</text>
+<line x1="48" y1="623" x2="1152" y2="623" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="48" y="656" text-anchor="start" fill="#455f70" font-size="17" font-weight="400">PETCARE    /    3.0     •     Mô phỏng ngoại tuyến     /     Hình 05</text>
+<text x="1152" y="656" text-anchor="end" fill="#455f70" font-size="17" font-weight="400">metrics_by_alpha.csv</text>
+</svg>

@@ -136,6 +136,7 @@ services:
       AI_HOME_MONITORING_APPROVED: ${AI_HOME_MONITORING_APPROVED:-false}
       AI_CLINICAL_REVIEW_READY: ${AI_CLINICAL_REVIEW_READY:-false}
       AI_RECOMMENDATION_URL: http://ai-recommendation:8004
+      AI_RECOMMENDATION_V2_ENABLED: ${AI_RECOMMENDATION_V2_ENABLED:-true}
       NOTIFICATION_SERVICE_URL: http://notification-service:8083
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-petcare_internal_dev_key}
       CORS_ALLOWED_ORIGIN_PATTERNS: ${CORS_ALLOWED_ORIGIN_PATTERNS:-http://localhost,http://localhost:*,http://127.0.0.1,http://127.0.0.1:*}
