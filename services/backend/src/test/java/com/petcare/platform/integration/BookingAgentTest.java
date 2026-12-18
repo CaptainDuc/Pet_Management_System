@@ -24,12 +24,19 @@ import static org.mockito.Mockito.*;
 class BookingAgentTest extends IntegrationTestBase {
     @MockBean private AgentClient agent;
     @MockBean private RecommendationClient engine;
-    @MockBean private RecommendationService recommendations;
+    @SpyBean private RecommendationService recommendations;
     @MockBean private AiService knowledge;
     @SpyBean private PetRepository pets;
+    private final List<UUID> fixtureServices = new ArrayList<>();
+
+    @org.junit.jupiter.api.AfterEach void retireFixtureServices() {
+        // IntegrationTestBase retains the catalog. Avoid ambiguous matches in later parser tests.
+        fixtureServices.forEach(id -> jdbc.update("update services set is_active=false where id=?", id));
+    }
 
     @Override protected Scenario newScenario(String role) {
         var scenario = super.newScenario(role);
+        fixtureServices.add(scenario.serviceId());
         jdbc.update("update services set name='Dưỡng lông' where id=?", scenario.serviceId());
         return scenario;
     }
@@ -199,12 +206,23 @@ class BookingAgentTest extends IntegrationTestBase {
         verifyNoInteractions(agent);
     }
 
+    // Keep the real shared validator and tracking service. Only the external ranking call is a fixture.
+    private void serviceFixture(Scenario s) {
+        var price = BigDecimal.valueOf(150000);
+        var item = new Recommendation.Item(s.serviceId(), "Dưỡng lông", price, 30);
+        var option = new Recommendation.EngineOption(List.of(s.serviceId()), List.of(item), price, 30, BigDecimal.ZERO,
+                BigDecimal.valueOf(90), new Recommendation.Scores(40, 35, 15, 0), List.of(
+                "Đáp ứng đủ 1 nhu cầu đã chọn.", "Giá thấp nhất trong các phương án đang so sánh.",
+                "Thời lượng ngắn nhất trong các phương án đang so sánh."), List.of(),
+                new BigDecimal("0.8333333333333333333333333333333333"),
+                new Recommendation.Features(BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO));
+        when(engine.recommend(any())).thenReturn(new Recommendation.EngineResponse("knowledge-based-v1",
+                price, 30, 1, List.of(option), "Gợi ý", new Recommendation.Diagnostics(price, 30)));
+    }
+
     @Test void shoppingUsesOneBudgetAndDoesNotPlaceOrders() {
         var s = newScenario("STAFF");
-        var option = new Recommendation.Option(List.of(s.serviceId()), List.of(new Recommendation.Item(s.serviceId(), "Dưỡng lông", BigDecimal.valueOf(150000), 30)),
-                BigDecimal.valueOf(150000), 30, BigDecimal.ZERO, 90, new Recommendation.Scores(40, 35, 15, 0), List.of("Đủ nhu cầu"), List.of());
-        when(recommendations.recommend(eq(s.customer().id()), any())).thenReturn(new Recommendation.Response("knowledge-based-v1", s.petId(), "Mimi", option.items(),
-                option.totalPrice(), 30, BigDecimal.valueOf(200000), 210, 1, List.of(option), "Gợi ý"));
+        serviceFixture(s);
         UUID id = jdbc.queryForObject("select id from product_variants where sku='CF10-1'",UUID.class);
         long price = jdbc.queryForObject("select price from product_variants where id=?",Long.class,id);
         when(engine.products(any())).thenAnswer(call -> {
@@ -252,10 +270,7 @@ class BookingAgentTest extends IntegrationTestBase {
 
     @Test void mixedRequestKeepsOneBudgetAndRemembersConstraintsOnlyForThisPet() {
         var s = newScenario("STAFF");
-        var option = new Recommendation.Option(List.of(s.serviceId()), List.of(new Recommendation.Item(s.serviceId(), "Dưỡng lông", BigDecimal.valueOf(150000), 30)),
-                BigDecimal.valueOf(150000), 30, BigDecimal.ZERO, 90, new Recommendation.Scores(40,35,15,0), List.of("Đủ nhu cầu"), List.of());
-        when(recommendations.recommend(eq(s.customer().id()), any())).thenReturn(new Recommendation.Response("knowledge-based-v1", s.petId(), "Mimi",
-                option.items(),option.totalPrice(),30,BigDecimal.valueOf(500000),210,1,List.of(option),"Gợi ý"));
+        serviceFixture(s);
         var fish = jdbc.queryForObject("select id from product_variants where sku='CF06-1'",UUID.class);
         when(engine.products(any())).thenAnswer(call -> {
             ProductRecommendationService.Input input = call.getArgument(0);
@@ -315,6 +330,7 @@ class BookingAgentTest extends IntegrationTestBase {
         var s = newScenario("STAFF");
         var duplicate = idOf(send(HttpMethod.POST, "/api/v1/services", s.admin().token(),
                 Map.of("name","Dưỡng lông","basePrice",180000,"durationMinutes",45)));
+        fixtureServices.add(duplicate);
         var call = tool(0,"recommend_services",Map.of("petId",s.petId(),"serviceIds",List.of(s.serviceId(),duplicate)));
         when(agent.step(anyList(),anyMap(),anyLong())).thenReturn(call,answer("Bạn muốn dùng dịch vụ nào?"));
         var reply = turn(s,null,"MESSAGE","So sánh dịch vụ dưỡng lông cho Mimi",null,null);
@@ -324,10 +340,7 @@ class BookingAgentTest extends IntegrationTestBase {
 
     @Test void recommendationsAreSelectableThroughTheSameConversation() {
         var s = newScenario("STAFF");
-        var option = new Recommendation.Option(List.of(s.serviceId()), List.of(new Recommendation.Item(s.serviceId(), "Dưỡng lông", BigDecimal.valueOf(150000), 30)),
-                BigDecimal.valueOf(150000), 30, BigDecimal.ZERO, 90, new Recommendation.Scores(40, 35, 15, 0), List.of("Đủ nhu cầu"), List.of());
-        when(recommendations.recommend(eq(s.customer().id()), any())).thenReturn(new Recommendation.Response("knowledge-based-v1", s.petId(), "Mimi", option.items(),
-                option.totalPrice(), 30, BigDecimal.valueOf(200000), 210, 1, List.of(option), "Gợi ý"));
+        serviceFixture(s);
         var round = new AtomicInteger();
         when(agent.step(anyList(), anyMap(), anyLong())).thenAnswer(call -> {
             if (round.getAndIncrement() == 0) return tool(0, "recommend_services", Map.of("petId", s.petId(), "serviceIds", List.of(s.serviceId()), "budget", 200000));

@@ -17,6 +17,8 @@ import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static com.petcare.platform.ai.domain.RecommendationTracking.ModelVersion.KNOWLEDGE_BASED_V1;
+
 @Service
 @RequiredArgsConstructor
 public class RecommendationService {
@@ -25,7 +27,7 @@ public class RecommendationService {
     private final PetService petService;
     private final RecommendationClient engine;
 
-    private static boolean bookable(CareService s) {
+    static boolean bookable(CareService s) {
         return s.isActive() && !s.isRequiresVeterinarian() && !ClinicFaq.isClinicalService(s.getName());
     }
 
@@ -37,12 +39,16 @@ public class RecommendationService {
                 .map(RecommendationService::item).toList();
     }
 
-    @Transactional(readOnly = true)
-    public Response recommend(UUID userId, Request request) {
+    String ownedPetName(UUID userId, UUID petId) {
         if (userId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-        var pet = pets.findByIdAndActiveTrue(request.petId())
-                .filter(p -> userId.equals(p.getOwnerId()))
-                .orElseThrow(() -> new ResourceNotFoundException("Pet", request.petId()));
+        return pets.findByIdAndActiveTrue(petId).filter(p -> userId.equals(p.getOwnerId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Pet", petId)).getName();
+    }
+
+    record Catalog(List<Item> needs, List<CatalogItem> services, Set<UUID> history) {}
+
+    // Materialize all lazy components before leaving the caller's read transaction.
+    Catalog catalog(UUID userId, Request request) {
         if (new HashSet<>(request.serviceIds()).size() != request.serviceIds().size())
             throw new BusinessException("Mỗi nhu cầu chỉ được chọn một lần.");
         var catalog = services.findAll().stream().filter(RecommendationService::bookable)
@@ -51,10 +57,9 @@ public class RecommendationService {
             var service = catalog.get(id);
             if (service == null || !service.getIncludedServiceIds().isEmpty())
                 throw new BusinessException("Nhu cầu không còn khả dụng. Hãy tải lại danh sách dịch vụ.");
-            return service;
-        }).sorted(Comparator.comparing(CareService::getId)).toList();
-        int maxMinutes = request.maxDurationMinutes() == null ? 210 : request.maxDurationMinutes();
-        var previous = petService.careHistory(userId, pet.getId()).stream()
+            return item(service);
+        }).sorted(Comparator.comparing(Item::id)).toList();
+        var previous = petService.careHistory(userId, request.petId()).stream()
                 .map(PetService.CareVisit::serviceId).collect(Collectors.toSet());
         var features = catalog.values().stream().sorted(Comparator.comparing(CareService::getId))
                 .map(s -> {
@@ -64,53 +69,62 @@ public class RecommendationService {
                     return new CatalogItem(s.getId(), s.getName(), s.getBasePrice(), s.getDurationMinutes(),
                             Set.copyOf(s.getIncludedServiceIds()), coverage);
                 }).toList();
-        var result = engine.recommend(new EngineRequest(request.serviceIds(), features, previous, request.budget(), maxMinutes));
-        validate(result, catalog, requested, request.budget(), maxMinutes);
-        var options = result.recommendations().stream().map(o -> new Option(o.serviceIds(),
-                o.serviceIds().stream().map(catalog::get).map(RecommendationService::item).toList(),
-                o.totalPrice(), o.durationMinutes(), o.savings(), o.score(), o.scores(), o.reasons(), o.extraServices())).toList();
-        return new Response(result.modelVersion(), pet.getId(), pet.getName(), requested.stream().map(RecommendationService::item).toList(),
-                price(requested), duration(requested), request.budget(), maxMinutes,
-                result.candidateCount(), options, result.message());
+        return new Catalog(requested, features, previous);
     }
 
-    // The remote model selects and ranks; the core still owns catalogue and booking constraints.
-    private static void validate(EngineResponse result, Map<UUID, CareService> catalog,
-                                 List<CareService> requested, BigDecimal budget, int maxMinutes) {
-        if (result == null || !"knowledge-based-v1".equals(result.modelVersion()) || result.recommendations() == null
-                || result.candidateCount() < 0 || result.recommendations().size() != Math.min(3, result.candidateCount())
-                || result.baselinePrice() == null || result.baselinePrice().compareTo(price(requested)) != 0
-                || result.baselineDurationMinutes() != duration(requested) || result.message() == null)
+    // Legacy V1 entry point for callers without diagnostics or tracking.
+    @Transactional(readOnly = true)
+    public Response recommend(UUID userId, Request request) {
+        var name = ownedPetName(userId, request.petId());
+        var catalog = catalog(userId, request);
+        int minutes = request.maxDurationMinutes() == null ? 210 : request.maxDurationMinutes();
+        var input = new EngineRequest(request.serviceIds(), catalog.services(), catalog.history(), request.budget(),
+                minutes, KNOWLEDGE_BASED_V1.dbValue(), false, null);
+        var result = engine.recommend(input);
+        if (result == null || !input.modelVersion().equals(result.modelVersion()) || result.plans() == null
+                || result.candidateCount() < 0 || result.plans().size() != Math.min(3, result.candidateCount())
+                || result.baselinePrice() == null || result.baselinePrice().compareTo(price(catalog.needs())) != 0
+                || result.baselineDurationMinutes() != duration(catalog.needs()) || result.message() == null)
             throw RecommendationClient.unavailable();
+
+        var byId = catalog.services().stream().collect(Collectors.toMap(CatalogItem::id, s -> s));
+        var options = new ArrayList<Option>();
         var seen = new HashSet<Set<UUID>>();
-        for (var option : result.recommendations()) {
+        for (var option : result.plans()) {
             if (option == null || option.serviceIds() == null || option.serviceIds().isEmpty()
-                    || option.serviceIds().stream().anyMatch(Objects::isNull)
+                    || option.serviceIds().stream().anyMatch(id -> !byId.containsKey(id))
                     || new HashSet<>(option.serviceIds()).size() != option.serviceIds().size()
-                    || !seen.add(Set.copyOf(option.serviceIds())) || option.serviceIds().stream().anyMatch(id -> !catalog.containsKey(id)))
-                throw RecommendationClient.unavailable();
-            var plan = option.serviceIds().stream().map(catalog::get).toList();
+                    || !seen.add(Set.copyOf(option.serviceIds()))) throw RecommendationClient.unavailable();
+            var plan = option.serviceIds().stream().map(byId::get).toList();
             var coverage = new HashSet<UUID>();
             for (var s : plan) {
-                var covered = new HashSet<>(s.coveredServiceIds()); covered.add(s.getId());
-                if (!Collections.disjoint(coverage, covered) || s.getIncludedServiceIds().stream().anyMatch(id ->
-                        !catalog.containsKey(id) || !catalog.get(id).getIncludedServiceIds().isEmpty()))
+                var covered = CareService.expandCoverage(s.includedServiceIds());
+                covered.add(s.id());
+                if (!Collections.disjoint(coverage, covered) || s.includedServiceIds().stream().anyMatch(id ->
+                        !byId.containsKey(id) || !byId.get(id).includedServiceIds().isEmpty()))
                     throw RecommendationClient.unavailable();
                 coverage.addAll(covered);
             }
-            BigDecimal total = price(plan);
-            if (requested.stream().anyMatch(s -> !coverage.contains(s.getId()))
+            var items = plan.stream().map(RecommendationService::item).toList();
+            var total = price(items);
+            if (!coverage.containsAll(input.serviceIds())
                     || option.totalPrice() == null || option.totalPrice().compareTo(total) != 0
-                    || option.durationMinutes() != duration(plan) || option.durationMinutes() > maxMinutes
-                    || (budget != null && total.compareTo(budget) > 0)
-                    || option.savings() == null || option.savings().compareTo(price(requested).subtract(total).max(BigDecimal.ZERO)) != 0
-                    || !Double.isFinite(option.score()) || option.score() < 0 || option.score() > 100
+                    || option.durationMinutes() != duration(items) || option.durationMinutes() > minutes
+                    || (input.budget() != null && total.compareTo(input.budget()) > 0)
+                    || option.savings() == null || option.savings().compareTo(result.baselinePrice().subtract(total).max(BigDecimal.ZERO)) != 0
+                    || option.score() == null || option.score().signum() < 0 || option.score().compareTo(BigDecimal.valueOf(100)) > 0
                     || option.scores() == null || option.reasons() == null || option.reasons().isEmpty() || option.extraServices() == null)
                 throw RecommendationClient.unavailable();
+            options.add(new Option(option.serviceIds(), items, total, option.durationMinutes(), option.savings(),
+                    option.score(), option.scores(), option.reasons(), option.extraServices(), null));
         }
+        return new Response(result.modelVersion(), request.petId(), name, catalog.needs(),
+                price(catalog.needs()), duration(catalog.needs()), request.budget(), minutes,
+                result.candidateCount(), options, result.message());
     }
 
     private static Item item(CareService s) { return new Item(s.getId(), s.getName(), s.getBasePrice(), s.getDurationMinutes()); }
-    private static BigDecimal price(List<CareService> plan) { return plan.stream().map(CareService::getBasePrice).reduce(BigDecimal.ZERO, BigDecimal::add); }
-    private static int duration(List<CareService> plan) { return plan.stream().mapToInt(CareService::getDurationMinutes).sum(); }
+    static Item item(CatalogItem s) { return new Item(s.id(), s.name(), s.price(), s.durationMinutes()); }
+    static BigDecimal price(List<Item> plan) { return plan.stream().map(Item::price).reduce(BigDecimal.ZERO, BigDecimal::add); }
+    static int duration(List<Item> plan) { return plan.stream().mapToInt(Item::durationMinutes).sum(); }
 }

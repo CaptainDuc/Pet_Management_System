@@ -22,6 +22,7 @@ import java.util.stream.LongStream;
 import static com.petcare.platform.ai.domain.RecommendationPreference.Criterion.*;
 import static com.petcare.platform.ai.service.RecommendationRequestIdentity.Decision.*;
 import static com.petcare.platform.ai.service.RecommendationRequestIdentity.direct;
+import static com.petcare.platform.ai.service.RecommendationRequestIdentity.chat;
 import static org.assertj.core.api.Assertions.*;
 
 class RecommendationRequestIdentityTest {
@@ -38,6 +39,30 @@ class RecommendationRequestIdentityTest {
 
     private static RecommendationRequestIdentity client(String id) {
         return direct(CUSTOMER, id, BODY, LOW_PRICE);
+    }
+
+    @Test void chatScopeIsIndependentOfNormalizedInputsAndDistinctFromDirect() {
+        var session = UUID.randomUUID();
+        String turn = "x:|\\\"".repeat(16);
+        var rule = chat(CUSTOMER, session, turn, Source.CHAT_RULE, 0, BODY, false);
+        var reordered = new Recommendation.Request(PET, List.of(A, B), new BigDecimal("300000"), 210);
+        var retry = chat(CUSTOMER, session, turn, Source.CHAT_RULE, 0, reordered, false);
+        assertThat(rule.requestKey()).isEqualTo(retry.requestKey()).hasSizeLessThanOrEqualTo(100);
+        assertThat(rule.requestHash()).isEqualTo(retry.requestHash());
+        var mixed = chat(CUSTOMER, session, turn, Source.CHAT_RULE, 0, BODY, true);
+        assertThat(mixed.requestKey()).isEqualTo(rule.requestKey());
+        assertThat(mixed.requestHash()).isNotEqualTo(rule.requestHash());
+        var agent = chat(CUSTOMER, session, turn, Source.CHAT_AGENT, 0, BODY, false);
+        var second = chat(CUSTOMER, session, turn, Source.CHAT_AGENT, 1, BODY, false);
+        assertThat(second.requestKey()).isEqualTo(agent.requestKey());
+        assertThat(second.callNo()).isOne();
+        assertThat(List.of(rule.requestKey(), agent.requestKey(), client(turn).requestKey(),
+                chat(CUSTOMER, UUID.randomUUID(), turn, Source.CHAT_AGENT, 0, BODY, false).requestKey(),
+                chat(UUID.randomUUID(), session, turn, Source.CHAT_AGENT, 0, BODY, false).requestKey(),
+                chat(CUSTOMER, session, "y" + turn.substring(1), Source.CHAT_AGENT, 0, BODY, false).requestKey()))
+                .doesNotHaveDuplicates();
+        assertThatIllegalArgumentException().isThrownBy(() -> chat(CUSTOMER, session, turn, Source.DIRECT, 0, BODY, false));
+        assertThatIllegalArgumentException().isThrownBy(() -> chat(CUSTOMER, session, turn, Source.CHAT_RULE, -1, BODY, false));
     }
 
     private static RequestHash hash(UUID pet, List<UUID> ids, BigDecimal budget, Integer minutes, Criterion priority) {

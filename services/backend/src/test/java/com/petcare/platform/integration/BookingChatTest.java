@@ -259,6 +259,8 @@ class BookingChatTest extends IntegrationTestBase {
         var original = json(send(HttpMethod.GET,path+"/"+old.path("conversationId").asText(),s.customer().token(),null));
         assertThat(original.at("/data/draft/id").asText()).isEqualTo(draftId(old).toString());
         body.put("serviceIds",List.of(s.serviceId(), UUID.fromString("ca4e1000-0000-4000-8000-000000000009")));
+        assertThat(send(HttpMethod.POST,path,s.customer().token(),body).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        body.put("requestId", UUID.randomUUID());
         var multiple=json(send(HttpMethod.POST,path,s.customer().token(),body)).path("data");
         assertThat(multiple.path("stage").asText()).isEqualTo("SERVICE");
         assertThat(multiple.path("choices")).filteredOn(c -> c.path("selected").asBoolean()).hasSize(2);
@@ -268,11 +270,13 @@ class BookingChatTest extends IntegrationTestBase {
         assertThat(price.path("petId").asText()).isEqualTo(bong.toString());
         assertThat(price.path("serviceIds")).extracting(JsonNode::asText).contains(s.serviceId().toString());
         body.put("message","Vậy đặt lại nhé"); body.put("previousQuestion",priceQuestion);
+        body.put("requestId", UUID.randomUUID());
         body.put("serviceIds",List.of(s.serviceId()));
         var fromPrice=json(send(HttpMethod.POST,path,s.customer().token(),body)).path("data");
         assertThat(fromPrice.path("slots")).isNotEmpty();
         assertThat(fromPrice.at("/slots/0/startTime").asText()).startsWith(s.date().toString());
         body.put("choiceId",createPet(newUser("CUSTOMER").token()));
+        body.put("requestId", UUID.randomUUID());
         assertThat(send(HttpMethod.POST,path,s.customer().token(),body).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(count(s)).isZero();
     }

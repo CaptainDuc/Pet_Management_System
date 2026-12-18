@@ -1,6 +1,7 @@
 package com.petcare.platform.ai.dto;
 
 import com.petcare.platform.booking.dto.BookingResponse;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.*;
@@ -13,9 +14,19 @@ public final class BookingChat {
                           @Size(max=2000) String message,
                           @NotBlank @Pattern(regexp="PROFILE_PICK|PROFILE_CHANGE|PROFILE_SAVE|PROFILE_CANCEL|PROFILE_EDIT|PROFILE_SKIP|PROFILE_BEGIN|START|FROM_CARE|MESSAGE|PET|SERVICE|EDIT_SERVICES|TOGGLE_SERVICE|DONE_SERVICES|SLOT|PLAN|CONFIRM") String action,
                           UUID choiceId, UUID draftId, @Size(max=100) List<@NotNull UUID> serviceIds,
-                          @Size(max=2000) String previousQuestion) {}
+                          @Size(max=2000) String previousQuestion, UUID recommendationId, UUID optionId) {}
     public record Choice(UUID id, String label, String detail, String action, boolean selected, boolean included,
-                         List<UUID> variantIds, Long productTotal) {
+                         List<UUID> variantIds, Long productTotal,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) UUID recommendationId,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) UUID optionId,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) String modelVersion,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) Integer rank,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) String personalizationReason,
+                         @JsonInclude(JsonInclude.Include.NON_NULL) Boolean feedbackEligible) {
+        public Choice(UUID id, String label, String detail, String action, boolean selected, boolean included,
+                      List<UUID> variantIds, Long productTotal) {
+            this(id,label,detail,action,selected,included,variantIds,productTotal,null,null,null,null,null,null);
+        }
         public Choice(UUID id, String label, String detail, String action, boolean selected, boolean included) {
             this(id,label,detail,action,selected,included,List.of(),null);
         }
@@ -31,9 +42,12 @@ public final class BookingChat {
     public record Message(String role, String text, String kind, List<Source> sources) {
         public Message(String role, String text) { this(role, text, null, List.of()); }
     }
+    public record FeedbackPrompt(UUID recommendationId, UUID optionId, Instant feedbackDeadline, boolean feedbackEligible) {}
     public record Response(UUID conversationId, long revision, OffsetDateTime currentDatetime,
                            String stage, String answer, List<Choice> choices, List<Slot> slots,
-                           Draft draft, BookingResponse booking, List<Message> messages, List<String> tools, UUID petId) {}
+                           Draft draft, BookingResponse booking, List<Message> messages, List<String> tools, UUID petId,
+                           @JsonInclude(JsonInclude.Include.NON_NULL) FeedbackPrompt feedbackPrompt,
+                           @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FeedbackPrompt> pendingFeedback) {}
     public static class Profile {
         public String name, species, gender, breed, age, allergies, resume;
         public BigDecimal weight;
@@ -49,6 +63,7 @@ public final class BookingChat {
     }
     public record AdviceMemory(Advice request, List<String> options) {}
     public static class State {
+        public Set<String> usedRequestIds = new HashSet<>();
         public Map<UUID,AdviceMemory> adviceByPet = new LinkedHashMap<>();
         public Map<UUID,Set<String>> avoidByPet = new LinkedHashMap<>();
         public Set<UUID> pickyEaters = new HashSet<>();
@@ -75,6 +90,8 @@ public final class BookingChat {
         public Integer maxDurationMinutes;
         public String preferredStaffName;
         public Recommendation.Response recommendations;
+        public Map<UUID, UUID> offeredOptions;
+        public Map<UUID, Set<UUID>> planComponents;
         public List<Slot> offers = new ArrayList<>();
         public Draft draft;
         public UUID bookingId;

@@ -38,7 +38,8 @@ public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
         response.setStatus(code.getStatusValue());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
+        boolean interaction = request.getServletPath().matches("/api/v1/ai/recommendations/[^/]+/(events|feedback)");
         objectMapper.writeValue(response.getOutputStream(),
-                ApiResponse.error(code.getStatusValue(), code.getDefaultMessage()));
+                ApiResponse.error(code.getStatusValue(), interaction ? code.name() : code.getDefaultMessage()));
     }
 }

@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeSet;
@@ -68,21 +69,32 @@ final class RecommendationRequestIdentity {
     }
 
     private final UUID customerId;
+    private final UUID conversationId;
+    private final boolean mixed;
     private final String requestKey;
     private final int callNo;
     private final Source source;
     private final Input input;
     private final RequestHash requestHash;
 
-    private RecommendationRequestIdentity(UUID customerId, String requestKey, int callNo, Source source, Input input) {
+    private RecommendationRequestIdentity(UUID customerId, UUID conversationId, String requestKey, int callNo,
+                                          Source source, Input input, boolean mixed) {
         this.customerId = requireNonNull(customerId, "customerId");
+        this.conversationId = conversationId;
+        this.mixed = mixed;
         this.requestKey = requestKey;
         this.callNo = callNo;
         this.source = source;
         this.input = input;
+        String canonical = input.canonicalJson(source);
+        if (source != Source.DIRECT)
+            canonical = JsonNodeFactory.instance.arrayNode().add(canonical).add(mixed).toString();
+        this.requestHash = new RequestHash(sha256(canonical));
+    }
+
+    static byte[] sha256(String value) {
         try {
-            var digest = MessageDigest.getInstance("SHA-256");
-            this.requestHash = new RequestHash(digest.digest(input.canonicalJson(source).getBytes(UTF_8)));
+            return MessageDigest.getInstance("SHA-256").digest(value.getBytes(UTF_8));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 unavailable", e);
         }
@@ -93,19 +105,39 @@ final class RecommendationRequestIdentity {
                                                 Recommendation.Request request, Criterion priority) {
         int minutes = request.maxDurationMinutes() == null ? MAX_MINUTES : request.maxDurationMinutes();
         var input = new Input(request.petId(), request.serviceIds(), request.budget(), minutes, priority);
-        return new RecommendationRequestIdentity(authenticatedCustomerId, directKey(requestId), 0, Source.DIRECT, input);
+        return new RecommendationRequestIdentity(authenticatedCustomerId, null, directKey(requestId), 0, Source.DIRECT, input, false);
+    }
+
+    static RecommendationRequestIdentity chat(UUID customer, UUID conversation, String turnId, Source source,
+                                              int callNo, Recommendation.Request request, boolean mixed) {
+        if (source != Source.CHAT_RULE && source != Source.CHAT_AGENT || callNo < 0 || callNo > Short.MAX_VALUE)
+            throw new IllegalArgumentException("Invalid chat scope");
+        validateId(turnId);
+        // The turn key is independent of the input hash. call_no is a separate part of uq_rec_retry.
+        var scope = JsonNodeFactory.instance.arrayNode().add(1).add(customer.toString())
+                .add(conversation.toString()).add(turnId).add(source.name());
+        var key = source.name() + ":" + HexFormat.of().formatHex(sha256(scope.toString()));
+        var input = new Input(request.petId(), request.serviceIds(), request.budget(),
+                request.maxDurationMinutes() == null ? MAX_MINUTES : request.maxDurationMinutes(), request.priority());
+        return new RecommendationRequestIdentity(customer, conversation, key, callNo, source, input, mixed);
     }
 
     private static String directKey(String requestId) {
         if (requestId == null) return "DIRECT:server:" + UUID.randomUUID();
-        // PostgreSQL counts characters and cannot store NUL or malformed UTF-16 as UTF-8 text.
-        if (requestId.codePointCount(0, requestId.length()) > 80 || BLANK_ID.matcher(requestId).matches()
-                || requestId.indexOf('\0') >= 0 || !UTF_8.newEncoder().canEncode(requestId))
-            throw new IllegalArgumentException("Invalid requestId");
+        validateId(requestId);
         return "DIRECT:client:" + requestId;
     }
 
+    static void validateId(String requestId) {
+        // PostgreSQL counts characters and cannot store NUL or malformed UTF-16 as UTF-8 text.
+        if (requestId == null || requestId.codePointCount(0, requestId.length()) > 80 || BLANK_ID.matcher(requestId).matches()
+                || requestId.indexOf('\0') >= 0 || !UTF_8.newEncoder().canEncode(requestId))
+            throw new IllegalArgumentException("Invalid requestId");
+    }
+
     UUID customerId() { return customerId; }
+    UUID conversationId() { return conversationId; }
+    boolean mixed() { return mixed; }
     String requestKey() { return requestKey; }
     int callNo() { return callNo; }
     Source source() { return source; }

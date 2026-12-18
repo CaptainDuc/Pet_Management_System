@@ -13,6 +13,7 @@ import com.petcare.platform.pet.repository.PetRepository;
 import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -90,7 +91,8 @@ class RecommendationTrackingService {
             case CONFLICT -> throw new RequestConflictException();
             case RETRY -> {
                 var request = found.orElseThrow();
-                if (!request.petId().equals(identity.input().petId()) || request.source() != identity.source())
+                if (!request.petId().equals(identity.input().petId()) || request.source() != identity.source()
+                        || !Objects.equals(request.conversationId(), identity.conversationId()))
                     throw new RequestConflictException();
                 var options = repository.findOptions(identity.customerId(), request.recommendationId());
                 yield Optional.of(new Saved(request, options, false));
@@ -107,9 +109,18 @@ class RecommendationTrackingService {
         var identity = generation.identity();
         var existing = lookup(identity);
         if (existing.isPresent()) return existing.get();
+        return persist(prepare(generation));
+    }
 
+    record Generated(Request request, List<Option> options) {}
+
+    // Allocate stable option IDs in memory. Chat can now finish all tool rounds before taking any pet locks.
+    Generated prepare(Generation generation) {
+        var identity = generation.identity();
         var input = identity.input();
-        if (identity.source() != Source.DIRECT || generation.ranking().priority() != input.priority())
+        if ((identity.source() == Source.DIRECT) != (identity.conversationId() == null)
+                || generation.ranking().priority() != input.priority()
+                || identity.source() != Source.DIRECT && identity.mixed() != (generation.ranking().rankingMode() == RankingMode.MIXED_V1))
             throw new IllegalArgumentException("Inconsistent generation context");
         var summary = new CandidateSummary(input.serviceIds(), input.budget(), input.maxDurationMinutes(),
                 generation.baselinePrice(), generation.baselineDurationMinutes(), generation.candidateCount(),
@@ -123,11 +134,28 @@ class RecommendationTrackingService {
 
         var id = UUID.randomUUID();
         var options = options(id, summary, generation.plans());
-        var request = new Request(id, identity.customerId(), input.petId(), null, identity.requestKey(),
+        var request = new Request(id, identity.customerId(), input.petId(), identity.conversationId(), identity.requestKey(),
                 identity.callNo(), identity.requestHash(), identity.source(), generation.ranking(), summary,
                 engineSnapshot(generation, options), generation.message(), clock.instant().truncatedTo(ChronoUnit.MICROS));
+        return new Generated(request, options);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Saved recordChatGenerated(Generated generated) {
+        var request = generated.request();
+        if (request.source() == Source.DIRECT || request.conversationId() == null)
+            throw new IllegalArgumentException("Missing chat scope");
+        if (pets.lockActiveOwnedPet(request.customerId(), request.petId()).isEmpty())
+            throw new InteractionException(InteractionFailure.PET_UNAVAILABLE);
+        var saved = persist(generated);
+        // A valid retry would already have replayed the locked session before any tool ran.
+        if (!saved.created()) throw new RequestConflictException();
+        return saved;
+    }
+
+    private Saved persist(Generated generated) {
         try {
-            return repository.save(request, options);
+            return repository.save(generated.request(), generated.options());
         } catch (InvalidDataAccessApiUsageException e) {
             // The application's JPA exception translator wraps the repository's IllegalStateException.
             if (e.getCause() instanceof RequestConflictException conflict) throw conflict;
@@ -211,15 +239,21 @@ class RecommendationTrackingService {
     /** The caller supplies the authenticated principal's ID for both event methods. */
     @Transactional
     public Interaction recordDisplayed(UUID authenticatedCustomerId, UUID recommendationId, UUID optionId) {
-        return recordInteraction(authenticatedCustomerId, recommendationId, optionId, EventType.DISPLAYED);
+        return recordInteraction(authenticatedCustomerId, recommendationId, optionId, EventType.DISPLAYED, null);
     }
 
     @Transactional
     public Interaction recordDirectSelection(UUID authenticatedCustomerId, UUID recommendationId, UUID optionId) {
-        return recordInteraction(authenticatedCustomerId, recommendationId, optionId, EventType.SELECTED);
+        return recordInteraction(authenticatedCustomerId, recommendationId, optionId, EventType.SELECTED, null);
     }
 
-    private Interaction recordInteraction(UUID customerId, UUID recommendationId, UUID optionId, EventType event) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Interaction recordChatSelection(ChatPlan plan) {
+        var choice = plan.choice();
+        return recordInteraction(plan.customer(), choice.recommendationId(), choice.optionId(), EventType.SELECTED, plan);
+    }
+
+    private Interaction recordInteraction(UUID customerId, UUID recommendationId, UUID optionId, EventType event, ChatPlan plan) {
         if (customerId == null || recommendationId == null || optionId == null)
             throw new IllegalArgumentException("Missing interaction ID");
 
@@ -231,7 +265,8 @@ class RecommendationTrackingService {
                 .orElseThrow(() -> new InteractionException(InteractionFailure.OPTION_NOT_FOUND));
         if (option.exposure().offeredRank() == null)
             throw new InteractionException(InteractionFailure.NOT_OFFERED);
-        if (event == EventType.SELECTED && request.source() != Source.DIRECT)
+        if (plan != null) plan.verify(request, option);
+        else if (event == EventType.SELECTED && request.source() != Source.DIRECT)
             throw new InteractionException(InteractionFailure.WRONG_SELECTION_FLOW);
 
         var change = switch (event) {

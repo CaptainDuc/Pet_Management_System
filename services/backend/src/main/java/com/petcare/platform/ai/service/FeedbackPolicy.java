@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 final class FeedbackPolicy {
+    static final Duration WINDOW = Duration.ofHours(24);
     private FeedbackPolicy() {}
 
     static boolean rankingAllowsFeedback(RankingMode mode) {
@@ -16,7 +17,7 @@ final class FeedbackPolicy {
     }
 
     static Instant deadline(Instant selectedAt) {
-        return selectedAt.plus(Duration.ofHours(24));
+        return selectedAt.plus(WINDOW);
     }
 
     static boolean windowOpen(Instant selectedAt, Instant serverTime) {

@@ -5,8 +5,19 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.petcare.platform.ai.domain.RecommendationPreference.Criterion.*;
 
 class ChatRecommendationsTest {
+    @Test void explicitPrioritiesMustBeAffirmativeUnambiguousAndSeparateFromLimits() {
+        assertThat(ChatRecommendations.priority("Ưu tiên giá rẻ")).isEqualTo(LOW_PRICE);
+        assertThat(ChatRecommendations.priority("Muốn làm nhanh nhất")).isEqualTo(SHORT_DURATION);
+        assertThat(ChatRecommendations.priority("Ưu tiên dịch vụ đã từng sử dụng")).isEqualTo(FAMILIAR_SERVICE);
+        assertThat(ChatRecommendations.priority("Không cần rẻ nhất, tôi muốn nhanh.")).isEqualTo(SHORT_DURATION);
+        for (String text : List.of("Ngân sách 300k", "Tôi muốn làm trong 90 phút", "Tối đa 1 tiếng",
+                "Không cần nhanh nhất", "Đừng ưu tiên giá rẻ", "Ưu tiên giá rẻ và nhanh nhất",
+                "Không cần dùng dịch vụ quen", "Muốn so sánh giá", "Bé từng sử dụng dịch vụ nào?"))
+            assertThat(ChatRecommendations.priority(text)).as(text).isNull();
+    }
     @Test void alternativeDateRequiresPermissionAndMustBeInsideBookingWindow() {
         var today = java.time.LocalDate.of(2026,12,13);
         var other = BookingChatLanguage.alternative("Tìm chiều nay, nếu không có giờ thì tìm sáng ngày 2026-12-14.",today);

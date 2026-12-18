@@ -175,6 +175,26 @@ public class RecommendationTrackingRepository {
                 .query(RecommendationTrackingRepository::optionRow).optional();
     }
 
+    public record Pending(UUID recommendationId, UUID optionId, UUID conversationId, Instant selectedAt) {}
+
+    public List<Pending> pendingChat(UUID customer, Instant after, Instant now, List<String> modes, UUID recommendation) {
+        return db.sql("""
+                SELECT r.id, o.id, r.conversation_id, o.selected_at
+                FROM recommendation_requests r
+                JOIN recommendation_options o ON o.recommendation_id = r.id
+                JOIN pets p ON p.id = r.pet_id AND p.owner_id = r.customer_id AND p.is_active
+                WHERE r.customer_id = :customer AND r.source IN ('CHAT_RULE','CHAT_AGENT')
+                  AND r.ranking_mode IN (:modes)
+                  AND o.offered_rank IS NOT NULL AND o.selected_at > :after AND o.selected_at <= :now
+                  AND NOT EXISTS (SELECT 1 FROM recommendation_feedback f WHERE f.recommendation_id = r.id)
+                """ + (recommendation == null ? "" : " AND r.id = :id ")
+                + " ORDER BY o.selected_at DESC, r.id LIMIT 5")
+                .param("customer", customer).param("modes", modes).param("id", recommendation)
+                .param("after", after.atOffset(ZoneOffset.UTC)).param("now", now.atOffset(ZoneOffset.UTC))
+                .query((rs, row) -> new Pending(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getObject(3, UUID.class), instant(rs, "selected_at"))).list();
+    }
+
     // Serialize offer and selection decisions without fetching the engine or item snapshots.
     private boolean lockRequest(UUID customerId, UUID recommendationId) {
         return db.sql("SELECT id FROM recommendation_requests WHERE customer_id = ? AND id = ? FOR UPDATE")
