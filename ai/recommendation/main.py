@@ -1,17 +1,44 @@
-"""Stateless, knowledge-based recommendations. Core supplies the live catalogue."""
-from products import ProductRequest, rank_products
+"""Stateless service recommendations. Core supplies the live catalogue."""
 import hmac
+import json
 import os
-from decimal import Decimal, ROUND_HALF_UP
-from typing import Annotated
+from dataclasses import dataclass
+from decimal import Context, Decimal, InvalidOperation, ROUND_HALF_EVEN, ROUND_HALF_UP, localcontext
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, Header, HTTPException
-from pydantic import BaseModel, Field, model_validator
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
+
+from adaptive import Candidate, rank_adaptive
+from products import ProductRequest, rank_products
 
 MODEL_VERSION = "knowledge-based-v1"
+ADAPTIVE_VERSION = "adaptive-v2"
+MAX_MONEY = Decimal("9999999999999.99")
+DECIMAL128 = Context(prec=34, rounding=ROUND_HALF_EVEN)
 INTERNAL_KEY = os.environ.get("INTERNAL_API_KEY", "")
 app = FastAPI(title="PetCare AI Recommendation")
+
+
+# Bound scale before the adaptive calculator checks the exact sum.
+WeightString = Annotated[str, Field(
+    strict=True, max_length=128,
+    pattern=r"^[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)(?:[Ee][+-]?[0-9]{1,3})?$",
+)]
+
+
+class Weights(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    price: WeightString
+    duration: WeightString
+    history: WeightString
+
+    def internal(self) -> dict[str, Decimal]:
+        return {"wPrice": Decimal(self.price), "wDuration": Decimal(self.duration),
+                "wHistory": Decimal(self.history)}
 
 
 class CatalogService(BaseModel):
@@ -29,6 +56,40 @@ class RecommendRequest(BaseModel):
     historyServiceIds: set[UUID] = Field(default_factory=set)
     budget: Decimal | None = Field(default=None, ge=0, le=1_000_000_000, allow_inf_nan=False)
     maxDurationMinutes: int = Field(default=210, ge=15, le=210)
+
+    modelVersion: Literal["knowledge-based-v1", "adaptive-v2"] = MODEL_VERSION
+    includeDiagnostics: StrictBool = False
+    weights: Weights | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def check_v2_minutes(cls, data):
+        # Pydantic's legacy int coercion also accepts True as one minute.
+        if isinstance(data, dict) and data.get("modelVersion") == ADAPTIVE_VERSION:
+            catalog = data.get("catalog")
+            if isinstance(catalog, list):
+                for service in catalog:
+                    if isinstance(service, dict) and type(service.get("durationMinutes")) is not int:
+                        raise ValueError("Expected integer durationMinutes")
+            if type(data.get("maxDurationMinutes", 210)) is not int:
+                raise ValueError("Expected integer maxDurationMinutes")
+        return data
+
+    @model_validator(mode="after")
+    def validate_model(self):
+        if self.modelVersion == MODEL_VERSION:
+            if "weights" in self.model_fields_set:
+                raise ValueError("V1 does not accept weights")
+        else:
+            if self.weights is None:
+                raise ValueError("V2 requires weights")
+            with localcontext(DECIMAL128):
+                amounts = [s.price for s in self.catalog]
+                if self.budget is not None:
+                    amounts.append(self.budget)
+                if any(x > MAX_MONEY or x != x.quantize(Decimal("0.01")) for x in amounts):
+                    raise ValueError("Invalid money amount")
+        return self
 
     @model_validator(mode="after")
     def valid_needs(self):
@@ -100,7 +161,25 @@ def explain_limits(plans, budget, minutes):
     return " ".join(hints) + " Bạn có thể điều chỉnh giới hạn hoặc bớt nhu cầu."
 
 
-def rank(payload: RecommendRequest):
+@dataclass(frozen=True)
+class Plan:
+    services: list[CatalogService]
+    total: Decimal
+    minutes: int
+    familiar: list[CatalogService]
+
+
+@dataclass(frozen=True)
+class PlanPool:
+    catalog: dict[UUID, CatalogService]
+    wanted: set[UUID]
+    baseline: Decimal
+    baseline_minutes: int
+    plans: list[list[CatalogService]]
+    candidates: list[Plan]
+
+
+def generate_plans(payload: RecommendRequest) -> PlanPool:
     catalog = {s.id: s for s in payload.catalog}
     requested = [catalog[id] for id in payload.serviceIds]
     wanted = set(payload.serviceIds)
@@ -122,52 +201,150 @@ def rank(payload: RecommendRequest):
             continue
         add([combo] + [s for s in requested if s.id not in covered])
 
-    candidates = [plan for plan in plans.values()
-                  if duration(plan) <= payload.maxDurationMinutes
-                  and (payload.budget is None or price(plan) <= payload.budget)]
-    response = {"modelVersion": MODEL_VERSION, "baselinePrice": baseline,
-                "baselineDurationMinutes": baseline_minutes, "candidateCount": len(candidates),
-                "recommendations": []}
-    if not candidates:
-        response["message"] = explain_limits(plans.values(), payload.budget, payload.maxDurationMinutes)
+    candidates = []
+    for services in plans.values():
+        minutes = duration(services)
+        if minutes > payload.maxDurationMinutes:
+            continue
+        total = price(services)
+        if payload.budget is not None and total > payload.budget:
+            continue
+        familiar = [s for s in services if s.id in payload.historyServiceIds]
+        candidates.append(Plan(services, total, minutes, familiar))
+    return PlanPool(catalog, wanted, baseline, baseline_minutes, list(plans.values()), candidates)
+
+
+def option(pool: PlanPool, plan: Plan, min_price, min_minutes, score, scores):
+    reasons = [f"Đáp ứng đủ {len(pool.wanted)} nhu cầu đã chọn."]
+    savings = max(pool.baseline - plan.total, Decimal(0))
+    if savings:
+        reasons.append(f"Tiết kiệm {money(savings)} so với đặt riêng các nhu cầu đã chọn.")
+    if plan.total == min_price:
+        reasons.append("Giá thấp nhất trong các phương án đang so sánh.")
+    if plan.minutes == min_minutes:
+        reasons.append("Thời lượng ngắn nhất trong các phương án đang so sánh.")
+    if plan.familiar:
+        reasons.append("Bé từng sử dụng: " + ", ".join(s.name for s in plan.familiar) + ".")
+    extras = sorted({pool.catalog[id].name for s in plan.services for id in s.includedServiceIds
+                     if not ({id} | pool.catalog[id].coveredServiceIds) & pool.wanted})
+    return {"serviceIds": [str(s.id) for s in plan.services], "items": [item(s) for s in plan.services],
+            "totalPrice": plan.total, "durationMinutes": plan.minutes, "savings": savings,
+            "score": score, "scores": scores, "reasons": reasons, "extraServices": extras}
+
+
+def diagnostics(p, t, h, raw):
+    return {"rawScore": str(raw), "features": {"price": str(p), "duration": str(t), "history": str(h)}}
+
+
+def v1_diagnostics(plan, min_price, min_minutes):
+    # Mirror Java Weights.defaults() for tracking only. Legacy ranking uses rounded components.
+    with localcontext(DECIMAL128):
+        p = min_price / plan.total if plan.total else Decimal(1)
+        t = Decimal(min_minutes) / plan.minutes
+        h = Decimal(len(plan.familiar)) / len(plan.services)
+        raw = Decimal(35) / 60 * p + Decimal(15) / 60 * t + Decimal(10) / 60 * h
+        return diagnostics(p, t, h, raw)
+
+
+def rank_v1(pool: PlanPool, include_diagnostics: bool):
+    min_price = min((plan.total for plan in pool.candidates), default=None)
+    min_minutes = min((plan.minutes for plan in pool.candidates), default=None)
+    options = []
+    for plan in pool.candidates:
+        scores = {"needs": 40.0,
+                  "price": rounded(35 * min_price / plan.total) if plan.total else 35.0,
+                  "duration": rounded(15 * Decimal(min_minutes) / plan.minutes),
+                  "history": rounded(10 * Decimal(len(plan.familiar)) / len(plan.services))}
+        result = option(pool, plan, min_price, min_minutes, rounded(sum(scores.values())), scores)
+        if include_diagnostics:
+            result.update(v1_diagnostics(plan, min_price, min_minutes))
+        options.append(result)
+    options.sort(key=lambda o: (-o["score"], o["totalPrice"], o["durationMinutes"], o["serviceIds"]))
+    return options[:3], min_price, min_minutes
+
+
+def rank_v2(pool: PlanPool, payload: RecommendRequest):
+    if pool.baseline > MAX_MONEY:
+        raise HTTPException(422, "Baseline price exceeds tracking limit")
+    try:
+        candidates = [Candidate(tuple(s.id for s in plan.services), plan.total, plan.minutes, source=plan)
+                      for plan in pool.candidates]
+        ranking = rank_adaptive(candidates, payload.weights.internal(), payload.historyServiceIds)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+    options = []
+    for row in ranking.top_three:
+        result = option(pool, row.candidate.source, ranking.min_price, ranking.min_duration,
+                        row.score, dict(row.component_scores))
+        if payload.includeDiagnostics:
+            result.update(diagnostics(row.feature_price, row.feature_duration, row.feature_history, row.raw_score))
+        options.append(result)
+    return options, ranking.min_price, ranking.min_duration
+
+
+def rank(payload: RecommendRequest):
+    # Totals and hard limits must use the same precision as the V2 ranking.
+    with localcontext(DECIMAL128 if payload.modelVersion == ADAPTIVE_VERSION else None):
+        pool = generate_plans(payload)
+        if payload.modelVersion == ADAPTIVE_VERSION:
+            key = "options"
+            options, min_price, min_minutes = rank_v2(pool, payload)
+        else:
+            key = "recommendations"
+            options, min_price, min_minutes = rank_v1(pool, payload.includeDiagnostics)
+
+        response = {"modelVersion": payload.modelVersion, "baselinePrice": pool.baseline,
+                    "baselineDurationMinutes": pool.baseline_minutes, "candidateCount": len(pool.candidates),
+                    key: options}
+        if payload.includeDiagnostics:
+            response["diagnostics"] = {"minPrice": min_price, "minDurationMinutes": min_minutes}
+        if not pool.candidates:
+            response["message"] = explain_limits(pool.plans, payload.budget, payload.maxDurationMinutes)
+        else:
+            response["message"] = ("Gợi ý đáp ứng đủ nhu cầu đã chọn. Giá niêm yết chưa trừ ưu đãi; "
+                                   "giờ trống được kiểm tra khi đặt lịch.")
         return response
 
-    min_price = min(price(plan) for plan in candidates)
-    min_minutes = min(duration(plan) for plan in candidates)
-    options = []
-    for plan in candidates:
-        total, minutes = price(plan), duration(plan)
-        familiar = [s for s in plan if s.id in payload.historyServiceIds]
-        scores = {"needs": 40.0,
-                  "price": rounded(35 * min_price / total) if total else 35.0,
-                  "duration": rounded(15 * Decimal(min_minutes) / minutes),
-                  "history": rounded(10 * Decimal(len(familiar)) / len(plan))}
-        reasons = [f"Đáp ứng đủ {len(requested)} nhu cầu đã chọn."]
-        savings = max(baseline - total, Decimal(0))
-        if savings:
-            reasons.append(f"Tiết kiệm {money(savings)} so với đặt riêng các nhu cầu đã chọn.")
-        if total == min_price:
-            reasons.append("Giá thấp nhất trong các phương án đang so sánh.")
-        if minutes == min_minutes:
-            reasons.append("Thời lượng ngắn nhất trong các phương án đang so sánh.")
-        if familiar:
-            reasons.append("Bé từng sử dụng: " + ", ".join(s.name for s in familiar) + ".")
-        extras = sorted({catalog[id].name for s in plan for id in s.includedServiceIds
-                         if not ({id} | catalog[id].coveredServiceIds) & wanted})
-        options.append({"serviceIds": [str(s.id) for s in plan], "items": [item(s) for s in plan],
-                        "totalPrice": total, "durationMinutes": minutes, "savings": savings,
-                        "score": rounded(sum(scores.values())), "scores": scores,
-                        "reasons": reasons, "extraServices": extras})
-    options.sort(key=lambda o: (-o["score"], o["totalPrice"], o["durationMinutes"], o["serviceIds"]))
-    response["recommendations"] = options[:3]
-    response["message"] = "Gợi ý đáp ứng đủ nhu cầu đã chọn. Giá niêm yết chưa trừ ưu đãi; " \
-                          "giờ trống được kiểm tra khi đặt lịch."
-    return response
+
+class RecommendationBody(Request):
+    async def json(self):
+        data = await super().json()
+        if isinstance(data, dict) and data.get("modelVersion") == ADAPTIVE_VERSION:
+            # Validate fractional prices from the original tokens, even beyond float precision.
+            try:
+                return json.loads(await self.body(), parse_float=Decimal)
+            except InvalidOperation:
+                raise HTTPException(422, "Invalid decimal amount") from None
+        return data
 
 
-@app.post("/recommend", dependencies=[Depends(require_internal_key)])
+class RecommendationRoute(APIRoute):
+    def get_route_handler(self):
+        handle = super().get_route_handler()
+
+        async def receive(request):
+            try:
+                return await handle(RecommendationBody(request.scope, request.receive))
+            except RequestValidationError as exc:
+                # Never echo weights, the catalogue or non-finite JSON inputs in new validation errors.
+                if isinstance(exc.body, dict) and {"weights", "modelVersion", "includeDiagnostics"} & exc.body.keys():
+                    errors = [{"loc": e["loc"], "type": e["type"], "msg": e["msg"]} for e in exc.errors()]
+                    raise HTTPException(422, errors) from None
+                raise
+
+        return receive
+
+
+services = APIRouter(route_class=RecommendationRoute)
+
+
+@services.post("/recommend", dependencies=[Depends(require_internal_key)])
 def recommend(payload: RecommendRequest):
     return rank(payload)
+
+
+app.include_router(services)
 
 
 @app.post("/recommend-products", dependencies=[Depends(require_internal_key)])

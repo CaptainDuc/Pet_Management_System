@@ -16,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
@@ -194,20 +193,16 @@ class RecommendationTrackingService {
     record Interaction(UUID recommendationId, UUID optionId, EventType eventType, Instant recordedAt,
                        boolean duplicate, RankingMode rankingMode) {
         Instant feedbackDeadline() {
-            return eventType == EventType.SELECTED ? recordedAt.plus(Duration.ofHours(24)) : null;
+            return eventType == EventType.SELECTED ? FeedbackPolicy.deadline(recordedAt) : null;
         }
 
         boolean feedbackWindowOpen(Instant serverTime) {
-            return eventType == EventType.SELECTED && !serverTime.isBefore(recordedAt)
-                    && serverTime.isBefore(feedbackDeadline());
+            return eventType == EventType.SELECTED && FeedbackPolicy.windowOpen(recordedAt, serverTime);
         }
 
         // Ranking alone cannot determine whether a new feedback submission is allowed.
         boolean rankingAllowsFeedback() {
-            return switch (rankingMode) {
-                case COLD_START, ADAPTIVE, EXPLICIT_PRIORITY -> true;
-                case FEATURE_DISABLED, MIXED_V1, INVALID_PROFILE -> false;
-            };
+            return FeedbackPolicy.rankingAllowsFeedback(rankingMode);
         }
 
         @Override public String toString() { return "Interaction[type=" + eventType + ", duplicate=" + duplicate + "]"; }
