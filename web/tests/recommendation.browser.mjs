@@ -249,6 +249,7 @@ test('Legacy PLAN, no metadata, no event or feedback when disabled', async t => 
     if (path === chat) { await ok(route, dateStage); return true; }
   });
   assert.equal(await page.locator('.pc-plan-detail').innerText(), legacy.detail);
+  assert.equal(await button(page,'Vì sao được gợi ý?').count(), 0);
   assert.equal(await page.locator('.pc-plan-reason,.pc-priorities').count(), 0);
   await selectB(page).focus();
   await page.keyboard.press('Enter');
@@ -263,6 +264,7 @@ test('Mixed V1 and PRODUCT retain catalog validation, total and basket', async t
   const mixed = { ...card, modelVersion: 'knowledge-based-v1', variantIds: [id(22)], productTotal: 49000 };
   const product = { ...legacy, id: id(23), action: 'PRODUCT', label: 'Khăn tắm', variantIds: [id(22)], productTotal: 49000 };
   const { page, events, feedback } = await fixture(t, { ...base, choices: [mixed, product] });
+  assert.equal(await button(page,'Vì sao được gợi ý?').count(), 0);
   assert.equal(await page.locator('.pc-plan-reason,.pc-priorities').count(), 0);
   for (const buy of await button(page, 'Thêm vào giỏ').all()) {
     await buy.click();
@@ -281,6 +283,83 @@ test('Incomplete tracking reloads the session without selecting or logging the i
   await chatReady(page);
   assert.deepEqual(calls.map(c => c.method), ['GET', 'GET']);
   assert.equal(await page.locator('.pc-plan-reason').count(), 0);
+});
+
+test('One plan, missing snapshot, network failure and reload never submit a choice', async t => {
+  let attempts = 0;
+  const {page, calls} = await fixture(t, offer, async (route, path) => {
+    if (!path.endsWith('/explanation')) return;
+    if (++attempts === 1) await route.abort('failed');
+    else await ok(route, { recommendationId: card.recommendationId, options: [] });
+    return true;
+  });
+  assert.equal(await button(page, 'So sánh phương án').count(), 0);
+  const why = button(page, 'Vì sao được gợi ý?');
+  await why.press('Enter');
+  await button(page, 'Thử lại').click();
+  await page.getByText(/Chưa đủ thông tin/).waitFor();
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await why.waitFor();
+  assert.equal(attempts, 2);
+  assert.ok(calls.every(c => c.method === 'GET' || c.body.eventType === 'DISPLAYED'));
+});
+
+test('Comparison binds two options to their revision and recovers from stale PLAN', async t => {
+  const other = { ...card, id: id(41), optionId: id(42), rank: 2, label: 'Gói thêm' };
+  const choices = [card,other];
+  let picked;
+  const {page, calls} = await fixture(t, {...offer, choices}, async (route, path, body) => {
+    if (path.endsWith('/explanation')) {
+      await ok(route, {recommendationId: card.recommendationId, modelVersion: card.modelVersion,
+        needs: [], basis: 'Gợi ý theo nhu cầu', options: choices.map(c => ({
+          name: c.label, optionId: c.optionId, rank: c.rank, totalPrice: 0, durationMinutes: 15, score: 90,
+          extras: [], components: [],
+        })), comparisons: [{higherId: card.optionId, lowerId: other.optionId, priceDelta: 0, minutesDelta: 0, scoreDelta: 0}]});
+      return true;
+    }
+    if (path === chat) { picked = body; await fail(route,409,'CHAT_CHANGED'); return true; }
+    if (picked && path.startsWith(chat + '/')) { await ok(route,slots); return true; }
+  });
+  await button(page, 'So sánh phương án').click();
+  await page.getByText(/cùng thời lượng và cùng giá/).waitFor();
+  assert.equal(await page.getByRole('dialog').getByRole('combobox').count(), 0);
+  assert.equal(picked, undefined);
+  await button(page, 'Chọn hạng 2').click();
+  await page.getByText('Bạn chọn giờ nhé.').waitFor();
+  assert.deepEqual([picked.action, picked.revision, picked.choiceId, picked.optionId, picked.recommendationId],
+    ['PLAN',base.revision,other.id,other.optionId,other.recommendationId]);
+  assert.equal(await page.getByRole('dialog').count(), 0);
+  assert.equal(await button(page, 'So sánh phương án').count(), 0);
+  assert.equal(calls.filter(c => c.path === chat).length, 1);
+  assert.equal(calls.filter(c => c.body?.eventType === 'SELECTED' || c.path.endsWith('/feedback')).length, 0);
+});
+
+test('Pending multi-reason summary uses only the verified pet, including unchanged values', async t => {
+  const pending = {...dateStage, pendingFeedback:[prompt], messages:[{role:'assistant',text:'Đặt lịch cho Bông'}]};
+  const equal = { beforePercent: 25, afterPercent: 25, deltaPoints: 0 };
+  const {page} = await fixture(t, pending, async (route, path, body) => {
+    if (!path.endsWith('/feedback')) return;
+    await ok(route, {...body, recommendationId:card.recommendationId, preferenceUpdated:true, duplicate:false,
+      feedbackCount:5, learningSummary:{ previousRevision:4,currentRevision:5,petName:'Mimi',
+        price:{beforePercent:60,afterPercent:59,deltaPoints:-1},duration:{beforePercent:15,afterPercent:16,deltaPoints:1},
+        history:equal }},201);
+    return true;
+  });
+  await page.reload();
+  await toggle(page).click();
+  await page.getByLabel(short).check();
+  await page.getByLabel('Giá cả phù hợp').check();
+  await button(page,'Gửi phản hồi').click();
+  const panel = page.locator('.pc-learning');
+  await button(panel,'Xem thay đổi sở thích').click();
+  const text = await panel.innerText();
+  for (const part of ['giá cả phù hợp','thời gian thực hiện ngắn','Mimi','Không đổi']) assert.ok(text.includes(part));
+  assert.doesNotMatch(text,/Bông/);
+  await page.keyboard.press('Escape');
+  assert.equal(await panel.locator('.pc-weight').count(),0);
+  await page.keyboard.press('Escape');
+  assert.equal(await panel.count(),0);
 });
 
 test('PLAN network retry freezes the body, conflict triggers GET and never replays stale PLAN', async t => {
@@ -306,6 +385,22 @@ test('PLAN network retry freezes the body, conflict triggers GET and never repla
   assert.equal(calls.at(-1).path, chat + '/' + base.conversationId);
   assert.equal(feedback().length, 0);
   assert.equal(await selectB(page).count(), 0);
+});
+
+test('Feedback timeout offers retry without claiming learning or blocking the next booking step', async t => {
+  const { page, feedback } = await fixture(t, selected, async (route, path) => {
+    if (path.endsWith('/feedback')) return true; // Leave the response pending until the client aborts.
+    if (path === chat) { await ok(route, slots); return true; }
+  });
+  await page.getByLabel(short).check();
+  await button(page, 'Gửi phản hồi').click();
+  await button(page, 'Thử lại').waitFor({ timeout: 22000 });
+  assert.equal(feedback().length, 1);
+  assert.equal(await page.locator('.pc-learning').count(), 0);
+  assert.equal(await page.getByText(confirmed).count(), 0);
+  await message(page, 'Ngày mai');
+  await page.getByText('Bạn chọn giờ nhé.').waitFor();
+  assert.ok(await page.getByText('Minh').isEnabled());
 });
 
 test('Two reasons, 503 then network then duplicate 200, booking advances during submission', async t => {
@@ -346,6 +441,7 @@ test('Two reasons, 503 then network then duplicate 200, booking advances during 
   release.resolve();
   await page.getByText(confirmed, { exact: true }).waitFor();
   assert.equal(feedback().length, 3);
+  assert.equal(await page.locator('.pc-learning').count(),0);
   assert.ok(await page.getByText('Minh').isEnabled());
   assert.equal(calls.filter(c => c.path === chat).length, 1);
   for (const call of feedback()) assert.deepEqual(call.body, { optionId: card.optionId, reasons: ['SHORT_DURATION', 'LOW_PRICE'] });

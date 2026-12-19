@@ -146,13 +146,15 @@ class CatalogExpansionIT extends IntegrationTestBase {
         assertThat(count("recommendation_requests")).isZero();
     }
 
-    @Test @Order(6) void webFreshCare() throws Exception {
+    private Scenario webScenario(boolean explain) throws Exception {
         seed();
         var s = newScenario("STAFF");
         jdbc.update("update services set is_active=false where name='Kham tong quat'");
         jdbc.update("insert into staff_skills(staff_id,service_id) values(?,?)",s.staffId(),catalogId(26));
+        var log = explain ? "target/explanation-browser.log" : "target/catalog42-browser.log";
         var runner=new ProcessBuilder("node","tests/catalog.browser.mjs").directory(ROOT.resolve("web").toFile())
-                .redirectErrorStream(true).redirectOutput(Path.of("target/catalog42-browser.log").toFile());
+                .redirectErrorStream(true).redirectOutput(Path.of(log).toFile());
+        if (explain) runner.command().add("--explain");
         runner.environment().put("PETCARE_TEST_BACKEND","http://127.0.0.1:"+port);
         runner.environment().put("CATALOG_CUSTOMER",s.customer().email());
         runner.environment().put("CATALOG_ADMIN",s.admin().email());
@@ -160,8 +162,45 @@ class CatalogExpansionIT extends IntegrationTestBase {
         var process=runner.start();
         try {
             assertThat(process.waitFor(150, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
-            assertThat(process.exitValue()).as("See target/catalog42-browser.log").isZero();
+            assertThat(process.exitValue()).as("See " + log).isZero();
         } finally { if (process.isAlive()) process.destroyForcibly(); }
+        return s;
+    }
+
+    @Test @Order(7) void explainFourRevisions() throws Exception {
+        var s = webScenario(true);
+        var summaries = Files.readAllLines(Path.of("target/explanation-browser.log")).stream()
+                .filter(line -> line.startsWith("LEARNING ")).toList();
+        assertThat(summaries).hasSize(3);
+        var rows = jdbc.queryForList("select * from recommendation_feedback where pet_id=? order by profile_revision", s.petId());
+        assertThat(rows).hasSize(3);
+        for (int i = 0; i < rows.size(); i++) {
+            var row = rows.get(i);
+            var result = MAPPER.readTree(summaries.get(i).substring("LEARNING ".length()));
+            assertThat(result.path("recommendationId").asText()).isEqualTo(row.get("recommendation_id").toString());
+            assertThat(result.path("optionId").asText()).isEqualTo(row.get("option_id").toString());
+            var summary = result.path("learningSummary");
+            assertThat(summary.path("previousRevision").asInt(-1)).isEqualTo(i);
+            assertThat(summary.path("currentRevision").asLong()).isEqualTo(row.get("profile_revision"));
+            for (var key : List.of("price", "duration", "history")) {
+                for (var phase : List.of("before", "after")) {
+                    var value = (java.math.BigDecimal) row.get(phase + "_" + key);
+                    assertThat(value).isEqualByComparingTo(summary.path(key).path(phase).asText());
+                    assertThat(value.movePointRight(2).setScale(2, java.math.RoundingMode.HALF_UP))
+                            .isEqualByComparingTo(summary.path(key).path(phase + "Percent").decimalValue());
+                }
+            }
+        }
+        assertThat(count("recommendation_requests")).isEqualTo(4);
+        assertThat(count("recommendation_options")).isEqualTo(12);
+        assertThat(count("recommendation_options where selected_at is not null")).isEqualTo(3);
+        assertThat(count("recommendation_preferences where feedback_count=3")).isOne();
+        for (var table : List.of("bookings", "booking_payment_receipts", "booking_payment_refunds"))
+            assertThat(count(table)).isZero();
+    }
+
+    @Test @Order(6) void webFreshCare() throws Exception {
+        var s = webScenario(false);
         var profile=jdbc.queryForMap("select w_price,w_duration,w_history,feedback_count from recommendation_preferences where pet_id=?",s.petId());
         assertThat(profile.get("feedback_count")).isEqualTo(1L);
         assertThat((java.math.BigDecimal)profile.get("w_price")).isEqualByComparingTo("0.525");

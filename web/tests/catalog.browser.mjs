@@ -7,7 +7,8 @@ import { createServer } from 'vite';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const api = process.env.PETCARE_TEST_BACKEND;
 assert.match(api, /^http:\/\/127\.0\.0\.1:\d+$/);
-const output = '../logs/run44/catalog';
+const explain = process.argv.includes('--explain');
+const output = explain ? '../logs/screenshots-6.0' : '../logs/run44/catalog';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch();
 const server = await createServer({
@@ -20,13 +21,28 @@ const widths = [[1440,900],[1366,768],[768,1024],[390,844],[360,800]];
 const button = (root,name) => root.getByRole('button',{name,exact:true});
 const shot = async (page,file) => {
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: output + '/' + file + '.png', animations:'disabled' });
+  if (explain) {
+    const overflow = await page.evaluate(() => [...document.querySelectorAll(
+      'html,.pc-chat,[role=log],.pc-plan,.pc-learning,.pc-explanation,.modal__body,.pc-compare,.pc-weight'
+    )].filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className || el.tagName));
+    assert.deepEqual(overflow, [], file);
+  }
+  if (!explain || process.env.PETCARE_SKIP_SCREENSHOTS !== '1')
+    await page.screenshot({ path: output + '/' + file + '.png', animations:'disabled' });
 };
 async function sizes(page,name,focus) {
   for (const [width,height] of widths) {
     await page.setViewportSize({width,height});
     await page.waitForTimeout(160);
-    if (focus) await focus.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    if (focus) {
+      const target = explain && width <= 760 ? focus.locator('.pc-learning-chart') : focus;
+      await target.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+    }
+    if (explain && !focus) {
+      const dialog = await page.getByRole('dialog').boundingBox();
+      const field = await page.locator('.pc-chat textarea').boundingBox();
+      assert.ok(dialog.y + dialog.height <= field.y, 'composer at ' + width);
+    }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(overflow <= 1, name + ' overflow ' + width + ' by ' + overflow);
     await shot(page,name+'-'+width);
@@ -63,8 +79,161 @@ async function open(email) {
 
 const fresh='Combo tắm, tai và móng';
 const question='Gợi ý tắm vệ sinh, vệ sinh tai và cắt và mài móng, ngân sách 400000 đồng, tối đa 120 phút';
+async function explainOffers(page, send) {
+  page.on('console', message => {
+    if (message.type() === 'error' && !message.text().includes('Failed to load resource')) errors.push(message.text());
+  });
+  const basic = 'Combo cơ bản';
+  const cases = [
+    [basic, 85, 84.17, 'giá'], [fresh, 85.75, 84.50, 'thời gian thực hiện'],
+    [fresh, 86.18, 86.05, 'thời gian thực hiện'], [basic, 87.45, 86.56, 'giá'],
+  ];
+  const chat = page.getByRole('log');
+  const dialog = page.getByRole('dialog');
+  const compare = button(page, 'So sánh phương án');
+  const posts = [];
+  page.on('request', r => {
+    if (r.method() === 'POST' && r.postDataJSON()?.eventType !== 'DISPLAYED') posts.push(r.postDataJSON());
+  });
+  const inspect = async trigger => {
+    const next = page.waitForResponse(r => r.url().endsWith('/explanation') && r.status() === 200);
+    await trigger.click();
+    const data = (await (await next).json()).data;
+    await dialog.locator('.pc-difference').waitFor();
+    return data;
+  };
+  const close = async () => {
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({state:'detached'});
+  };
+  for (const [revision, [first, score, second, advantage]] of cases.entries()) {
+    const reply = await send(question);
+    await compare.waitFor();
+    assert.equal(reply.choices.length, 3);
+    assert.equal(reply.choices[0].label, first);
+    const selected = reply.choices.find(c => c.label === fresh);
+    const before = posts.length;
+    await shot(page, ['01-plans','06-adaptive','09-revision2','10-revision3'][revision]);
+    if (!revision) {
+      await page.route('**/explanation', route => route.fulfill({status:503}), {times:1});
+      await compare.click();
+      await dialog.getByRole('alert').waitFor();
+      await shot(page,'11-error');
+      await inspect(button(dialog,'Thử lại'));
+      await close();
+    }
+    for (const [i, choice] of reply.choices.entries()) {
+      const why = button(page.getByRole('article',{name:choice.label,exact:true}), 'Vì sao được gợi ý?');
+      await why.scrollIntoViewIfNeeded();
+      const position = await chat.evaluate(el => el.scrollTop);
+      const data = await inspect(why);
+      assert.equal(data.recommendationId, choice.recommendationId);
+      assert.equal(data.options[i].optionId, choice.optionId);
+      assert.equal(data.options[i].rank, i+1);
+      assert.equal(data.options[i].name, choice.label);
+      assert.equal(data.needs.length,3);
+      assert.match(await dialog.innerText(), /3\/3 nhu cầu/);
+      if (!revision) assert.doesNotMatch(await dialog.innerText(), /đã học|phản hồi|bé từng/);
+      if (!i) {
+        assert.match(await dialog.innerText(), new RegExp('Lợi thế về ' + advantage));
+        if (revision < 2) await shot(page, revision ? '07-why-adaptive' : '02-why-cold');
+        await button(dialog,'Xem cách PetCare đánh giá').click();
+        await dialog.locator('.pc-score-total').scrollIntoViewIfNeeded();
+        if (revision === 1) {
+          const text = await dialog.innerText();
+          for (const n of ['85,75','26,25','19,50']) assert.ok(text.includes(n));
+          await shot(page,'08-contributions');
+        }
+      }
+      await close();
+      assert.ok(await why.evaluate(el => el === document.activeElement));
+      assert.ok(Math.abs(await chat.evaluate(el => el.scrollTop) - position) <= 1);
+    }
+    const data = await inspect(compare);
+    assert.deepEqual(data.options.slice(0,2).map(o => o.score), [score,second]);
+    const pair = data.comparisons[0];
+    assert.equal(pair.priceDelta, first === fresh ? 40000 : -40000);
+    assert.equal(pair.minutesDelta, first === fresh ? -30 : 30);
+    if (revision === 1) assert.deepEqual([pair.pricePoints,pair.durationPoints,pair.scoreDelta],[-5.25,6.5,1.25]);
+    assert.equal(data.comparisons.length,3);
+    for (const [i, diff] of data.comparisons.entries()) {
+      await dialog.getByRole('combobox').selectOption(String(i));
+      const [a,b] = [diff.higherId,diff.lowerId].map(id => data.options.find(p => p.optionId === id));
+      assert.equal(diff.priceDelta, a.totalPrice - b.totalPrice);
+      assert.equal(diff.minutesDelta, a.durationMinutes - b.durationMinutes);
+      assert.equal(Math.round(diff.scoreDelta * 100), Math.round((a.score - b.score) * 100));
+      const text = await dialog.locator('.pc-compare').innerText();
+      for (const item of [a,b]) {
+        assert.ok(text.includes(item.name));
+        for (const name of item.components) assert.ok(text.includes(name));
+      }
+    }
+    await dialog.getByRole('combobox').selectOption('0');
+    assert.match(await dialog.innerText(), /40\.000 ₫/);
+    assert.match(await dialog.innerText(), /30 phút/);
+    assert.match(await dialog.locator('.pc-compare').innerText(), /Cắt tỉa tạo kiểu/);
+    if (!revision) {
+      await sizes(page, '03-compare');
+      await page.setViewportSize({width:360,height:800});
+      await button(dialog,'Chọn hạng 2').scrollIntoViewIfNeeded();
+      await shot(page,'03-compare-actions-360');
+    }
+    if (revision === 1) {
+      await button(dialog, 'Chênh lệch điểm theo tiêu chí').click();
+      await dialog.locator('.pc-point-diff').scrollIntoViewIfNeeded();
+      assert.match(await dialog.innerText(), /-5,25/);
+      await shot(page,'08-difference');
+    }
+    assert.equal(posts.length,before);
+    if (revision === 3) { await close(); break; }
+    const chosen = page.waitForResponse(r => r.url().endsWith('/ai/booking-chat'));
+    await button(dialog, 'Chọn hạng ' + selected.rank).click();
+    assert.equal((await (await chosen).json()).data.stage, 'DATE');
+    const plan = posts.at(-1);
+    assert.deepEqual([plan.action,plan.choiceId,plan.optionId,plan.recommendationId,plan.revision],
+      ['PLAN',selected.id,selected.optionId,selected.recommendationId,reply.revision]);
+    await page.getByLabel(revision ? 'Giá cả phù hợp' : 'Thời gian thực hiện ngắn').check();
+    const submission = page.waitForResponse(r => r.url().endsWith('/feedback'));
+    await button(page,'Gửi phản hồi').click();
+    const feedback = await submission;
+    assert.equal(feedback.status(),201);
+    const response = (await feedback.json()).data;
+    console.log('LEARNING ' + JSON.stringify(response));
+    const card = page.locator('.pc-learning');
+    await card.waitFor();
+    assert.match(await card.innerText(),/Mimi/);
+    if (!revision) {
+      await shot(page,'04-feedback-360');
+      await page.setViewportSize({width:1440,height:900});
+      await card.scrollIntoViewIfNeeded();
+      await shot(page,'04-feedback');
+    }
+    await button(card,'Xem thay đổi sở thích').click();
+    assert.equal(await card.getByText('Tổng tỷ lệ có thể chênh lệch nhẹ do làm tròn.', {exact:true}).count(),
+      revision === 2 ? 1 : 0);
+    const changes = await card.locator('.pc-weight').allInnerTexts();
+    assert.equal(changes.length,3);
+    for (const [i, key] of ['price','duration','history'].entries()) {
+      const row = response.learningSummary[key];
+      for (const value of [row.beforePercent,row.afterPercent,Math.abs(row.deltaPoints)])
+        assert.ok(changes[i].includes(value.toFixed(2).replace('.',',')), changes[i]);
+      const bars = await card.locator('.pc-weight').nth(i).locator('.pc-weight-bars i')
+        .evaluateAll(items => items.map(item => parseFloat(item.style.width)));
+      assert.deepEqual(bars, [row.beforePercent, row.afterPercent]);
+    }
+    if (!revision) {
+      assert.deepEqual([response.learningSummary.price, response.learningSummary.duration, response.learningSummary.history]
+        .map(r => [r.beforePercent,r.afterPercent,r.deltaPoints]), [[58.33,52.5,-5.83],[25,32.5,7.5],[16.67,15,-1.67]]);
+      await sizes(page,'05-learning',card);
+    }
+    await button(card,'Thu gọn').click();
+    await button(card,'Đóng thẻ sở thích').click();
+  }
+  assert.equal(posts.length,10);
+  assert.deepEqual(errors,[]);
+}
 let current;
-try {
+async function run() {
   await server.listen();
   const url=server.resolvedUrls.local[0]+'dashboard';
   const {page,session}=await open(process.env.CATALOG_CUSTOMER);
@@ -83,6 +252,7 @@ try {
     return data;
   };
   await page.locator('.pc-chat [role=log][aria-busy=false] p').first().waitFor();
+  if (explain) return explainOffers(page,send);
   const cold=await send(question);
   assert.equal(cold.choices[0]?.modelVersion,'knowledge-based-v1');
   const selected=cold.choices.find(c=>c.label===fresh);
@@ -156,6 +326,10 @@ try {
   await shot(admin,'09-admin-validation');
   assert.deepEqual(errors,[]);
   console.log('PASS catalog browser');
+}
+
+try {
+  await run();
 } catch(error) {
   if (current && !current.isClosed()) {
     const body=await current.locator('body').innerText().catch(()=>'');

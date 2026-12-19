@@ -29,6 +29,7 @@ import java.util.concurrent.*;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
+import static org.springframework.http.HttpMethod.GET;
 import static org.springframework.http.HttpMethod.POST;
 
 class DirectRecommendationIntegrationTest extends IntegrationTestBase {
@@ -112,6 +113,116 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
         return UUID.fromString(data.path("recommendations").get(index).path("optionId").asText());
     }
     private String path(JsonNode data, String operation) { return PATH + "/" + id(data) + "/" + operation; }
+
+    private JsonNode explanation(JsonNode data, String token, int status) {
+        var response = send(GET, path(data, "explanation"), token, null);
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(status);
+        assertThat(response.getBody()).doesNotContain("engineSnapshot", "customerId", "petId", "serviceIds",
+                "rawScore", "historyServiceIds", "requestKey", python.key);
+        return json(response).path("data");
+    }
+
+    @Test void openApiDescribesServicePlansAndBothFeedbackOutcomes() {
+        var doc = json(rest.getForEntity("/api-docs", String.class));
+        var paths = doc.path("paths");
+        var base = PATH + "/{recommendationId}";
+        assertThat(paths.path(base + "/explanation").has("get")).isTrue();
+        var schemas = doc.at("/components/schemas");
+        var optionRef = schemas.at("/Explanation/properties/options/items/$ref").asText();
+        assertThat(optionRef).startsWith("#/components/schemas/");
+        var plan = doc.at(optionRef.substring(1)).path("properties");
+        assertThat(plan.has("variantIds")).isFalse();
+        for (var field : List.of("optionId", "rank", "components", "contributions"))
+            assertThat(plan.has(field)).as(field).isTrue();
+        var responses = paths.path(base + "/feedback").at("/post/responses");
+        for (var status : List.of("200", "201"))
+            assertThat(responses.path(status).at("/content/application~1json/schema/$ref").asText())
+                    .isEqualTo("#/components/schemas/ApiResponseFeedbackResponse");
+        assertThat(schemas.at("/FeedbackResponse/properties/learningSummary/$ref").asText())
+                .isEqualTo("#/components/schemas/LearningSummary");
+    }
+
+    @Test void onlyTheOfferedSnapshotIsExplained() {
+        var first = recommend("explain");
+        var before = requests.findOptions(customer.id(), id(first));
+        var cold = explanation(first, customer.token(), 200);
+        assertThat(cold.path("basis").asText()).contains("mặc định").doesNotContain("phản hồi");
+        assertThat(cold.at("/options/1/components")).extracting(node -> node.asText()).containsExactlyInAnyOrder("A", "Extra");
+        assertThat(cold.at("/options/1/budgetLeft").asInt()).isEqualTo(160000);
+        assertThat(cold.at("/options/0/minutesLeft").asInt()).isEqualTo(30);
+        assertThat(requests.findOptions(customer.id(), id(first))).isEqualTo(before);
+        assertThat(profiles.findByCustomerAndPet(customer.id(), pet)).isEmpty();
+        event(first, 1, "SELECTED", 200);
+        submit(first, 1, 201, "SHORT_DURATION");
+        var second = recommend("explain-again");
+        var adaptive = explanation(second, customer.token(), 200);
+        assertThat(adaptive.at("/comparisons/0/reason").asText()).contains("thời gian");
+        event(second, 0, "SELECTED", 200);
+        submit(second, 0, 201, "LOW_PRICE");
+        jdbc.update("UPDATE services SET name='Changed', base_price=170000 WHERE id=?", b);
+        assertThat(explanation(first, customer.token(), 200)).isEqualTo(cold);
+        assertThat(explanation(second, customer.token(), 200)).isEqualTo(adaptive);
+        verify(engine, times(2)).recommend(any());
+        jdbc.update("UPDATE recommendation_options SET offered_rank=null WHERE id=?", option(first, 0));
+        var partial = explanation(first, customer.token(), 200);
+        assertThat(partial.path("options")).hasSize(1);
+        assertThat(partial.path("comparisons")).isEmpty();
+        assertThat(partial.toString()).doesNotContain(option(first, 0).toString(), option(second, 1).toString());
+        jdbc.update("UPDATE recommendation_requests SET engine_snapshot='{}' WHERE id=?", id(first));
+        var old = explanation(first, customer.token(), 200);
+        assertThat(old.path("needs")).isEmpty();
+        assertThat(old.at("/options/0/components")).isEmpty();
+        assertThat(old.at("/options/0/name").asText()).isEqualTo("B");
+    }
+
+    @Test void concurrentSummariesBelongToTheActualTransactions() throws Exception {
+        var first = recommend("first");
+        var second = recommend("second");
+        event(first, 0, "SELECTED", 200);
+        event(second, 1, "SELECTED", 200);
+        var start = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var one = pool.submit(() -> { start.await(10, SECONDS); return submit(first, 0, 201, "LOW_PRICE"); });
+            var two = pool.submit(() -> { start.await(10, SECONDS); return submit(second, 1, 201, "LOW_PRICE", "SHORT_DURATION"); });
+            var results = List.of(one.get(20, SECONDS), two.get(20, SECONDS));
+            assertThat(results).extracting(r -> r.path("feedbackCount").asInt()).containsExactlyInAnyOrder(1, 2);
+            for (var result : results) {
+                var stored = jdbc.queryForMap("SELECT * FROM recommendation_feedback WHERE recommendation_id=?", id(result));
+                var summary = result.path("learningSummary");
+                assertThat(summary.path("petName").asText()).isEqualTo("Mimi");
+                assertThat(summary.path("currentRevision").asLong()).isEqualTo(stored.get("profile_revision"));
+                for (var criterion : List.of("price", "duration", "history"))
+                    for (var phase : List.of("before", "after"))
+                        assertThat((BigDecimal) stored.get(phase + "_" + criterion))
+                                .isEqualByComparingTo(summary.path(criterion).path(phase).asText());
+            }
+        }
+        assertThat(submit(first, 0, 200, "LOW_PRICE").has("learningSummary")).isFalse();
+    }
+
+    @Test void oneFreeOptionWithoutBudgetAndAnUnexposedRequest() {
+        jdbc.update("UPDATE services SET base_price=0 WHERE id=?", a);
+        var body = request("free");
+        body.remove("budget");
+        body.remove("maxDurationMinutes");
+        body.put("serviceIds", List.of(a, extra));
+        var data = post(PATH, customer.token(), body, 200);
+        var result = explanation(data, customer.token(), 200);
+        assertThat(result.hasNonNull("budget")).isFalse();
+        assertThat(result.at("/options/0").hasNonNull("budgetLeft")).isFalse();
+        assertThat(result.path("maxDurationMinutes").asInt()).isEqualTo(210);
+        body.put("serviceIds", List.of(a));
+        body.put("requestId", "zero");
+        body.put("budget", 0);
+        var free = post(PATH, customer.token(), body, 200);
+        var single = explanation(free, customer.token(), 200);
+        assertThat(single.path("options")).hasSize(1);
+        assertThat(single.at("/options/0/totalPrice").decimalValue()).isZero();
+        assertThat(single.at("/options/0/contributions/price").decimalValue()).isEqualByComparingTo("35");
+        assertThat(single.path("comparisons")).isEmpty();
+        jdbc.update("UPDATE recommendation_options SET offered_rank=null WHERE recommendation_id=?", id(free));
+        explanation(free, customer.token(), 404);
+    }
 
     private JsonNode event(JsonNode data, int index, String type, int status) {
         return post(path(data, "events"), customer.token(),
@@ -226,6 +337,8 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
             input.put("priority", priority);
             var data = post(PATH, customer.token(), input, 200);
             boolean familiar = priority.equals("FAMILIAR_SERVICE");
+            assertThat(explanation(data, customer.token(), 200).path("basis").asText())
+                    .contains(familiar ? "phản hồi" : "Trong lần tìm này");
             assertThat(data.get("priorityApplied").booleanValue()).isEqualTo(!familiar);
             assertThat(data.get("rankingMode").asText()).isEqualTo(familiar ? "ADAPTIVE" : "EXPLICIT_PRIORITY");
             var ranking = requests.findById(customer.id(), id(data)).orElseThrow().ranking();
@@ -240,6 +353,7 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
         }
         doReturn(false).when(properties).adaptiveEnabled();
         var off = recommend("off");
+        assertThat(explanation(off, customer.token(), 200).path("basis").asText()).doesNotContain("học", "phản hồi");
         verifyRank(off, "FEATURE_DISABLED", "knowledge-based-v1", a, "82.50", "80");
         assertThat(event(off, 0, "SELECTED", 200).get("feedbackEligible").booleanValue()).isFalse();
         assertThat(submit(off, 0, 409, "LOW_PRICE").asText()).isEqualTo("ADAPTIVE_DISABLED");
@@ -264,6 +378,7 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
         shortBudget.put("budget", new BigDecimal("99999.99000"));
         var empty = post(PATH, customer.token(), shortBudget, 200);
         assertThat(empty.get("recommendations")).isEmpty();
+        explanation(empty, customer.token(), 404);
         assertThat(requests.findById(customer.id(), id(empty)).orElseThrow().candidates().minPrice()).isNull();
         assertThat(requests.findOptions(customer.id(), id(empty))).isEmpty();
         post(PATH, customer.token(), request("precise"), 409);
@@ -282,6 +397,9 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
         var stranger = newUser("CUSTOMER");
         var admin = newUser("ADMIN");
         var data = recommend("private");
+        explanation(data, null, 401);
+        explanation(data, admin.token(), 403);
+        explanation(data, stranger.token(), 404);
         var id = option(data, 0);
         var interaction = Map.of("optionId", id, "eventType", "SELECTED");
         var rating = Map.of("optionId", id, "reasons", List.of("LOW_PRICE"));
@@ -330,6 +448,7 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
         assertThat(HttpClient.newHttpClient().send(agent, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM recommendation_feedback", Integer.class)).isZero();
         jdbc.update("UPDATE pets SET is_active=false WHERE id=?", pet);
+        explanation(data, customer.token(), 404);
         post(PATH, customer.token(), request("private"), 404);
         post(events, customer.token(), interaction, 404);
         post(ratings, customer.token(), rating, 404);
@@ -427,6 +546,7 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
                 WHERE customer_id=? AND pet_id=?
                 """, customer.id(), pet);
         var invalid = recommend("invalid");
+        assertThat(explanation(invalid, customer.token(), 200).path("basis").asText()).contains("mặc định");
         verifyRank(invalid, "INVALID_PROFILE", "knowledge-based-v1", a, "82.50", "80");
         assertThat(event(invalid, 1, "SELECTED", 200).path("feedbackEligible").asBoolean()).isFalse();
         assertThat(submit(invalid, 1, 422, "LOW_PRICE").asText()).isEqualTo("FEEDBACK_NOT_ELIGIBLE");

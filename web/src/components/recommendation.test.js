@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { canRefine, displayed, feedbackFailure, feedbackReceived, mergePrompts, optionKey, planTracking } from './recommendation.js';
+import { canRefine, displayed, feedbackFailure, feedbackReceived, learningResult, matchesOffer,
+  mergePrompts, optionKey, planTracking } from './recommendation.js';
 
 const legacy = { id: randomUUID(), action: 'PLAN', label: 'Dưỡng mượt', detail: 'Giá theo bảng dịch vụ' };
 const tracking = { recommendationId: randomUUID(), optionId: randomUUID() };
@@ -9,6 +10,31 @@ const plan = { ...legacy, ...tracking, rank: 1, modelVersion: 'adaptive-v2', fee
 const prompt = { ...tracking, feedbackEligible: true, feedbackDeadline: '2026-12-19T11:00:00Z' };
 const another = () => ({ ...prompt, recommendationId: randomUUID(), optionId: randomUUID() });
 const now = Date.parse('2026-12-18T12:00:00Z');
+
+test('Explanations require offered IDs, consistent ranks and same recommendation', () => {
+  const row = { optionId: plan.optionId, rank: 1, name: 'A', totalPrice: 0, durationMinutes: 15,
+    extras: [], components: [], score: 90 };
+  const detail = { recommendationId: plan.recommendationId, options: [row], modelVersion: plan.modelVersion,
+    needs: [], comparisons: [], basis: 'Lần này' };
+  const valid = patch => matchesOffer({ ...detail, ...patch }, plan.recommendationId, [plan]);
+  assert.ok(valid({}));
+  for (const invalid of [{ recommendationId: randomUUID() }, { rankingMode: 'MIXED_V1' },
+    { options: [row, row] }, { options: [{ ...row, rank: 2 }] }, { options: [null] },
+    { options: [{ ...row, optionId: randomUUID() }] }, { options: [{ ...row, totalPrice: null }] },
+    { comparisons: [{ higherId: plan.optionId, lowerId: randomUUID(), priceDelta: 0, minutesDelta: 0, scoreDelta: 0 }] }])
+    assert.equal(valid(invalid), false);
+});
+
+test('Only a new, complete transaction can show changes including unchanged percentages', () => {
+  const row = { beforePercent: 33.33, afterPercent: 33.33, deltaPoints: 0 };
+  const summary = { previousRevision: 1, currentRevision: 2, price: row, duration: row, history: row };
+  const response = { ...tracking, reasons: ['SHORT_DURATION', 'LOW_PRICE'], feedbackCount: 2,
+    duplicate: false, preferenceUpdated: true, learningSummary: summary };
+  assert.deepEqual(learningResult(response).reasons, response.reasons);
+  for (const patch of [{ duplicate: true }, { preferenceUpdated: false }, { feedbackCount: 3 },
+    { learningSummary: null }, { learningSummary: { ...summary, price: { ...row, deltaPoints: 1 } } }])
+    assert.equal(learningResult({ ...response, ...patch }), null);
+});
 
 test('Legacy, tracked V1 and V2 have distinct safe PLAN payloads', () => {
   assert.deepEqual(planTracking(legacy, [legacy]), {});
