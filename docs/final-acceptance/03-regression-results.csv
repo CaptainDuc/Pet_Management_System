@@ -1,0 +1,91 @@
+﻿module,suite,type,status,PASS,FAIL,ERROR,SKIPPED,NOT RUN,report,sha256
+backend,com.petcare.platform.ai.domain.RecommendationPreferenceTest,Surefire,PASS,25,0,0,0,0,TEST-com.petcare.platform.ai.domain.RecommendationPreferenceTest.xml,60ef93209eb0671b3638a06b7313a9f15ae3af58da52f5782d0c3b80abe181f8
+backend,com.petcare.platform.ai.domain.RecommendationTrackingTest,Surefire,PASS,21,0,0,0,0,TEST-com.petcare.platform.ai.domain.RecommendationTrackingTest.xml,1115c9d93f85ce8dde438a5b646532df123187a527981488d70a08e3fba5a157
+backend,com.petcare.platform.ai.service.AiDemoCorpusTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.ai.service.AiDemoCorpusTest.xml,82d95aac71c349a8e5bf90d7ab62686e47bdfa8cd5a1bdecbfb0ce75b3802b11
+backend,com.petcare.platform.ai.service.AiExpandedCareRoutingTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.ai.service.AiExpandedCareRoutingTest.xml,e2cdad31258b63aec0047a554cf03c34e9325b8bf2e37c28ef033941201c382a
+backend,com.petcare.platform.ai.service.AiExpandedFaqCorpusTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.ai.service.AiExpandedFaqCorpusTest.xml,f39dc20c612bff1e3cacd3cba909871821100d9115ab21fda6196627a090f101
+backend,com.petcare.platform.ai.service.AiExpandedTriageCorpusTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.ai.service.AiExpandedTriageCorpusTest.xml,3766564acbc136be820159a676c15e4f58ad62474a2dabb33f361f8205bb4b4c
+backend,com.petcare.platform.ai.service.AiServiceTriageTest,Surefire,PASS,24,0,0,0,0,TEST-com.petcare.platform.ai.service.AiServiceTriageTest.xml,075836ab00f6837c678c6dfdb45378796fddbd5c6e1fade753062bf395522db5
+backend,com.petcare.platform.ai.service.BookingChatLanguageTest,Surefire,PASS,7,0,0,0,0,TEST-com.petcare.platform.ai.service.BookingChatLanguageTest.xml,7a990f6b611c66cf2074b4c947085050114604569ff222a6add36e91c08e8242
+backend,com.petcare.platform.ai.service.CatalogLanguageTest,Surefire,PASS,4,0,0,0,0,TEST-com.petcare.platform.ai.service.CatalogLanguageTest.xml,c238e35651664a43032528f3d5eb2fffe88d93aed5cbf93f0d6a7fd1a6214f5d
+backend,com.petcare.platform.ai.service.ChatPetProfileTest,Surefire,PASS,23,0,0,0,0,TEST-com.petcare.platform.ai.service.ChatPetProfileTest.xml,36d2cbb10c0222fb065a9ecdb438f40b7d5c0a54a2f1a257568c0bcc12fdcd05
+backend,com.petcare.platform.ai.service.ChatProfileUpdateTest,Surefire,PASS,18,0,0,0,0,TEST-com.petcare.platform.ai.service.ChatProfileUpdateTest.xml,3484ff68772039c0dfb720bf85a4538b5ac598d8fedda4ecbc3b24ca6fd1fdfd
+backend,com.petcare.platform.ai.service.ChatRecommendationIntegrationTest,Surefire,PASS,17,0,0,0,0,TEST-com.petcare.platform.ai.service.ChatRecommendationIntegrationTest.xml,fe46c4eda0c1a8685183067e9e60fdbcddf7c20303a0635e081634de1aa47a9c
+backend,com.petcare.platform.ai.service.ChatRecommendationsTest,Surefire,PASS,12,0,0,0,0,TEST-com.petcare.platform.ai.service.ChatRecommendationsTest.xml,5f68d2b0e6fdfac07e3acce57d20a2e91808b2fc49273200f79cd554852d5e44
+backend,com.petcare.platform.ai.service.ClinicFaqTest,Surefire,PASS,6,0,0,0,0,TEST-com.petcare.platform.ai.service.ClinicFaqTest.xml,529f690ac12be14a62d1b980a754122986b1f10563d0f5ed6e46aa130a759731
+backend,com.petcare.platform.ai.service.DirectRecommendationIntegrationTest,Surefire,PASS,10,0,0,0,0,TEST-com.petcare.platform.ai.service.DirectRecommendationIntegrationTest.xml,d8934da5161da6addcc03cb9202d00e50100c28ac4f2c3d2f10880526d1b0db9
+backend,com.petcare.platform.ai.service.PreferenceCalculatorTest,Surefire,PASS,28,0,0,0,0,TEST-com.petcare.platform.ai.service.PreferenceCalculatorTest.xml,13e3c272a86e9b4b4225a7628d50ce54268c272a813dc952e1ee7156b8e9f7f0
+backend,com.petcare.platform.ai.service.PublicCareCacheTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.ai.service.PublicCareCacheTest.xml,f921cd826f618b2ccf5d40a44bae22a4327689859fb018a1f2bbc2eb316cd958
+backend,com.petcare.platform.ai.service.RecommendationContractTest,Surefire,PASS,37,0,0,0,0,TEST-com.petcare.platform.ai.service.RecommendationContractTest.xml,9aa65e7acd0f2b1d0919a27a36dec01059d491acf9036e5aeb33eac987e59650
+backend,com.petcare.platform.ai.service.RecommendationFeedbackServiceIntegrationTest,Surefire,PASS,28,0,0,0,0,TEST-com.petcare.platform.ai.service.RecommendationFeedbackServiceIntegrationTest.xml,89da82cfda5724519cea72ace8b68a4468b6d115fe6570d8fc93b6b709633426
+backend,com.petcare.platform.ai.service.RecommendationFeedbackServiceTest,Surefire,PASS,30,0,0,0,0,TEST-com.petcare.platform.ai.service.RecommendationFeedbackServiceTest.xml,5be970ffedc80b8ed64f1e42ba1b5b841b96134a3a12a6abb386869e055f275e
+backend,com.petcare.platform.ai.service.RecommendationInteractionIntegrationTest,Surefire,PASS,20,0,0,0,0,TEST-com.petcare.platform.ai.service.RecommendationInteractionIntegrationTest.xml,3ec9c3bc4b724bce3d8a0ed7dbdfe981a369e59d15fa777a24c444042052e9b6
+backend,com.petcare.platform.ai.service.RecommendationInteractionTest,Surefire,PASS,23,0,0,0,0,TEST-com.petcare.platform.ai.service.RecommendationInteractionTest.xml,6c3c396ec3a4548efe7764a1a94a49f390df4abe5c6029c3ba7d0d2a9034e405
+backend,com.petcare.platform.ai.service.RecommendationRequestIdentityTest,Surefire,PASS,18,0,0,0,0,TEST-com.petcare.platform.ai.service.RecommendationRequestIdentityTest.xml,5af6c62f8f3d0a9f8d1db42f740dd9cfb9b8ed5cdf2f657cf057515f05d3be28
+backend,com.petcare.platform.ai.service.RecommendationRoutingTest,Surefire,PASS,4,0,0,0,0,TEST-com.petcare.platform.ai.service.RecommendationRoutingTest.xml,d9a73adcae5e57a9c523f26f8098b539811b5abeb40ec893566fe0ea15858a82
+backend,com.petcare.platform.ai.service.RecommendationServiceTest,Surefire,PASS,5,0,0,0,0,TEST-com.petcare.platform.ai.service.RecommendationServiceTest.xml,ec133de31ea23a596df5348447584f375ca363667a0274a61b4ed09e8678cd0e
+backend,com.petcare.platform.ai.service.RecommendationTrackingServiceIntegrationTest,Surefire,PASS,11,0,0,0,0,TEST-com.petcare.platform.ai.service.RecommendationTrackingServiceIntegrationTest.xml,a31e29bc66b5dc737ef2e20f124ec3ba6793f8450b95b375fa18b3bfc996aa0c
+backend,com.petcare.platform.ai.service.RecommendationTrackingServiceTest,Surefire,PASS,26,0,0,0,0,TEST-com.petcare.platform.ai.service.RecommendationTrackingServiceTest.xml,c60083ca279e16f2ef7fddef1d1c8dc8e2c419eb612b92cf18d55e5a4e75134e
+backend,com.petcare.platform.ai.service.TriageClassifierTest,Surefire,PASS,9,0,0,0,0,TEST-com.petcare.platform.ai.service.TriageClassifierTest.xml,8300ea0b95221006aaac6a04a1d12b4d0c0cf70c42244975619f384135db9cfd
+backend,com.petcare.platform.ai.service.TriageConversationStoreTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.ai.service.TriageConversationStoreTest.xml,7fd8261563a013fd8cbb81986ace3011e091d29b9dfa36f51eaac15964fc0f2a
+backend,com.petcare.platform.booking.service.BookingCancellationPolicyTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.booking.service.BookingCancellationPolicyTest.xml,610e8a40fd90f3159cd16d894d5336c3046e483db07f1855a5b3d935aa27a064
+backend,com.petcare.platform.booking.service.BookingNoShowPolicyTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.booking.service.BookingNoShowPolicyTest.xml,cb1bbe27994b92c36657ef97877aeb877655c85c13f6a7b05ca676b3adc834f0
+backend,com.petcare.platform.booking.service.BookingReminderIntegrationTest,Surefire,PASS,2,0,0,0,0,TEST-com.petcare.platform.booking.service.BookingReminderIntegrationTest.xml,84a4e23c25030da33ffc51678ba3f3645af6fe92d4047a47cb25f826776e3246
+backend,com.petcare.platform.booking.service.BookingReminderPolicyTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.booking.service.BookingReminderPolicyTest.xml,c66686b34c5fab6cfba140acdaddc71cb7228cf9bc5abc048179d00c69cf005f
+backend,com.petcare.platform.integration.AdaptiveRecommendationMigrationTest,Surefire,PASS,10,0,0,0,0,TEST-com.petcare.platform.integration.AdaptiveRecommendationMigrationTest.xml,3180c6b652304e4a5b3b5bf38db0282ee8c51fde0a55c07d93af571edd39dc57
+backend,com.petcare.platform.integration.AppointmentLifecycleTest,Surefire,PASS,4,0,0,0,0,TEST-com.petcare.platform.integration.AppointmentLifecycleTest.xml,40e391093381705b3dbd9738027b1410a6a900cc382a8753013c3806cb5587dd
+backend,com.petcare.platform.integration.BookingAgentTest,Surefire,PASS,26,0,0,0,0,TEST-com.petcare.platform.integration.BookingAgentTest.xml,9333072d00f1c99c45716174b1dbd6228e5a26743189b4ee18b0563320c1a055
+backend,com.petcare.platform.integration.BookingChatTest,Surefire,PASS,25,0,0,0,0,TEST-com.petcare.platform.integration.BookingChatTest.xml,af160c9f8efda97b9ad5b7138e097bf57303031bad1bc562ad71da6d9240041b
+backend,com.petcare.platform.integration.BookingDurationTest,Surefire,PASS,16,0,0,0,0,TEST-com.petcare.platform.integration.BookingDurationTest.xml,1a3bb237e62bf75d8898c4236ac069e7dc007a30e37c51857cbcbbaaa7ed2b7f
+backend,com.petcare.platform.integration.BookingPaymentTest,Surefire,PASS,7,0,0,0,0,TEST-com.petcare.platform.integration.BookingPaymentTest.xml,d433aea58a27717ee28b23798f8a5f0a014f69ccfc6b84905564f87fda7fcb1d
+backend,com.petcare.platform.integration.BookingTest,Surefire,PASS,16,0,0,0,0,TEST-com.petcare.platform.integration.BookingTest.xml,606b1d723001db12592913cfa1c2f7243942a25899246f0ad9b19faadcc18043
+backend,com.petcare.platform.integration.DoctorRosterTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.integration.DoctorRosterTest.xml,669b8b7dd0e7dc3d73a169839bd51d3385221ad573b4a6a56cbbcf7ed87659ab
+backend,com.petcare.platform.integration.EmailVerificationTest,Surefire,PASS,11,0,0,0,0,TEST-com.petcare.platform.integration.EmailVerificationTest.xml,a40b4c44e43ec48b5c0e14e0c5dcf3c732742a9e4720efcb5a01f57539740159
+backend,com.petcare.platform.integration.InvoiceTest,Surefire,PASS,7,0,0,0,0,TEST-com.petcare.platform.integration.InvoiceTest.xml,ffec9a6243b665faac293b9d42b6315cad339f306b78a3d94c46a1dc8b7a3675
+backend,com.petcare.platform.integration.LiveBookingAgentTest,Surefire,SKIPPED,0,0,0,3,0,TEST-com.petcare.platform.integration.LiveBookingAgentTest.xml,c2ca4126ce96f26a1f26862102ded637f194bcbaafd1705dae8504475d39727b
+backend,com.petcare.platform.integration.LiveCareRagTest,Surefire,SKIPPED,0,0,0,1,0,TEST-com.petcare.platform.integration.LiveCareRagTest.xml,c60f5145e578817297f40ed344c8595ab0948e45b4e027a940916e0c8b3c2950
+backend,com.petcare.platform.integration.MultiServiceBookingTest,Surefire,PASS,14,0,0,0,0,TEST-com.petcare.platform.integration.MultiServiceBookingTest.xml,c739d074de4b6365bc9c0022f7c48ab1abe8f2eff2e3669e4332811ce075e8a9
+backend,com.petcare.platform.integration.OwnerReportTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.integration.OwnerReportTest.xml,673403a46afc031d6a0d07d264bec18af880fcfa354a0b8e699763b60bed2c0f
+backend,com.petcare.platform.integration.PetOwnershipTest,Surefire,PASS,8,0,0,0,0,TEST-com.petcare.platform.integration.PetOwnershipTest.xml,7d232400e58be00cf9ef74dcac9dab76419ba25672dc72950add286c28fa4454
+backend,com.petcare.platform.integration.RecommendationPreferenceFeedbackRepositoryTest,Surefire,PASS,28,0,0,0,0,TEST-com.petcare.platform.integration.RecommendationPreferenceFeedbackRepositoryTest.xml,b16afa89517d1d0e0b5951967deb248901d9a8c79420764b8eab10c5df91959a
+backend,com.petcare.platform.integration.RecommendationTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.integration.RecommendationTest.xml,9b16d497c411358ac8aba4caea17678e4f52eae0247bdcb35399822e0caff2de
+backend,com.petcare.platform.integration.RecommendationTrackingRepositoryTest,Surefire,PASS,18,0,0,0,0,TEST-com.petcare.platform.integration.RecommendationTrackingRepositoryTest.xml,f28345d74cb331ca88d684fb5fe9369db509f465c9e44019eab1e983d4a0f1a4
+backend,com.petcare.platform.integration.RescheduleConfirmationTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.integration.RescheduleConfirmationTest.xml,40149250749d41be31e2747c8271a7aff84a58ffbe4c39453194ec6d102b1ffb
+backend,com.petcare.platform.integration.ReviewTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.integration.ReviewTest.xml,43a956a82c3743790e8f5bd1dd68f997a286dff8dca7715d9ce814ba3caa9d16
+backend,com.petcare.platform.integration.ScheduleManagementTest,Surefire,PASS,3,0,0,0,0,TEST-com.petcare.platform.integration.ScheduleManagementTest.xml,cb38ffe3751092b4166d20d0e346616f400d884dc36d8fe0602f8e49fb892ac6
+backend,com.petcare.platform.integration.ServiceAccessTest,Surefire,PASS,5,0,0,0,0,TEST-com.petcare.platform.integration.ServiceAccessTest.xml,b4c9d4e33d10ff1d6cd60dc6a23d8b2255fb307cd1d31e89e73b88c51fbb1a8c
+backend,com.petcare.platform.integration.ShopTest,Surefire,PASS,3,0,0,0,0,TEST-com.petcare.platform.integration.ShopTest.xml,54bbbc44ca0fb4631c27bc25730903133182bcdcdb0153a217f65ddd9d8936f5
+backend,com.petcare.platform.integration.StaffAssignmentTest,Surefire,PASS,3,0,0,0,0,TEST-com.petcare.platform.integration.StaffAssignmentTest.xml,e4d8284ec4ac440e98e45fe95b97ef4b209cc145c6b8e54278942b96ad0f11f3
+backend,com.petcare.platform.integration.UserProfileTest,Surefire,PASS,9,0,0,0,0,TEST-com.petcare.platform.integration.UserProfileTest.xml,e6e0b4591c855122843234693bb35867ea4046b90cc0b83f8e4f5b447a2e44bb
+backend,com.petcare.platform.integration.UserRoleAuditTest,Surefire,PASS,3,0,0,0,0,TEST-com.petcare.platform.integration.UserRoleAuditTest.xml,bdcd3567780aa9f07915fdc7b0c0f3c4b2c1f64b8bf645335e343beb805797a3
+backend,com.petcare.platform.integration.VetAccessTest,Surefire,PASS,3,0,0,0,0,TEST-com.petcare.platform.integration.VetAccessTest.xml,b75ab1e4ac945d7aea9b656b094bfb9596fe865633649ea02795087fc5716a38
+backend,com.petcare.platform.integration.VisitQueueTest,Surefire,PASS,6,0,0,0,0,TEST-com.petcare.platform.integration.VisitQueueTest.xml,381d060140398545ae97d699c2ee40df966226e1f04fa7f3f335833c8f3086b5
+backend,com.petcare.platform.schedule.service.StandardScheduleStartupTest,Surefire,PASS,1,0,0,0,0,TEST-com.petcare.platform.schedule.service.StandardScheduleStartupTest.xml,9dacee93e37d584ef7eae40f5b1abf64cc5f7a4232b8f5ee3e45cb301c15275f
+payment-service,com.petcare.payment.OrderStatusTest,Surefire,PASS,8,0,0,0,0,TEST-com.petcare.payment.OrderStatusTest.xml,106144fb58791e64183734cd015dd881efa154d220884c6a89cf3e69ae75c766
+payment-service,com.petcare.payment.PaymentMigrationTest,Surefire,PASS,7,0,0,0,0,TEST-com.petcare.payment.PaymentMigrationTest.xml,a8537385c7d6fe6eeb7c025a1da6f75eae32940d2aaf2346cd19f3e778a59902
+payment-service,com.petcare.payment.ProductPaymentTest,Surefire,PASS,2,0,0,0,0,TEST-com.petcare.payment.ProductPaymentTest.xml,f8e7111e8d625e1655701ad76bf6c0f8a458579e01063be4056777c5b567dcda
+payment-service,com.petcare.payment.TransferBalanceTest,Surefire,PASS,2,0,0,0,0,TEST-com.petcare.payment.TransferBalanceTest.xml,2ebd3a3bc9e0a92ae94f3d1ef619cfc5d7420fa37fe27b941b0893c29edaba53
+notification-service,com.petcare.notification.AuthEmailControllerTest,Surefire,PASS,4,0,0,0,0,TEST-com.petcare.notification.AuthEmailControllerTest.xml,9c5083df2de9a5f8f7830f5f9ca8805ba45f07071f8db676776c79ade551c648
+notification-service,com.petcare.notification.NotificationFlowTest,Surefire,PASS,5,0,0,0,0,TEST-com.petcare.notification.NotificationFlowTest.xml,e0f1a710c38c52646271dc7930014175bc521d3c8a9ccc320bc733b32555b392
+notification-service,com.petcare.notification.NotificationServiceReminderTest,Surefire,PASS,4,0,0,0,0,TEST-com.petcare.notification.NotificationServiceReminderTest.xml,1efb1a1123a21a698051928c047efb6a1a70acf250869453808b7d2523791244
+notification-service,com.petcare.notification.service.BookingReminderClientTest,Surefire,PASS,2,0,0,0,0,TEST-com.petcare.notification.service.BookingReminderClientTest.xml,696e78203e852f9edbd46413f08514d1b230a410b1dd17a71dd061acfb08feb4
+CatalogExpansionIT,com.petcare.platform.ai.service.CatalogExpansionIT,Surefire,PASS,6,0,0,0,0,TEST-com.petcare.platform.ai.service.CatalogExpansionIT.xml,986bad46a9ab3d059fcf7b0563d61f3179571f6b6dfbcf05b1725185520ad57b
+CrossPlatformIT,com.petcare.platform.ai.service.CrossPlatformIT,Surefire,PASS,9,0,0,0,0,TEST-com.petcare.platform.ai.service.CrossPlatformIT.xml,9ee429080a1c2a2c9567d800fd0a7d47565a89be0c7138651b0fe0b24ea2fbfc
+recommendation,recommendation,unittest,PASS,64,0,0,0,0,recommendation.log,a3aefdb3a8845a938911d1039be4849469194b56091ea530e9091c18fc6b8df8
+agent,agent,unittest,PASS,21,0,0,0,0,agent.log,cf7cd48afecf5c4ae1d7ce3180968a71b3ef481f196fe021d20eb2bc9eb41fb6
+rag,rag,unittest,PASS,13,0,0,0,0,rag.log,ca881f9fab6aca15fe913cbf782cabda786fcb74e25db5f1bdbd11070f419b33
+evaluation,evaluation,unittest,PASS,18,0,0,0,0,evaluation.log,03759ef5625e2fd5dae3ed18ff781fb1ba622040fee881d29345bda06bb14cc1
+ai-eval,ai-eval,unittest,PASS,3,0,0,0,0,ai-eval.log,a37487819ca5dc2660a9ba2a0795c189eda6541bde9571e10255de18ced43d46
+web,web,TAP,PASS,23,0,0,0,0,web.log,cf986cefe6721259c28098654e27e8242829f501881a7cd5b6ca53fe024ef650
+mobile,mobile,TAP,PASS,5,0,0,0,0,mobile.log,2e64524ff5f3da37300363903586859be1e699586ad13cf993db82669dd1b2f4
+browser,browser,TAP,PASS,12,0,0,0,0,browser.log,79b58a7f4622c32f721bf34ad2c70be07bbf027ad2fe1dc3de70af39999c6af8
+web,Dashboard SSR,TAP,PASS,1,0,0,0,0,dash.tap,bf3c3a478b5cd82e90337c84ddc2e1ca6e7f31343239db2d3f7c22bf13f333cb
+mobile,Babel parser,check,PASS,0,0,0,0,0,syntax.log,33de90560af4f15cc0cdc9bb022e10148e756c8e51679e302ec19873c3378611
+api-gateway,Maven package,check,PASS,0,0,0,0,0,api-gateway.log,2f702a5aa53b1b442815cabc66c783ea0f97100809cbb72be4bc8b1178a50247
+remember,Session script,check,PASS,0,0,0,0,0,remember.log,1771e2eca59aa8e3f08e8b340538940c46b4c12035bf0235ad2e7eb379f6c8cb
+build,Vite production,check,PASS,0,0,0,0,0,build.log,1312360fc7c0d5c77ad1066d85339baf7364ec6af4b6d3e1feb4e161aea23484
+export,Expo Android + iOS + Web,check,PASS,0,0,0,0,0,export.log,6f969c6c6aa39ec669eb3771eec59b91424685ebe3dca010cb8aebb321c05f4f
+web,npm run lint,absent,NOT RUN,0,0,0,0,0,,
+mobile,npm run lint,absent,NOT RUN,0,0,0,0,0,,
+backend,Failsafe,absent,NOT RUN,0,0,0,0,0,,
+api-gateway,JUnit,absent,NOT RUN,0,0,0,0,0,,

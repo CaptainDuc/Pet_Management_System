@@ -1,0 +1,445 @@
+[
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000001",
+    "name": "Tắm vệ sinh",
+    "price": 200000.0,
+    "durationMinutes": 60,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000018",
+      "ca4e1000-0000-4000-8000-000000000017"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000002",
+    "name": "Cắt tỉa tạo kiểu",
+    "price": 250000.0,
+    "durationMinutes": 60,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": []
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000004",
+    "name": "Cắt móng",
+    "price": 50000.0,
+    "durationMinutes": 30,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000010"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000005",
+    "name": "Cạo lông vệ sinh",
+    "price": 100000.0,
+    "durationMinutes": 30,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000011"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000006",
+    "name": "Combo cơ bản",
+    "price": 200000.0,
+    "durationMinutes": 90,
+    "includedServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000002",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000001"
+    ],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000004",
+      "ca4e1000-0000-4000-8000-000000000002",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000001"
+    ],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000018",
+      "ca4e1000-0000-4000-8000-000000000017",
+      "ca4e1000-0000-4000-8000-000000000004"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000007",
+    "name": "Combo đầy đủ",
+    "price": 300000.0,
+    "durationMinutes": 120,
+    "includedServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000002",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000001",
+      "ca4e1000-0000-4000-8000-000000000011"
+    ],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000004",
+      "ca4e1000-0000-4000-8000-000000000005",
+      "ca4e1000-0000-4000-8000-000000000002",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000001",
+      "ca4e1000-0000-4000-8000-000000000011"
+    ],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000018",
+      "ca4e1000-0000-4000-8000-000000000017",
+      "ca4e1000-0000-4000-8000-000000000004",
+      "ca4e1000-0000-4000-8000-000000000005"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000008",
+    "name": "Combo cao cấp",
+    "price": 450000.0,
+    "durationMinutes": 150,
+    "includedServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000014",
+      "ca4e1000-0000-4000-8000-000000000002",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000001",
+      "ca4e1000-0000-4000-8000-000000000011"
+    ],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000004",
+      "ca4e1000-0000-4000-8000-000000000014",
+      "ca4e1000-0000-4000-8000-000000000005",
+      "ca4e1000-0000-4000-8000-000000000002",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000001",
+      "ca4e1000-0000-4000-8000-000000000011"
+    ],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000018",
+      "ca4e1000-0000-4000-8000-000000000017",
+      "ca4e1000-0000-4000-8000-000000000004",
+      "ca4e1000-0000-4000-8000-000000000005"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000009",
+    "name": "Vệ sinh & nhổ lông tai",
+    "price": 50000.0,
+    "durationMinutes": 15,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": []
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000010",
+    "name": "Cắt & mài dũa móng",
+    "price": 40000.0,
+    "durationMinutes": 15,
+    "includedServiceIds": [],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000004"
+    ],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000004"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000011",
+    "name": "Cạo vệ sinh bàn chân, bụng & hậu môn",
+    "price": 60000.0,
+    "durationMinutes": 15,
+    "includedServiceIds": [],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000005"
+    ],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000005"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000012",
+    "name": "Vắt tuyến hôi chuyên sâu",
+    "price": 50000.0,
+    "durationMinutes": 15,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": []
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000013",
+    "name": "Vệ sinh răng miệng",
+    "price": 60000.0,
+    "durationMinutes": 15,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": []
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000014",
+    "name": "Chải lông & gỡ rối",
+    "price": 90000.0,
+    "durationMinutes": 30,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": []
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000015",
+    "name": "Combo vệ sinh toàn diện",
+    "price": 150000.0,
+    "durationMinutes": 45,
+    "includedServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000012",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000011"
+    ],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000004",
+      "ca4e1000-0000-4000-8000-000000000005",
+      "ca4e1000-0000-4000-8000-000000000012",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000011"
+    ],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000004",
+      "ca4e1000-0000-4000-8000-000000000005"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000016",
+    "name": "Combo tắm & vệ sinh trọn gói",
+    "price": 280000.0,
+    "durationMinutes": 75,
+    "includedServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000012",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000001",
+      "ca4e1000-0000-4000-8000-000000000011"
+    ],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000004",
+      "ca4e1000-0000-4000-8000-000000000005",
+      "ca4e1000-0000-4000-8000-000000000012",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000001",
+      "ca4e1000-0000-4000-8000-000000000011"
+    ],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000018",
+      "ca4e1000-0000-4000-8000-000000000017",
+      "ca4e1000-0000-4000-8000-000000000004",
+      "ca4e1000-0000-4000-8000-000000000005"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000017",
+    "name": "Tắm nhanh và sấy",
+    "price": 150000.0,
+    "durationMinutes": 45,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000018",
+      "ca4e1000-0000-4000-8000-000000000001"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000018",
+    "name": "Tắm khử mùi",
+    "price": 240000.0,
+    "durationMinutes": 75,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000017",
+      "ca4e1000-0000-4000-8000-000000000001"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000019",
+    "name": "Tỉa lông khuôn mặt",
+    "price": 80000.0,
+    "durationMinutes": 15,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": []
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000020",
+    "name": "Vệ sinh quanh mắt",
+    "price": 40000.0,
+    "durationMinutes": 15,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": []
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000021",
+    "name": "Vệ sinh bàn chân",
+    "price": 40000.0,
+    "durationMinutes": 15,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": []
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000022",
+    "name": "Dưỡng đệm chân",
+    "price": 50000.0,
+    "durationMinutes": 15,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": []
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000023",
+    "name": "Chải loại bỏ lông rụng",
+    "price": 120000.0,
+    "durationMinutes": 30,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": []
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000024",
+    "name": "Ủ dưỡng lông",
+    "price": 100000.0,
+    "durationMinutes": 30,
+    "includedServiceIds": [],
+    "coveredServiceIds": [],
+    "conflictingServiceIds": []
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000025",
+    "name": "Combo tắm nhanh và vệ sinh chân",
+    "price": 175000.0,
+    "durationMinutes": 60,
+    "includedServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000017",
+      "ca4e1000-0000-4000-8000-000000000021"
+    ],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000017",
+      "ca4e1000-0000-4000-8000-000000000021"
+    ],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000018",
+      "ca4e1000-0000-4000-8000-000000000001"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000026",
+    "name": "Combo tắm, tai và móng",
+    "price": 240000.0,
+    "durationMinutes": 60,
+    "includedServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000001"
+    ],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000004",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000001"
+    ],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000018",
+      "ca4e1000-0000-4000-8000-000000000017",
+      "ca4e1000-0000-4000-8000-000000000004"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000027",
+    "name": "Combo vệ sinh răng và tai",
+    "price": 95000.0,
+    "durationMinutes": 30,
+    "includedServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000013"
+    ],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000009",
+      "ca4e1000-0000-4000-8000-000000000013"
+    ],
+    "conflictingServiceIds": []
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000028",
+    "name": "Combo chăm sóc chân và móng",
+    "price": 115000.0,
+    "durationMinutes": 45,
+    "includedServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000022",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000021"
+    ],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000004",
+      "ca4e1000-0000-4000-8000-000000000022",
+      "ca4e1000-0000-4000-8000-000000000010",
+      "ca4e1000-0000-4000-8000-000000000021"
+    ],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000004"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000029",
+    "name": "Combo tắm và ủ dưỡng lông",
+    "price": 280000.0,
+    "durationMinutes": 90,
+    "includedServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000024",
+      "ca4e1000-0000-4000-8000-000000000001"
+    ],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000024",
+      "ca4e1000-0000-4000-8000-000000000001"
+    ],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000018",
+      "ca4e1000-0000-4000-8000-000000000017"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000030",
+    "name": "Combo tắm và chải lông rụng",
+    "price": 290000.0,
+    "durationMinutes": 90,
+    "includedServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000023",
+      "ca4e1000-0000-4000-8000-000000000001"
+    ],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000023",
+      "ca4e1000-0000-4000-8000-000000000001"
+    ],
+    "conflictingServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000018",
+      "ca4e1000-0000-4000-8000-000000000017"
+    ]
+  },
+  {
+    "id": "ca4e1000-0000-4000-8000-000000000031",
+    "name": "Combo tỉa mặt và vệ sinh quanh mắt",
+    "price": 105000.0,
+    "durationMinutes": 30,
+    "includedServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000019",
+      "ca4e1000-0000-4000-8000-000000000020"
+    ],
+    "coveredServiceIds": [
+      "ca4e1000-0000-4000-8000-000000000019",
+      "ca4e1000-0000-4000-8000-000000000020"
+    ],
+    "conflictingServiceIds": []
+  }
+]
