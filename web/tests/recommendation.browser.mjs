@@ -10,7 +10,7 @@ import { createServer } from 'vite';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_CORE || 'playwright-core');
 const api = process.env.PETCARE_TEST_BACKEND;
-const output = '../logs/screenshots-2.9';
+const output = '../logs/run44/browser';
 const chat = '/ai/booking-chat';
 const question = 'Gợi ý dưỡng mượt, 300k, 90 phút';
 const short = 'Thời gian thực hiện ngắn';

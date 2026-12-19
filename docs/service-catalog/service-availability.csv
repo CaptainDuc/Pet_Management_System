@@ -1,0 +1,16 @@
+﻿id,name,is_active,requires_veterinarian,duration_minutes,base_price,parts,explicit_skills,qualified,shifts,starts,status,visible,covered,conflicts
+ca4e1000-0000-4000-8000-000000000017,Tắm nhanh và sấy,t,f,45,150000.00,{},0,5,70,1615,AVAILABLE,true,,01|18
+ca4e1000-0000-4000-8000-000000000018,Tắm khử mùi,t,f,75,240000.00,{},0,5,70,1345,AVAILABLE,true,,01|17
+ca4e1000-0000-4000-8000-000000000019,Tỉa lông khuôn mặt,t,f,15,80000.00,{},0,5,70,1885,AVAILABLE,true,,
+ca4e1000-0000-4000-8000-000000000020,Vệ sinh quanh mắt,t,f,15,40000.00,{},0,5,70,1885,AVAILABLE,true,,
+ca4e1000-0000-4000-8000-000000000021,Vệ sinh bàn chân,t,f,15,40000.00,{},0,5,70,1885,AVAILABLE,true,,
+ca4e1000-0000-4000-8000-000000000022,Dưỡng đệm chân,t,f,15,50000.00,{},0,5,70,1885,AVAILABLE,true,,
+ca4e1000-0000-4000-8000-000000000023,Chải loại bỏ lông rụng,t,f,30,120000.00,{},0,5,70,1750,AVAILABLE,true,,
+ca4e1000-0000-4000-8000-000000000024,Ủ dưỡng lông,t,f,30,100000.00,{},0,5,70,1750,AVAILABLE,true,,
+ca4e1000-0000-4000-8000-000000000025,Combo tắm nhanh và vệ sinh chân,t,f,60,175000.00,"{17,21}",0,5,70,1480,AVAILABLE,true,17|21,01|18
+ca4e1000-0000-4000-8000-000000000026,"Combo tắm, tai và móng",t,f,60,240000.00,"{01,09,10}",0,5,70,1480,AVAILABLE,true,1|4|9|10,04|17|18
+ca4e1000-0000-4000-8000-000000000027,Combo vệ sinh răng và tai,t,f,30,95000.00,"{09,13}",0,5,70,1750,AVAILABLE,true,9|13,
+ca4e1000-0000-4000-8000-000000000028,Combo chăm sóc chân và móng,t,f,45,115000.00,"{10,21,22}",0,5,70,1615,AVAILABLE,true,4|10|21|22,04
+ca4e1000-0000-4000-8000-000000000029,Combo tắm và ủ dưỡng lông,t,f,90,280000.00,"{01,24}",0,5,70,1210,AVAILABLE,true,1|24,17|18
+ca4e1000-0000-4000-8000-000000000030,Combo tắm và chải lông rụng,t,f,90,290000.00,"{01,23}",0,5,70,1210,AVAILABLE,true,1|23,17|18
+ca4e1000-0000-4000-8000-000000000031,Combo tỉa mặt và vệ sinh quanh mắt,t,f,30,105000.00,"{19,20}",0,5,70,1750,AVAILABLE,true,19|20,
