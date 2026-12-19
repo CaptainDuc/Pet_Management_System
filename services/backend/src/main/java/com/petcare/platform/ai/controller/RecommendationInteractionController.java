@@ -2,6 +2,7 @@ package com.petcare.platform.ai.controller;
 
 import com.petcare.platform.ai.dto.Recommendation.*;
 import com.petcare.platform.ai.service.RecommendationInteractions;
+import com.petcare.platform.ai.service.RecommendationExplanationService;
 import com.petcare.platform.common.dto.ApiResponse;
 import com.petcare.platform.common.security.UserPrincipal;
 import jakarta.validation.Valid;
@@ -26,6 +27,14 @@ import java.util.UUID;
 public class RecommendationInteractionController {
     private static final String CUSTOMER = "hasRole('CUSTOMER') and hasAuthority('booking:create')";
     private final RecommendationInteractions interactions;
+    private final RecommendationExplanationService explanations;
+
+    @GetMapping("/explanation")
+    @PreAuthorize(CUSTOMER)
+    public ApiResponse<RecommendationExplanationService.Explanation> explanation(
+            @AuthenticationPrincipal UserPrincipal user, @PathVariable UUID recommendationId) {
+        return ApiResponse.ok(explanations.explain(user.getId(), recommendationId));
+    }
 
     @PostMapping("/events")
     @PreAuthorize(CUSTOMER)
@@ -36,6 +45,10 @@ public class RecommendationInteractionController {
 
     @PostMapping("/feedback")
     @PreAuthorize(CUSTOMER)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", useReturnTypeSchema = true,
+            description = "Phản hồi mới đã cập nhật sở thích và có learningSummary.")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true,
+            description = "Phản hồi đã ghi nhận trước đó, không trả lại learningSummary.")
     public ResponseEntity<ApiResponse<FeedbackResponse>> feedback(@AuthenticationPrincipal UserPrincipal user,
             @PathVariable UUID recommendationId, @Valid @RequestBody FeedbackRequest body) {
         var result = interactions.submit(user.getId(), recommendationId, body);
@@ -46,7 +59,11 @@ public class RecommendationInteractionController {
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentNotValidException.class,
             MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ApiResponse<Void>> invalid(HandlerMethod handler) {
-        String code = handler.getMethod().getName().equals("feedback") ? "INVALID_FEEDBACK" : "INVALID_EVENT";
+        String code = switch (handler.getMethod().getName()) {
+            case "feedback" -> "INVALID_FEEDBACK";
+            case "explanation" -> "INVALID_RECOMMENDATION";
+            default -> "INVALID_EVENT";
+        };
         return ResponseEntity.badRequest().body(ApiResponse.error(400, code));
     }
 

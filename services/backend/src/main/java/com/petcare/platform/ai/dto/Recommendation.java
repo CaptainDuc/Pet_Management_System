@@ -118,5 +118,12 @@ public final class Recommendation {
                                   @NotEmpty @JsonDeserialize(contentUsing = Reason.class)
                                   List<@NotNull Criterion> reasons) implements ClosedRequest {}
     public record FeedbackResponse(UUID recommendationId, UUID optionId, List<Criterion> reasons,
-                                   long feedbackCount, boolean preferenceUpdated, boolean duplicate) {}
+                                   long feedbackCount, boolean preferenceUpdated, boolean duplicate,
+                                   @JsonInclude(JsonInclude.Include.NON_NULL) LearningSummary learningSummary) {}
+
+    public record LearningSummary(String petName, long previousRevision, long currentRevision,
+                                  WeightChange price, WeightChange duration, WeightChange history) {}
+
+    public record WeightChange(String before, String after, BigDecimal beforePercent, BigDecimal afterPercent,
+                               BigDecimal deltaPoints) {}
 }

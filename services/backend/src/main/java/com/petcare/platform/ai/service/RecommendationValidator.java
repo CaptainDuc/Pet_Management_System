@@ -87,7 +87,7 @@ final class RecommendationValidator {
             var savings = baseline.price.subtract(e.candidate.price).max(ZERO);
             var reasons = reasons(e.candidate, needs.size(), savings, minPrice, minMinutes);
             var extras = extras(e.candidate, request.serviceIds(), catalog);
-            verified.add(check(option, e, savings, reasons, extras));
+            verified.add(check(option, e, savings, reasons, extras, catalog));
         }
         return List.copyOf(verified);
     }
@@ -153,7 +153,8 @@ final class RecommendationValidator {
         if (actual == null || expected.compareTo(actual) != 0) throw unavailable();
     }
 
-    private static Plan check(EngineOption row, Evaluation e, BigDecimal savings, List<String> reasons, List<String> extras) {
+    private static Plan check(EngineOption row, Evaluation e, BigDecimal savings, List<String> reasons,
+                              List<String> extras, Map<UUID, CatalogItem> catalog) {
         var c = e.candidate;
         var items = c.services.stream().map(RecommendationService::item).toList();
         if (row == null || row.features() == null || row.scores() == null || row.durationMinutes() != c.minutes
@@ -183,7 +184,10 @@ final class RecommendationValidator {
                 .put("duration", parts.duration()).put("history", parts.history());
         var scores = new RecommendationTracking.Scores(row.features().price(), row.features().duration(), row.features().history(),
                 row.rawScore(), row.score(), components);
-        return new Plan(items, row.totalPrice(), row.durationMinutes(), row.savings(), scores, reasons, extras);
+        var performed = c.services.stream().flatMap(item -> item.includedServiceIds().isEmpty()
+                ? java.util.stream.Stream.of(item.name())
+                : item.includedServiceIds().stream().sorted().map(catalog::get).map(CatalogItem::name)).toList();
+        return new Plan(items, row.totalPrice(), row.durationMinutes(), row.savings(), scores, reasons, extras, performed);
     }
 
     private static List<String> extras(Candidate c, List<UUID> wanted, Map<UUID, CatalogItem> catalog) {

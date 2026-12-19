@@ -56,8 +56,13 @@ class RecommendationTrackingService {
 
     /** Items have already been resolved against the backend catalog, in engine order. */
     record Plan(List<Item> items, BigDecimal totalPrice, int durationMinutes, BigDecimal savings,
-                Scores scores, List<String> reasons, List<String> extraServices) {
+                Scores scores, List<String> reasons, List<String> extraServices, List<String> components) {
+        Plan(List<Item> items, BigDecimal totalPrice, int durationMinutes, BigDecimal savings,
+             Scores scores, List<String> reasons, List<String> extraServices) {
+            this(items, totalPrice, durationMinutes, savings, scores, reasons, extraServices, List.of());
+        }
         Plan {
+            components = List.copyOf(components);
             items = List.copyOf(items);
             requireNonNull(scores, "scores");
             reasons = List.copyOf(reasons);
@@ -383,6 +388,9 @@ class RecommendationTrackingService {
                     .put("featureHistory", scores.featureHistory()).put("rawScore", scores.rawScore())
                     .put("score", scores.score());
             plan.set("items", option.itemsSnapshot());
+            var components = generation.plans().get(option.exposure().generatedRank() - 1).components();
+            if (!components.isEmpty() && !generation.identity().mixed())
+                components.forEach(plan.putArray("components")::add);
             plan.set("scores", scores.componentScores());
             var services = plan.putArray("serviceIds");
             option.serviceIds().forEach(id -> services.add(id.toString()));

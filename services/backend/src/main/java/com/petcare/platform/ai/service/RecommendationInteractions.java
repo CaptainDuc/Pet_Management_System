@@ -4,6 +4,8 @@ import com.petcare.platform.ai.dto.Recommendation.*;
 import com.petcare.platform.ai.repository.RecommendationFeedbackRepository;
 import com.petcare.platform.ai.service.RecommendationFeedbackService.FeedbackException;
 import com.petcare.platform.ai.service.RecommendationTrackingService.InteractionException;
+import com.petcare.platform.pet.domain.Pet;
+import com.petcare.platform.pet.repository.PetRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
@@ -11,6 +13,8 @@ import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.util.UUID;
 
@@ -22,6 +26,7 @@ public class RecommendationInteractions {
     private final RecommendationTrackingService tracking;
     private final RecommendationFeedbackService learning;
     private final RecommendationFeedbackRepository feedback;
+    private final PetRepository pets;
     private final RecommendationProperties properties;
     private final Clock clock;
 
@@ -51,12 +56,23 @@ public class RecommendationInteractions {
         }
     }
 
+    @Transactional
     public FeedbackResponse submit(UUID customer, UUID recommendation, FeedbackRequest body) {
         try {
             var result = learning.submitFeedback(customer, recommendation, body.optionId(), body.reasons());
             var row = result.feedback();
+            LearningSummary summary = null;
+            if (!result.duplicate()) {
+                var name = pets.findByIdAndActiveTrue(row.petId()).filter(p -> customer.equals(p.getOwnerId()))
+                        .map(Pet::getName).orElse(null);
+                var before = row.beforeWeights();
+                var after = row.afterWeights();
+                summary = new LearningSummary(name, row.profileRevision() - 1, row.profileRevision(),
+                        change(before.wPrice(), after.wPrice()), change(before.wDuration(), after.wDuration()),
+                        change(before.wHistory(), after.wHistory()));
+            }
             return new FeedbackResponse(row.recommendationId(), row.optionId(), row.reasons(),
-                    row.profileRevision(), !result.duplicate(), result.duplicate());
+                    row.profileRevision(), !result.duplicate(), result.duplicate(), summary);
         } catch (FeedbackException ex) {
             var status = switch (ex.failure()) {
                 case INVALID_FEEDBACK -> BAD_REQUEST;
@@ -70,5 +86,12 @@ public class RecommendationInteractions {
         } catch (DataAccessException | TransactionException | ArithmeticException ex) {
             throw new ResponseStatusException(SERVICE_UNAVAILABLE, "FEEDBACK_UNAVAILABLE");
         }
+    }
+
+    // Keep the full stored decimals. The visible delta compares the two displayed percentages.
+    static WeightChange change(BigDecimal before, BigDecimal after) {
+        var from = before.movePointRight(2).setScale(2, RoundingMode.HALF_UP);
+        var to = after.movePointRight(2).setScale(2, RoundingMode.HALF_UP);
+        return new WeightChange(before.toString(), after.toString(), from, to, to.subtract(from));
     }
 }
