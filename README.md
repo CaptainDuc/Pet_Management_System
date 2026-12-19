@@ -48,9 +48,19 @@ V2 lọc phương án theo nhu cầu, ngân sách, thời lượng và các dị
 
 Compose mặc định bật V2. Backend chạy độc lập mặc định tắt. Đặt `AI_RECOMMENDATION_V2_ENABLED=true` trước khi khởi động Backend để bật V2. Khi đổi cờ với Compose, chạy lại `docker compose up -d --wait backend`. Cờ `AI_AGENT_ENABLED` điều khiển Agent riêng.
 
-Sau khi nạp catalog, đăng nhập bằng tài khoản khách có thú cưng mới và mở [Trợ lý PetCare](http://localhost:3000/dashboard?tab=ai-chat). Thử yêu cầu “Gợi ý tắm vệ sinh, vệ sinh tai và cắt và mài móng, ngân sách 400000 đồng, tối đa 120 phút”. Chọn Fresh Care, phản hồi về thời gian thực hiện rồi hỏi lại cùng câu để so sánh thứ hạng. Lịch hẹn chỉ được tạo khi khách xác nhận.
+Sau khi nạp catalog, đăng nhập bằng tài khoản khách có thú cưng mới và mở [Trợ lý PetCare](http://localhost:3000/dashboard?tab=ai-chat). Thử yêu cầu “Gợi ý tắm vệ sinh, vệ sinh tai và cắt và mài móng, ngân sách 400000 đồng, tối đa 120 phút”. Chọn **Combo tắm, tai và móng** (Fresh Care), phản hồi về thời gian thực hiện rồi hỏi lại cùng câu để so sánh thứ hạng. Lịch hẹn chỉ được tạo khi khách xác nhận.
 
 [Thuật toán](docs/adaptive-recommendation/06-recommendation-algorithms.md) · [Cách học từ phản hồi](docs/adaptive-recommendation/07-adaptive-learning.md) · [Demo bốn lượt Web và Android](docs/final-acceptance/08-demo-guide.md)
+
+### Explainable Recommendation trên Web Customer
+
+Trong Trợ lý PetCare, XAI hiện áp dụng cho gợi ý dịch vụ có mã theo dõi. Gợi ý sản phẩm, gói kết hợp dịch vụ với sản phẩm và Mobile giữ giao diện cũ.
+
+- **Vì sao được gợi ý?** Mở **Xem cách PetCare đánh giá** để xem nhu cầu đã đáp ứng và số điểm đóng góp của từng tiêu chí.
+- **So sánh phương án** đặt hai lựa chọn cạnh nhau theo giá, thời lượng, thành phần và điểm. Mở **Chênh lệch điểm theo tiêu chí** để xem vì sao một phương án xếp trên.
+- **Xem thay đổi sở thích** xuất hiện khi V2 áp dụng phản hồi mới. Biểu đồ EMA hiển thị trọng số trước và sau cho từng tiêu chí, kèm mức tăng giảm tính bằng điểm phần trăm.
+
+`GET /api/v1/ai/recommendations/{recommendationId}/explanation` đọc dữ liệu đã lưu tại thời điểm gợi ý. Chỉ khách sở hữu lượt gợi ý và có quyền `booking:create` mới xem được các phương án đã cung cấp.
 
 ## Phát triển Web và Mobile
 
