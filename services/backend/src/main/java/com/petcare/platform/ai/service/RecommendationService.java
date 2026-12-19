@@ -6,6 +6,7 @@ import com.petcare.platform.common.exception.ResourceNotFoundException;
 import com.petcare.platform.pet.repository.PetRepository;
 import com.petcare.platform.pet.service.PetService;
 import com.petcare.platform.servicecatalog.domain.CareService;
+import com.petcare.platform.servicecatalog.service.CatalogService;
 import com.petcare.platform.servicecatalog.repository.CareServiceRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -59,6 +60,7 @@ public class RecommendationService {
                 throw new BusinessException("Nhu cầu không còn khả dụng. Hãy tải lại danh sách dịch vụ.");
             return item(service);
         }).sorted(Comparator.comparing(Item::id)).toList();
+        CatalogService.validateSelection(request.serviceIds().stream().map(catalog::get).toList());
         var previous = petService.careHistory(userId, request.petId()).stream()
                 .map(PetService.CareVisit::serviceId).collect(Collectors.toSet());
         var features = catalog.values().stream().sorted(Comparator.comparing(CareService::getId))
@@ -67,7 +69,7 @@ public class RecommendationService {
                     coverage.addAll(CareService.expandCoverage(Set.of(s.getId())));
                     coverage.remove(s.getId());
                     return new CatalogItem(s.getId(), s.getName(), s.getBasePrice(), s.getDurationMinutes(),
-                            Set.copyOf(s.getIncludedServiceIds()), coverage);
+                            s.performedComponents(), coverage, s.conflictingServiceIds());
                 }).toList();
         return new Catalog(requested, features, previous);
     }
@@ -96,6 +98,7 @@ public class RecommendationService {
                     || new HashSet<>(option.serviceIds()).size() != option.serviceIds().size()
                     || !seen.add(Set.copyOf(option.serviceIds()))) throw RecommendationClient.unavailable();
             var plan = option.serviceIds().stream().map(byId::get).toList();
+            if (RecommendationValidator.conflicts(plan, byId)) throw RecommendationClient.unavailable();
             var coverage = new HashSet<UUID>();
             for (var s : plan) {
                 var covered = CareService.expandCoverage(s.includedServiceIds());

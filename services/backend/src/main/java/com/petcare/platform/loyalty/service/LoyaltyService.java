@@ -62,18 +62,8 @@ public class LoyaltyService {
                         .tierAchievedAt(Instant.now())
                         .benefitsClaimed("[]")
                         .build()));
-        long earned = jdbc.sql("""
-                select coalesce(sum(floor(total_amount / 10000)), 0)::bigint
-                from (
-                    select total_amount from bookings where customer_id=:userId and status='COMPLETED' and payment_status='PAID'
-                    union all
-                    select total_amount from product_orders where customer_id=:userId and payment_status='PAID'
-                ) paid
-                """).param("userId", userId).query(Long.class).single();
-        TierConfig tier = TIER_CONFIG.get(0);
-        for (TierConfig candidate : TIER_CONFIG) {
-            if (earned >= candidate.minPoints()) tier = candidate;
-        }
+        long earned = earnedPoints(userId);
+        TierConfig tier = tierFor(earned);
         if (!earnedEquals(account, earned, tier.name())) {
             if (!tier.name().equals(account.getTier())) {
                 account.setTierAchievedAt(Instant.now());
@@ -85,6 +75,31 @@ public class LoyaltyService {
             return loyaltyAccountRepository.save(account);
         }
         return account;
+    }
+
+    /** Quoting must not create or update a loyalty account. */
+    @Transactional(readOnly = true)
+    public int previewDiscountPercent(UUID userId) {
+        return tierFor(earnedPoints(userId)).discountPercent();
+    }
+
+    private long earnedPoints(UUID userId) {
+        return jdbc.sql("""
+                select coalesce(sum(floor(total_amount / 10000)), 0)::bigint
+                from (
+                    select total_amount from bookings where customer_id=:userId and status='COMPLETED' and payment_status='PAID'
+                    union all
+                    select total_amount from product_orders where customer_id=:userId and payment_status='PAID'
+                ) paid
+                """).param("userId", userId).query(Long.class).single();
+    }
+
+    private TierConfig tierFor(long earned) {
+        TierConfig tier = TIER_CONFIG.get(0);
+        for (TierConfig candidate : TIER_CONFIG) {
+            if (earned >= candidate.minPoints()) tier = candidate;
+        }
+        return tier;
     }
 
     private boolean earnedEquals(LoyaltyAccount account, long earned, String tier) {

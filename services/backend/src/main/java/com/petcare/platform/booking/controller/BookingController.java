@@ -35,6 +35,18 @@ public class BookingController {
 
     private final BookingService bookingService;
 
+    public record QuoteRequest(@NotNull UUID petId,
+                               @NotNull @jakarta.validation.constraints.Size(min=1, max=100) List<@NotNull UUID> serviceIds,
+                               String promotionCode) {}
+
+    @PostMapping("/quote")
+    @PreAuthorize("hasAuthority('booking:create')")
+    public ApiResponse<BookingService.Quote> quote(@AuthenticationPrincipal UserPrincipal principal,
+                                                   @Valid @RequestBody QuoteRequest request) {
+        return ApiResponse.ok(bookingService.quote(principal.getId(), request.petId(),
+                request.serviceIds(), request.promotionCode()));
+    }
+
     public record RefundRequest(
             @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max=80) String reference,
             @NotNull @jakarta.validation.constraints.DecimalMin(value="0", inclusive=false) java.math.BigDecimal expectedAmount,

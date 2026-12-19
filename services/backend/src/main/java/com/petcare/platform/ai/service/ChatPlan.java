@@ -83,8 +83,9 @@ final class ChatPlan {
                     || !service.getName().equals(item.path("name").asText())
                     || service.getBasePrice().compareTo(item.path("price").decimalValue()) != 0
                     || service.getDurationMinutes() != item.path("durationMinutes").asInt()
-                    || !service.getIncludedServiceIds().equals(state.planComponents.get(service.getId()))) throw changed();
-            var components = service.getIncludedServiceIds();
+                    || !(service.performedComponents().equals(state.planComponents.get(service.getId()))
+                    || service.getIncludedServiceIds().equals(state.planComponents.get(service.getId())))) throw changed();
+            var components = service.performedComponents();
             if (catalog.stream().filter(c -> components.contains(c.getId()) && c.getIncludedServiceIds().isEmpty())
                     .count() != components.size()) throw changed();
         }
@@ -94,6 +95,7 @@ final class ChatPlan {
     private void apply(List<UUID> ids) {
         var services = BookingChatSelection.selected(ids, catalog);
         if (services.size() != ids.size()) throw changed();
+        com.petcare.platform.servicecatalog.service.CatalogService.validateSelection(services);
         state.serviceIds.clear();
         services.forEach(item -> BookingChatSelection.add(state.serviceIds, item, catalog));
         if (!state.serviceIds.equals(ids)) throw changed();

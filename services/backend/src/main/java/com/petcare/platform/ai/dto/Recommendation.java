@@ -54,7 +54,12 @@ public final class Recommendation {
 
     public record Item(UUID id, String name, BigDecimal price, int durationMinutes) {}
     public record CatalogItem(UUID id, String name, BigDecimal price, int durationMinutes,
-                              Set<UUID> includedServiceIds, Set<UUID> coveredServiceIds) {}
+                              Set<UUID> includedServiceIds, Set<UUID> coveredServiceIds,
+                              Set<UUID> conflictingServiceIds) {
+        public CatalogItem(UUID id, String name, BigDecimal price, int minutes, Set<UUID> included, Set<UUID> covered) {
+            this(id, name, price, minutes, included, covered, Set.of());
+        }
+    }
     public record EngineWeights(String price, String duration, String history) {}
     public record EngineRequest(List<UUID> serviceIds, List<CatalogItem> catalog, Set<UUID> historyServiceIds,
                                 BigDecimal budget, int maxDurationMinutes, String modelVersion, boolean includeDiagnostics,

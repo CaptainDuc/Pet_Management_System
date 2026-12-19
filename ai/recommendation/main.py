@@ -48,6 +48,23 @@ class CatalogService(BaseModel):
     durationMinutes: int = Field(ge=1, le=210)
     includedServiceIds: set[UUID] = Field(default_factory=set)
     coveredServiceIds: set[UUID] = Field(default_factory=set)
+    conflictingServiceIds: set[UUID] = Field(default_factory=set)
+
+
+def conflicting_work(plan, catalog):
+    """Use the authoritative exclusions supplied by Core, never aliases as work."""
+    work, excluded = set(), set()
+    for item in plan:
+        steps = item.includedServiceIds or {item.id}
+        if work.intersection(steps):
+            return True
+        work.update(steps)
+        excluded.update(item.conflictingServiceIds)
+        for step in steps:
+            if step not in catalog or catalog[step].includedServiceIds:
+                return True
+            excluded.update(catalog[step].conflictingServiceIds)
+    return not work.isdisjoint(excluded)
 
 
 class RecommendRequest(BaseModel):
@@ -98,6 +115,8 @@ class RecommendRequest(BaseModel):
             raise ValueError("Duplicate service IDs")
         if any(id not in catalog or catalog[id].includedServiceIds for id in self.serviceIds):
             raise ValueError("Needs must be available standalone services")
+        if conflicting_work([catalog[i] for i in self.serviceIds], catalog):
+            raise ValueError("Các dịch vụ đã chọn trùng công việc. Vui lòng chỉ chọn một dịch vụ trong mỗi nhóm trùng.")
         return self
 
 
@@ -187,6 +206,8 @@ def generate_plans(payload: RecommendRequest) -> PlanPool:
     plans = {}
 
     def add(plan):
+        if conflicting_work(plan, catalog):
+            return
         ordered = sorted(plan, key=lambda s: str(s.id))
         plans[tuple(str(s.id) for s in ordered)] = ordered
 

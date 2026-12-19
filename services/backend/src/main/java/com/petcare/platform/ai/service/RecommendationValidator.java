@@ -42,6 +42,7 @@ final class RecommendationValidator {
                 || response.diagnostics() == null) throw unavailable();
         var catalog = request.catalog().stream().collect(Collectors.toMap(CatalogItem::id, s -> s));
         var needs = request.serviceIds().stream().map(catalog::get).toList();
+        if (conflicts(needs, catalog)) throw unavailable();
         var baseline = candidate(needs, request.historyServiceIds());
         equal(baseline.price(), response.baselinePrice());
         if (baseline.minutes() != response.baselineDurationMinutes()) throw unavailable();
@@ -58,7 +59,7 @@ final class RecommendationValidator {
             if (uncovered.size() == needs.size()) continue;
             var plan = new ArrayList<>(uncovered);
             plan.add(combo);
-            add(pool, candidate(plan, request.historyServiceIds()), request);
+            if (!conflicts(plan, catalog)) add(pool, candidate(plan, request.historyServiceIds()), request);
         }
 
         var diagnostics = response.diagnostics();
@@ -89,6 +90,21 @@ final class RecommendationValidator {
             verified.add(check(option, e, savings, reasons, extras));
         }
         return List.copyOf(verified);
+    }
+
+    static boolean conflicts(List<CatalogItem> items, Map<UUID, CatalogItem> catalog) {
+        var work = new HashSet<UUID>();
+        var excluded = new HashSet<UUID>();
+        for (var item : items) {
+            var steps = item.includedServiceIds().isEmpty() ? Set.of(item.id()) : item.includedServiceIds();
+            for (var id : steps) {
+                var step = catalog.get(id);
+                if (step == null || !step.includedServiceIds().isEmpty() || !work.add(id)) return true;
+                excluded.addAll(step.conflictingServiceIds());
+            }
+            excluded.addAll(item.conflictingServiceIds());
+        }
+        return !Collections.disjoint(work, excluded);
     }
 
     private static Candidate candidate(List<CatalogItem> items, Set<UUID> history) {

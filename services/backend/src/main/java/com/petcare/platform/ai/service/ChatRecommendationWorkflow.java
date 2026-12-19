@@ -25,7 +25,7 @@ class ChatRecommendationWorkflow {
     private final RecommendationTrackingService tracking;
 
     private record Call(Generated generated, Recommendation.Response response,
-                        Map<UUID, Set<UUID>> components) {}
+                        Map<UUID, Recommendation.CatalogItem> catalog) {}
 
     Turn begin(UUID customer, UUID conversation, BookingChat.Request request) {
         return new Turn(customer, conversation, request);
@@ -50,9 +50,9 @@ class ChatRecommendationWorkflow {
             var prepared = core.prepare(identity, request);
             var generated = tracking.prepare(core.generate(prepared));
             var result = core.response(generated.request(), generated.options(), name);
-            var components = new HashMap<UUID, Set<UUID>>();
-            for (var item : prepared.catalog().services()) components.put(item.id(), item.includedServiceIds());
-            calls.add(new Call(generated, result, components));
+            var catalog = new HashMap<UUID, Recommendation.CatalogItem>();
+            for (var item : prepared.catalog().services()) catalog.put(item.id(), item);
+            calls.add(new Call(generated, result, catalog));
             return result;
         }
 
@@ -96,9 +96,19 @@ class ChatRecommendationWorkflow {
                             && o.planId().equals(card.id())).findFirst().orElseThrow(ChatPlan::changed);
                     var ids = offers.computeIfAbsent(request.recommendationId(), ignored -> new ArrayList<>());
                     ids.add(option.optionId());
-                    var components = calls.get(request.callNo()).components();
-                    option.serviceIds().forEach(id -> state.planComponents.put(id, components.get(id)));
-                    cards.add(new Choice(card.id(), card.label(), card.detail(), card.action(), card.selected(),
+                    var catalog = calls.get(request.callNo()).catalog();
+                    var detail = new StringBuilder(card.detail());
+                    for (var id : option.serviceIds()) {
+                        var service = catalog.get(id);
+                        var components = service.includedServiceIds();
+                        state.planComponents.put(id, components);
+                        if (!components.isEmpty()) {
+                            var names = components.stream().sorted().map(catalog::get)
+                                    .map(Recommendation.CatalogItem::name).toList();
+                            detail.append("\n").append(service.name()).append(" gồm ").append(String.join(", ", names));
+                        }
+                    }
+                    cards.add(new Choice(card.id(), card.label(), detail.toString(), card.action(), card.selected(),
                             card.included(), card.variantIds(), card.productTotal(), request.recommendationId(),
                             option.optionId(), request.ranking().modelVersion().dbValue(), ids.size(),
                             explanation(request, option), false));

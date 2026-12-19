@@ -1,0 +1,71 @@
+package com.petcare.platform.ai.service;
+
+import com.petcare.platform.servicecatalog.domain.CareService;
+import org.junit.jupiter.api.Test;
+import java.util.*;
+import static com.petcare.platform.servicecatalog.domain.CareService.catalogId;
+import static com.petcare.platform.ai.domain.RecommendationPreference.Criterion.*;
+import static org.assertj.core.api.Assertions.assertThat;
+
+class CatalogLanguageTest {
+    private static CareService item(int id, String name, int... children) {
+        var service = new CareService();
+        service.setId(catalogId(id));
+        service.setName(name);
+        for (var child : children) service.getIncludedServiceIds().add(catalogId(child));
+        return service;
+    }
+    private static final List<CareService> CATALOG = List.of(
+            item(1,"Tắm vệ sinh"),item(4,"Cắt móng"),item(9,"Vệ sinh & nhổ lông tai"),
+            item(10,"Cắt & mài dũa móng"),item(17,"Tắm nhanh và sấy"),item(18,"Tắm khử mùi"),
+            item(19,"Tỉa lông khuôn mặt"),item(20,"Vệ sinh quanh mắt"),item(21,"Vệ sinh bàn chân"),
+            item(22,"Dưỡng đệm chân"),item(23,"Chải loại bỏ lông rụng"),item(24,"Ủ dưỡng lông"),
+            item(25,"Combo tắm nhanh và vệ sinh chân",17,21),item(26,"Combo tắm, tai và móng",1,9,10),
+            item(27,"Combo vệ sinh răng và tai",13,9),item(28,"Combo chăm sóc chân và móng",21,22,10),
+            item(29,"Combo tắm và ủ dưỡng lông",1,24),item(30,"Combo tắm và chải lông rụng",1,23),
+            item(31,"Combo tỉa mặt và vệ sinh quanh mắt",19,20));
+
+    @Test void exactNamesAndAliasesUseOneActiveId() {
+        Map.ofEntries(Map.entry("Tôi muốn tắm nhanh cho bé",17),Map.entry("Toi muon tam khu mui",18),
+                Map.entry("Tỉa lông mặt",19), Map.entry("dưỡng đệm chân",22), Map.entry("u duong long",24),
+                Map.entry("Chải bớt lông rụng",23), Map.entry("Tắm dưỡng lông",29),
+                Map.entry("Quick Care",25),Map.entry("Fresh Care",26),Map.entry("Dental Care",27),
+                Map.entry("Paw Care",28),Map.entry("Silky Coat",29),Map.entry("De-shedding",30),
+                Map.entry("Beauty Care",31)).forEach((q,n) -> {
+            var match=BookingChatSelection.mentions(q,CATALOG);
+            assertThat(match.services()).as(q).extracting(CareService::getId).containsExactly(catalogId(n));
+            assertThat(match.clarify()).as(q).isFalse();
+        });
+        for (var item : CATALOG)
+            assertThat(BookingChatSelection.mentions(item.getName(),CATALOG).services()).containsExactly(item);
+        assertThat(BookingChatSelection.mentions("Fresh Care", List.of()).services()).isEmpty();
+    }
+
+    @Test void ambiguousAndNegativeRequestsNeedConfirmation() {
+        for (String q : List.of("Tắm và sấy cho chó","Tôi muốn chăm sóc bàn chân",
+                "Gợi ý tắm, vệ sinh tai và cắt móng", "khong tam nhanh", "không muốn tắm khử mùi",
+                "Tắm vệ sinh, không cắt móng"))
+            assertThat(BookingChatSelection.clarification(q,CATALOG)).as(q).isNotBlank();
+        assertThat(ChatRecommendations.priority("Tôi muốn tắm nhanh cho bé")).isNull();
+        assertThat(ChatRecommendations.priority("Có gói nào tiết kiệm hơn không?")).isEqualTo(LOW_PRICE);
+        assertThat(ChatRecommendations.priority("Có gói nào nhanh hơn không?")).isEqualTo(SHORT_DURATION);
+    }
+
+    @Test void agentCannotSubstituteOrAddUnrequestedWorkWhenLookingUpSlots() {
+        String text="Tôi muốn tắm nhanh cho bé";
+        var quick = List.of(catalogId(17));
+        BookingChatSelection.checkSlotSelection(text,CATALOG,List.of(),quick);
+        for (var proposal : List.of(List.of(catalogId(1)),List.of(catalogId(17),catalogId(9))))
+            org.assertj.core.api.Assertions.assertThatIllegalArgumentException().isThrownBy(() ->
+                    BookingChatSelection.checkSlotSelection(text,CATALOG,List.of(),proposal));
+        BookingChatSelection.checkSlotSelection("Thêm vệ sinh tai",CATALOG,quick,List.of(catalogId(17),catalogId(9)));
+    }
+
+    @Test void preservesExplicitNeedsWhenOnlyBudgetChanges() {
+        var first=ChatRecommendations.parse("Gợi ý tắm vệ sinh, vệ sinh tai và cắt và mài móng", null, () -> CATALOG);
+        var next=ChatRecommendations.parse("Tôi có 300 nghìn và khoảng 90 phút.",first,()->CATALOG);
+        assertThat(next.needs()).containsExactlyInAnyOrder(catalogId(1),catalogId(9),catalogId(10));
+        assertThat(next.budget()).isEqualTo(300000L);
+        assertThat(next.minutes()).isEqualTo(90);
+    }
+}

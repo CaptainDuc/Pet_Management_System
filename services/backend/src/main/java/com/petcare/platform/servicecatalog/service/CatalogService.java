@@ -37,15 +37,25 @@ public class CatalogService {
     @Transactional(readOnly = true)
     public List<CareService> selection(List<UUID> ids) {
         if (ids == null || ids.isEmpty()) throw new BusinessException("Vui lòng chọn ít nhất một dịch vụ.");
-        var covered = new java.util.HashSet<UUID>();
-        return ids.stream().map(this::findActive).peek(service -> {
-            var coverage = service.coveredServiceIds();
-            coverage.add(service.getId());
-            if (coverage.stream().anyMatch(covered::contains)) {
-                throw new BusinessException("Booking services overlap: dịch vụ đã được chọn hoặc đã gồm trong Combo.");
+        var selected = ids.stream().map(this::findActive).toList();
+        validateSelection(selected);
+        return selected;
+    }
+
+    public static void validateSelection(List<CareService> selected) {
+        for (int i = 0; i < selected.size(); i++) {
+            var service = selected.get(i);
+            if (CareService.repeatedWork(service.performedComponents()))
+                throw new BusinessException("Combo có công việc trùng nhau. Vui lòng chọn dịch vụ khác.");
+            for (var prior : selected.subList(0, i)) {
+                if (service.getId().equals(prior.getId()))
+                    throw new BusinessException("Booking services overlap: dịch vụ “" + service.getName()
+                            + "” được chọn hai lần, trùng công việc. Vui lòng chỉ chọn một lần.");
+                if (service.overlaps(prior))
+                    throw new BusinessException("“" + prior.getName() + "” và “" + service.getName()
+                            + "” trùng công việc. Vui lòng chỉ chọn một dịch vụ.");
             }
-            covered.addAll(coverage);
-        }).toList();
+        }
     }
 
     // ─── Dịch vụ ───────────────────────────────────────────────────────────
@@ -63,6 +73,11 @@ public class CatalogService {
             spec = spec.and((root, query, cb) -> cb.like(cb.lower(root.<String>get("name")), like));
         }
         return serviceRepository.findAll(spec, pageable).map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ServiceResponse> managementList() {
+        return serviceRepository.findAll(Sort.by("name")).stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -150,6 +165,8 @@ public class CatalogService {
                 || (service.getId() != null && components.contains(service.getId())))
             throw new BusinessException("Chọn các dịch vụ lẻ khác nhau cho combo. Dịch vụ cơ bản không có thành phần.");
         if (combo) {
+            if (CareService.repeatedWork(components) && !components.equals(service.getIncludedServiceIds()))
+                throw new BusinessException("Các thành phần của combo trùng công việc. Vui lòng kiểm tra lại.");
             var children = supplied == null ? serviceRepository.findAllById(components)
                     : locked.stream().filter(c -> components.contains(c.getId())).toList();
             if (children.size() != components.size() || children.stream().anyMatch(c ->
@@ -161,7 +178,7 @@ public class CatalogService {
         if (needsVet && !service.isRequiresVeterinarian() && service.getId() != null
                 && serviceRepository.existsByActiveTrueAndRequiresVeterinarianFalseAndIncludedServiceIdsContaining(service.getId()))
             throw new BusinessException("Hãy cập nhật yêu cầu bác sĩ cho combo chứa dịch vụ này trước.");
-        if (supplied != null) {
+        if (supplied != null && !components.equals(service.performedComponents())) {
             service.getIncludedServiceIds().clear();
             service.getIncludedServiceIds().addAll(components);
         }
@@ -176,7 +193,7 @@ public class CatalogService {
     private ServiceResponse toResponse(CareService s) {
         return new ServiceResponse(s.getId(), s.getCategoryId(), s.getName(),
                 s.getDescription(), s.getBasePrice(), s.getDurationMinutes(), s.isActive(),
-                Set.copyOf(s.getIncludedServiceIds()), s.isRequiresVeterinarian(), s.coveredServiceIds());
+                s.performedComponents(), s.isRequiresVeterinarian(), s.coveredServiceIds(), s.conflictingServiceIds());
     }
 
     private CategoryResponse toResponse(ServiceCategory c) {

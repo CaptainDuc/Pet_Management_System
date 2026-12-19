@@ -43,8 +43,11 @@ class ChatRecommendations {
 
     // A constraint, a past turn or a model's guess is not a preference.
     static Criterion priority(String text) {
+        String question = fold(text).replaceFirst("[?!.]+$", "");
+        if (question.matches("(co )?(goi|phuong an) nao (tiet kiem|re|nhanh) hon( khong)?"))
+            return question.contains("nhanh") ? Criterion.SHORT_DURATION : Criterion.LOW_PRICE;
         var found = EnumSet.noneOf(Criterion.class);
-        for (var clause : fold(text).split("[,.;!?]|\\b(?:nhung|thay vao do)\\b")) {
+        for (var clause : question.replaceAll("\\btam (?:say )?nhanh\\b", "tam").split("[,.;!?]|\\b(?:nhung|thay vao do)\\b")) {
             if (clause.matches(".*\\b(khong|dung (?:chon|uu tien|tim|lay)|chang|thoi khoi|bo qua|chua)\\b.*")
                     || clause.matches(".*\\b(lich su|xem lai|tra cuu|da tung (?:dung|su dung) (?:dich vu )?(?:gi|nao))\\b.*")
                     || !clause.matches(".*\\b(uu tien|muon|thich|can|chon|nhanh nhat|re nhat|thap nhat|ngan nhat)\\b.*"))
@@ -246,7 +249,7 @@ class ChatRecommendations {
         var needs = new LinkedHashSet<UUID>();
         for (var service : mentions.services()) {
             if (service.getIncludedServiceIds().isEmpty()) needs.add(service.getId());
-            else needs.addAll(service.getIncludedServiceIds());
+            else needs.addAll(service.performedComponents());
         }
         boolean service = !needs.isEmpty() || names(q,"dich vu");
         if (service && productIntent(text) && !q.contains("khong mua")) shopping = true;

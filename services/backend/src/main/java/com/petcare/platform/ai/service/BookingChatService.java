@@ -13,6 +13,7 @@ import com.petcare.platform.pet.repository.PetRepository;
 import com.petcare.platform.schedule.service.ScheduleService;
 import com.petcare.platform.servicecatalog.domain.CareService;
 import com.petcare.platform.servicecatalog.repository.CareServiceRepository;
+import com.petcare.platform.servicecatalog.service.CatalogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -236,6 +237,22 @@ public class BookingChatService {
                 && !triage.looksLikeSymptoms(request.message())
                 && !CareIntentClassifier.asksForTreatment(request.message())) {
             String text = request.message();
+            if (!CareIntentClassifier.asksRoutineAdvice(text) && fold(text).matches(".*\\b(tam|mong|tai|long|chan|mat|care|coat|shedding|combo|cao)\\b.*")) {
+                var choices = getServices(tools).stream().filter(RecommendationService::bookable).toList();
+                String clarify = BookingChatSelection.clarification(text, choices);
+                if (clarify != null) return finish(session, request, clarify, List.of(), List.of(), null, tools);
+                var selection = BookingChatSelection.mentions(text, choices);
+                if (selection.services().stream().anyMatch(v -> !v.getIncludedServiceIds().isEmpty())
+                        && !ChatRecommendations.productIntent(text)
+                        && !fold(text).matches(".*\\b(gia|bao nhieu|lich su|bo|doi|huy|tim gio|gio trong|may phut)\\b.*")) {
+                    CatalogService.validateSelection(selection.services());
+                    var named = String.join(", ", selection.services().stream().map(CareService::getName).toList());
+                    return finish(session, request, "Bạn muốn đặt đúng " + named + "?",
+                            selection.services().stream().map(v -> new Choice(v.getId(), v.getName(),
+                                    v.getBasePrice().toPlainString() + " đ · " + v.getDurationMinutes() + " phút", "SERVICE")).toList(),
+                            List.of(),null,tools);
+                }
+            }
             boolean priorityFollow = s.advice != null && s.advice.services() && ChatRecommendations.priority(text) != null
                     && !fold(text).matches(".*\\b(so sanh|giai thich|vi sao|dat lich|tim gio)\\b.*");
             boolean interpret = agentEnabled && !priorityFollow && ChatRecommendations.needsReasoning(text);
@@ -442,6 +459,15 @@ public class BookingChatService {
                     .orElseThrow(()->new ResourceNotFoundException("Service",request.choiceId()));
             invalidate(s);
             if("TOGGLE_SERVICE".equals(request.action())) {
+                // A package toggle can replace covered singles. Make that transition explicit.
+                var replaced = BookingChatSelection.selected(s.serviceIds, catalog).stream()
+                        .filter(v -> item.coveredServiceIds().contains(v.getId())).toList();
+                if (!replaced.isEmpty()) {
+                    s.serviceIds.removeAll(item.coveredServiceIds());
+                    BookingChatSelection.add(s.serviceIds,item,catalog);
+                    return serviceMenu(session,request,catalog,tools,"Đã chuyển sang " + item.getName()
+                            + " để tránh trùng công việc với " + String.join(", ", replaced.stream().map(CareService::getName).toList()) + ". ");
+                }
                 if(!s.serviceIds.remove(item.getId())) BookingChatSelection.add(s.serviceIds,item,catalog);
                 return serviceMenu(session,request,catalog,tools,"");
             }
@@ -1103,7 +1129,7 @@ public class BookingChatService {
             }
             case "find_available_slots" -> {
                 if (s.bookingId != null) throw new IllegalArgumentException("Lịch đã tạo. Hãy mở cuộc trò chuyện mới để đặt thêm.");
-                agentPreferences(args, s, owned, catalog);
+                agentPreferences(args, s, owned, catalog, customerText);
                 if (s.petId == null || s.serviceIds.isEmpty() || s.date == null || s.period == null)
                     throw new IllegalArgumentException("Cần đủ thú cưng, dịch vụ, ngày và buổi/giờ trước khi tra lịch.");
                 var selected = BookingChatSelection.selected(s.serviceIds, catalog);
@@ -1138,12 +1164,21 @@ public class BookingChatService {
                 if (s.bookingId != null) throw new IllegalArgumentException("Hãy mở cuộc trò chuyện mới để so sánh dịch vụ.");
                 UUID petId = agentPet(args, owned, s.petId);
                 var ids = agentServiceIds(args.get("serviceIds"), catalog, 6);
+                var intent = ChatRecommendations.parse(customerText, null, () -> catalog);
+                if (intent != null && !intent.needs().isEmpty()) {
+                    boolean compare = names(customerText, "so sanh");
+                    boolean incompatible = intent.needs().stream().anyMatch(id ->
+                            !Collections.disjoint(CareService.conflictsOf(id), ids));
+                    if (incompatible || (!compare && !new HashSet<>(intent.needs()).equals(new HashSet<>(ids))))
+                        throw new IllegalArgumentException("Công cụ phải dùng đúng dịch vụ khách đã chọn.");
+                }
                 if (catalog.stream().anyMatch(v -> ids.contains(v.getId()) && !v.getIncludedServiceIds().isEmpty()))
                     throw new IllegalArgumentException("Recommendation cần nhu cầu là dịch vụ lẻ; hãy chọn ID các thành phần thay vì ID combo.");
                 var statedBudget = ChatRecommendations.statedBudget(customerText);
                 BigDecimal budget = statedBudget != null && statedBudget >= 0 && statedBudget <= 1_000_000_000
                         ? BigDecimal.valueOf(statedBudget) : args.has("budget") ? agentBudget(args.get("budget")) : s.budget;
                 Integer duration = args.has("maxDurationMinutes") ? agentDuration(args.get("maxDurationMinutes")) : s.maxDurationMinutes;
+                if (intent != null && intent.minutes() != null) duration = intent.minutes();
                 var result = turn.recommend(CHAT_AGENT, petId, ids, budget, duration, false);
                 s.petId = petId; s.serviceIds.clear(); invalidate(s);
                 s.recommendations = result; s.budget = budget; s.maxDurationMinutes = duration; tools.add(name);
@@ -1185,15 +1220,19 @@ public class BookingChatService {
                 .sorted(Comparator.comparing(Slot::startTime)).limit(6).toList();
     }
 
-    private void agentPreferences(JsonNode args, State s, List<Pet> owned, List<CareService> catalog) {
+    private void agentPreferences(JsonNode args, State s, List<Pet> owned, List<CareService> catalog, String text) {
         agentKeys(args, Set.of("petId", "serviceIds", "date", "period", "minute", "untilMinute", "budget", "maxDurationMinutes", "preferredStaffName"));
-        if (args.isEmpty()) return;
+        if (args.isEmpty()) {
+            BookingChatSelection.checkSlotSelection(text, catalog, s.serviceIds, s.serviceIds);
+            return;
+        }
         var next = decode(encode(s), State.class);
         if (args.hasNonNull("petId")) next.petId = agentPet(args, owned, s.petId);
         if (args.hasNonNull("serviceIds")) {
             var ids = agentServiceIds(args.get("serviceIds"), catalog, 10); next.serviceIds.clear();
             ids.forEach(id -> BookingChatSelection.add(next.serviceIds, catalog.stream().filter(v -> v.getId().equals(id)).findFirst().orElseThrow(), catalog));
         }
+        BookingChatSelection.checkSlotSelection(text, catalog, s.serviceIds, next.serviceIds);
         if (args.hasNonNull("date")) {
             try { next.date = LocalDate.parse(agentText(args, "date", 10)); }
             catch (java.time.DateTimeException error) { throw new IllegalArgumentException("Ngày ISO chưa hợp lệ."); }
