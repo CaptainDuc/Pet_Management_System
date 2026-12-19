@@ -1,6 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { componentLabel, toggleService, groupSlotTimes, rebookingDraft, slotGroupKey } from './bookingSelection.js';
+import { componentLabel, toggleService, groupSlotTimes, rebookingDraft, slotGroupKey, workConflict, matchesService } from './bookingSelection.js';
+
+test('work exclusions block both orders and packages without treating an add-on as a substitute', () => {
+  const base = { id: 'base', conflictingServiceIds: ['fast'] };
+  const fast = { id: 'fast' };
+  const pack = { id: 'pack', includedServiceIds: ['fast', 'paw'] };
+  const balm = { id: 'balm' };
+  for (const other of [pack, fast]) {
+    assert.equal(workConflict(base, [other]), other);
+    assert.equal(workConflict(other, [base]), base);
+    assert.deepEqual(toggleService(['base'], other, [base, other]), ['base']);
+  }
+  assert.equal(workConflict(balm, [pack]), undefined);
+  const pawCare = { id: 'pawCare', includedServiceIds: ['paw', 'balm'] };
+  assert.deepEqual(toggleService(['pack'], pawCare, [pack, pawCare]), ['pack']);
+  assert.equal(matchesService({name: 'Dưỡng đệm chân'}, 'duong dem chan'), true);
+  assert.equal(matchesService({name: 'Combo', description: 'Fresh Care.'}, 'fresh care'), true);
+});
 
 const ear = { id: 'ear' }, nail = { id: 'nail' }, teeth = { id: 'teeth' };
 const hygiene = { id: 'hygiene', includedServiceIds: ['ear', 'nail'] };

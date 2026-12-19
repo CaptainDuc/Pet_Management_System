@@ -91,6 +91,8 @@ const ROLE_CONFIGS = {
     defaultTab: 'users',
     tabs: [
       { id: 'users', label: 'Tài khoản' },
+      { id: 'staff-mgmt', label: 'Nhân sự' },
+      { id: 'services', label: 'Dịch vụ & bảng giá' },
       { id: 'promotions', label: 'Khuyến mãi' },
       { id: 'rbac', label: 'Vai trò & quyền' },
       { id: 'audit', label: 'Nhật ký kiểm toán' },
@@ -164,7 +166,7 @@ function AppContent({ initialScreen = 'login' }) {
   }
   if (screen !== 'dashboard') return loading;
 
-  const Dashboard = dashboards[role];
+  const Dashboard = role === 'ADMIN' && ['services', 'staff-mgmt'].includes(activeTab) ? OwnerDashboard : dashboards[role];
   const content = activeTab === 'shop' && ['STAFF','OWNER'].includes(role)
     ? <Shop key={role} token={token} staff owner={role==='OWNER'} bookingFilter={shopFilter} /> : activeTab === 'profile' ? <ProfileTab user={user} token={token} /> : <Dashboard onShop={id => { setShopFilter(id); setActiveTab('shop'); }} user={user} token={token} activeTab={activeTab} setActiveTab={setActiveTab} onDataChange={role === 'CUSTOMER' ? setCustomerData : undefined} target={customerTarget} />;
   if (role === 'CUSTOMER' && userRoles.length === 1) return <CustomerPortal user={user} token={token} activeTab={activeTab} setActiveTab={setActiveTab} data={customerData} onSearchSelect={target => { setCustomerTarget(target); setActiveTab(target.tab); }} onLogout={async () => { await logout(); window.location.assign('/'); }}>

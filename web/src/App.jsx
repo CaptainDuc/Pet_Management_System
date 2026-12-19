@@ -257,7 +257,8 @@ export function LandingPage() {
                       <div className="min-w-0">
                         <h4 className="font-bold text-brand-navy">{item.name}</h4>
                         <p className="mt-1 text-sm text-slate-600">{item.durationMinutes} phút · {formatMoney(item.basePrice)}</p>
-                        {(item.includedServiceIds?.length > 0 || item.description) && <p className="mt-2 text-sm leading-6 text-slate-600">{componentLabel(item, catalog[0].items) || item.description}</p>}
+                        {item.description && <p className="mt-2 text-sm leading-6 text-slate-600">{item.description}</p>}
+                        {item.includedServiceIds?.length > 0 && <p className="mt-2 text-sm leading-6 text-slate-600">{componentLabel(item, catalog[0].items)}</p>}
                       </div>
                       <a href={bookingHref(item.id)} aria-label={'Đặt lịch ' + item.name} className="shrink-0 rounded-full border border-slate-300 px-4 py-2 text-sm font-bold text-brand-navy hover:border-brand-blue">Đặt lịch</a>
                     </article>

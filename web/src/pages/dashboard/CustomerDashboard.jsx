@@ -309,7 +309,9 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
             {visibleServices.length ? <div className="pc-service-grid">{visibleServices.map(service =>
               <article className="pc-service" key={service.id}>
                 <Scissors size={25} /><h2>{service.name}</h2>
-                <p>{componentLabel(service, services) || service.description || 'Liên hệ PetCare Studio để được tư vấn thêm về dịch vụ.'}</p>
+                {service.description && <p>{service.description}</p>}
+                {service.includedServiceIds?.length > 0 && <p>{componentLabel(service, services)}</p>}
+                {!service.description && !service.includedServiceIds?.length && <p>Liên hệ PetCare Studio để được tư vấn thêm về dịch vụ.</p>}
                 {service.durationMinutes > 0 && <p><Clock3 size={14} className="inline" /> {service.durationMinutes} phút</p>}
                 <div className="pc-service-footer"><strong>{formatMoney(service.basePrice)}</strong>
                   <button type="button" className="pc-button pc-button--small" onClick={() => book(null, { serviceId: service.id })}><CalendarDays />Đặt lịch</button>

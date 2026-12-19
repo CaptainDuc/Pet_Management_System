@@ -1,6 +1,20 @@
 export const coveredServiceIds = service => service.coveredServiceIds ?? service.includedServiceIds ?? [];
 export const serviceCoverage = service => new Set([service.id, ...coveredServiceIds(service)]);
 
+export function workConflict(item, selected) {
+  const work = service => [service.id, ...(service.includedServiceIds ?? [])];
+  const excludes = (a, b) => a.conflictingServiceIds?.some(id => work(b).includes(id));
+  // A partial overlap must not remove unrelated steps of a previously chosen package.
+  const partial = other => other.includedServiceIds?.some(id => item.includedServiceIds?.includes(id))
+    && other.includedServiceIds.some(id => !coveredServiceIds(item).includes(id));
+  return selected.find(other => other.id !== item.id && (excludes(item, other) || excludes(other, item) || partial(other)));
+}
+
+export function matchesService(service, query) {
+  const fold = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd');
+  return fold([service.name, service.description].join(' ')).includes(fold(query.trim()));
+}
+
 export function componentLabel(service, catalog) {
   if (!service.includedServiceIds?.length) return '';
   const names = catalog.filter(item => service.includedServiceIds.includes(item.id)).map(item => item.name);
@@ -22,6 +36,7 @@ export function groupServices(services, categories = []) {
 
 export function toggleService(ids, service, services) {
   if (ids.includes(service.id)) return ids.filter(id => id !== service.id);
+  if (workConflict(service, services.filter(item => ids.includes(item.id)))) return ids;
   if (services.some(item => ids.includes(item.id) && coveredServiceIds(item).includes(service.id))) return ids;
   const coverage = serviceCoverage(service);
   return [...ids.filter(id => {

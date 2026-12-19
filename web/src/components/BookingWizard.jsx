@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, CalendarDays, AlertCircle, RefreshCw, UserCheck, X } from 'lucide-react';
 import { Modal } from '../design-system/components';
 import { clinicApi, promotionApi } from '../api/clinic';
-import { componentLabel, coveredServiceIds, groupServices, groupSlotTimes, slotGroupKey, toggleService } from './bookingSelection';
+import { componentLabel, coveredServiceIds, groupServices, groupSlotTimes, slotGroupKey, toggleService, workConflict, matchesService } from './bookingSelection';
 import { speciesLabel } from '../utils/petSpecies';
 
 export const formatMoney = value => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(value || 0));
@@ -48,8 +48,13 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
   } : null;
   const includedIds = new Set(selectedServices.flatMap(coveredServiceIds));
   const visibleServices = services.filter(item => (!categoryId || item.categoryId === categoryId)
-    && item.name.toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi')));
+    && matchesService(item, search));
   function selectService(item) {
+    const conflict = workConflict(item, selectedServices);
+    if (conflict && !selectedIds.includes(item.id)) {
+      setSelectionNotice(`“${item.name}” trùng công việc với “${conflict.name}”. Bỏ lựa chọn cũ nếu bạn muốn đổi dịch vụ.`);
+      return;
+    }
     const next = toggleService(selectedIds, item, services);
     const removed = selectedServices.filter(selected => selected.id !== item.id && !next.includes(selected.id));
     setSelectionNotice(removed.length ? `Đã bỏ ${removed.map(selected => selected.name).join(', ')} vì đã gồm trong gói vừa chọn.` : '');
@@ -75,7 +80,9 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
 
   useEffect(() => {
     let alive = true;
-    clinicApi.memberDiscount(token, walkInCustomerId).then(data => { if (alive) { setMember(data); setMemberError(''); } })
+    // The first read can create a loyalty account. Skip a discarded StrictMode mount.
+    Promise.resolve().then(() => alive && clinicApi.memberDiscount(token, walkInCustomerId))
+      .then(data => { if (alive) { setMember(data); setMemberError(''); } })
       .catch(err => { if (alive) setMemberError(err.message || 'Không tải được ưu đãi thành viên.'); });
     return () => { alive = false; };
   }, [token, walkInCustomerId]);
@@ -191,6 +198,7 @@ export default function BookingWizard({ pets, services, initialPetId, suggestion
                 <span className="pc-service-choice-title"><strong>{item.name}</strong>{selected && <Check size={20} aria-hidden="true" />}</span>
                 <small>{item.durationMinutes} phút · {formatMoney(item.basePrice)}</small>
                 {included && <small>Đã gồm trong Combo</small>}
+                {item.description && <small>{item.description}</small>}
                 {item.includedServiceIds?.length > 0 && <small>{componentLabel(item, services)}</small>}
               </button>;
               })}</div>
