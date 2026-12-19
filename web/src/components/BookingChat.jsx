@@ -3,10 +3,11 @@ import RecommendationCard, { RecommendationPriority } from './RecommendationCard
 import RecommendationFeedback from './RecommendationFeedback';
 import useRecommendationFeedback from './useRecommendationFeedback';
 import useRecommendationExposure from './useRecommendationExposure';
-import { canRefine } from './recommendation';
+import { canRefine, planTracking } from './recommendation';
+import RecommendationExplanation from './RecommendationExplanation';
 import ChatSources from './ChatSources';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { CalendarDays, Send, SquarePen } from 'lucide-react';
+import { CalendarDays, Columns2, Send, SquarePen } from 'lucide-react';
 import { clinicApi } from '../api/clinic';
 import { Modal } from '../design-system/components';
 import { formatMoney } from './BookingWizard';
@@ -26,6 +27,7 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
   const [notice, setNotice] = useState('');
   const [resetOpen, setResetOpen] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [inspection, setInspection] = useState(null);
   const current = useRef(null);
   const pending = useRef(false);
   const alive = useRef(true);
@@ -36,7 +38,7 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
   const feedback = useRecommendationFeedback(user.id, token);
   const plans = useRef(null);
   const showChoices = !busy && !failure && !!reply?.choices?.length;
-  useRecommendationExposure(pane, reply?.choices, showChoices && !paying && !resetOpen, token, user.id);
+  useRecommendationExposure(pane, reply?.choices, showChoices && !paying && !resetOpen && !inspection, token, user.id);
 
   async function addProducts(choice) {
     if (adding) return;
@@ -56,6 +58,7 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
     if (!alive.current || (current.current && (value.conversationId !== current.current.conversationId ||
         value.revision < current.current.revision))) return;
     feedback.receive(value, snapshot);
+    setInspection(null);
     current.current = value; setReply(value);
     if (['PROFILE_SAVED', 'PROFILE_STALE', 'PROFILE_VIEW'].includes(value.stage)) {
       clinicApi.listAllPets(token).then(onPetsLoaded).catch(() => {
@@ -164,6 +167,12 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
     if (!busy && !event.repeat) send();
   }
   const draft = failure ? null : reply?.draft, booking = reply?.booking;
+  const eligible = showChoices && !reply.tools?.includes('recommend_products')
+    ? reply.choices.filter(c => !c.variantIds?.length && c.productTotal == null &&
+        ['adaptive-v2', 'knowledge-based-v1'].includes(c.modelVersion) && planTracking(c, reply.choices)?.optionId)
+    : [];
+  const groups = eligible.filter(c => c.rank === 1 && eligible.some(other =>
+    other.recommendationId === c.recommendationId && other.rank === 2));
   const messages = reply?.messages || [];
   const pendingText = sending || (failure?.body?.action === 'MESSAGE' && failure.body.message);
   return <section className="pc-panel pc-chat space-y-4" aria-label="Trợ lý PetCare">
@@ -190,11 +199,19 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
         </div>;
       })}
       {showChoices && <div ref={reply.choices.some(c => c.action === 'PLAN') ? plans : null} className="flex flex-col gap-3" aria-label="Lựa chọn tiếp theo">
-        {canRefine(reply) && <RecommendationPriority disabled={adding} onRequest={message => send('MESSAGE', message)} />}
+        {(canRefine(reply) || groups.length > 0) && <div className="pc-plan-tools">
+          {canRefine(reply) && <RecommendationPriority disabled={adding} onRequest={message => send('MESSAGE', message)} />}
+          {groups.map(c => <button type="button" key={c.recommendationId} disabled={adding}
+            className="pc-button pc-button--soft pc-button--small" aria-haspopup="dialog"
+            onClick={() => setInspection({ recommendationId: c.recommendationId })}>
+            <Columns2 size={16} aria-hidden="true" />So sánh phương án{groups.length > 1 && ' · ' + c.label}
+          </button>)}
+        </div>}
         <div className={reply.choices.every(c => c.action === 'PLAN') ? 'pc-plans' : 'flex flex-col gap-2'}>
           {reply.choices.map((choice, index) => {
             if (choice.action === 'PLAN') return <RecommendationCard key={choice.id + ':' + index} choices={reply.choices} index={index}
-              disabled={adding} onCart={addProducts} onReload={restore} onPlan={choosePlan} />;
+              disabled={adding} onCart={addProducts} onReload={restore} onPlan={choosePlan}
+              onExplain={eligible.includes(choice) ? setInspection : null} />;
             if (choice.action === 'PRODUCT') return <article key={choice.id}
               className="rounded-xl bg-white border border-slate-200 p-4 space-y-3 break-words">
               <h3 className="font-semibold">{choice.label}</h3>
@@ -216,6 +233,9 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
           onClick={() => send('DONE_SERVICES', 'Tiếp tục với các dịch vụ đã chọn')}>Tiếp tục</button>}
       </div>}
       <RecommendationFeedback feedback={feedback} />
+      {inspection && showChoices && <RecommendationExplanation token={token} inspection={inspection}
+        choices={eligible.filter(c => c.recommendationId === inspection.recommendationId)}
+        onClose={() => setInspection(null)} onPlan={choosePlan} />}
       {!busy && ['DATE','TIME','SLOT','CONFIRM','CLARIFY'].includes(reply?.stage) && <button type="button" className="pc-text-button" onClick={() => send('EDIT_SERVICES', 'Chỉnh dịch vụ')}>Chỉnh dịch vụ</button>}
       {!busy && reply?.slots?.length > 0 && <div className="flex flex-col gap-2" aria-label="Giờ còn trống">{reply.slots.map((slot, index) => <button key={slot.id} type="button" className="pc-button pc-button--line text-left justify-start min-h-12" onClick={() => send('SLOT', `Chọn giờ ${date(slot.startTime)} · ${slot.staffName}`, slot.id)}><span><strong className="block">{index + 1}. {date(slot.startTime)} – {date(slot.endTime)}</strong><span className="block text-sm font-normal">{slot.staffName}</span></span></button>)}</div>}
       {draft && <section className="space-y-3 border-y border-slate-200 py-4" aria-label="Bản nháp lịch hẹn"><h3 className="font-bold text-lg">Kiểm tra bản nháp</h3><p><strong>{draft.petName}</strong> · {draft.durationMinutes} phút</p>

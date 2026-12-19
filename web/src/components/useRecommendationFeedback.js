@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { clinicApi } from '../api/clinic';
-import { feedbackFailure, feedbackReceived, mergePrompts } from './recommendation';
+import { feedbackFailure, feedbackReceived, learningResult, mergePrompts } from './recommendation';
 
 function dismissedPrompts(storageKey) {
   try {
@@ -17,6 +17,7 @@ export default function useRecommendationFeedback(userId, token) {
   const [queue, setQueue] = useState([]);
   const [expanded, setExpanded] = useState(false);
   const [notice, setNotice] = useState('');
+  const [learning, setLearning] = useState(null);
   const inFlight = useRef(new Set());
   const active = queue[0];
 
@@ -37,6 +38,7 @@ export default function useRecommendationFeedback(userId, token) {
     if (snapshot || reply.feedbackPrompt || reply.stage !== 'DATE') {
       setExpanded(!!reply.feedbackPrompt);
       setNotice('');
+      setLearning(null);
     }
   }
 
@@ -88,7 +90,7 @@ export default function useRecommendationFeedback(userId, token) {
     try {
       const response = await clinicApi.submitRecommendationFeedback(token, active);
       result = feedbackReceived(response, active)
-        ? { notice: 'Đã ghi nhận phản hồi của bạn.' } : feedbackFailure({});
+        ? { notice: 'Đã ghi nhận phản hồi của bạn.', learning: learningResult(response) } : feedbackFailure({});
     } catch (error) {
       result = feedbackFailure(error);
     } finally {
@@ -99,8 +101,10 @@ export default function useRecommendationFeedback(userId, token) {
       setQueue([]);
       setExpanded(false);
       setNotice(result.notice);
-    } else if (result.notice) finish(result.notice);
-    else update({ sending: false, retry: false, ...result });
+    } else if (result.notice) {
+      finish(result.learning ? '' : result.notice);
+      setLearning(result.learning || null);
+    } else update({ sending: false, retry: false, ...result });
   }
 
   function next() {
@@ -108,5 +112,6 @@ export default function useRecommendationFeedback(userId, token) {
     setNotice('');
   }
 
-  return { receive, active, count: queue.length, expanded, setExpanded, notice, toggle, submit, next, skip: () => finish() };
+  return { receive, active, count: queue.length, expanded, setExpanded, notice, toggle, submit, next, skip: () => finish(),
+    learning, closeLearning: () => setLearning(null) };
 }

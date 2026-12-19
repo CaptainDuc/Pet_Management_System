@@ -10,21 +10,25 @@ export function RecommendationPriority({ disabled, onRequest }) {
   </div>;
 }
 
-export default function RecommendationCard({ choices, index, disabled, onPlan, onReload, onCart }) {
+export default function RecommendationCard({ choices, index, disabled, onPlan, onReload, onCart, onExplain }) {
   const choice = choices[index];
   const tracking = planTracking(choice, choices);
   const reason = tracking?.optionId && choice.modelVersion === 'adaptive-v2' &&
     typeof choice.personalizationReason === 'string' && choice.personalizationReason.trim();
 
   return <article className="pc-plan" data-plan-index={index} aria-label={choice.label}>
-    <h3>{choice.label}</h3>
+    <div className="pc-plan-title">{onExplain && <span>#{choice.rank}</span>}<h3>{choice.label}</h3></div>
     {choice.detail && <p className="pc-plan-detail">{choice.detail}</p>}
     {reason && <div className="pc-plan-reason">
-      <strong><Lightbulb size={16} aria-hidden="true" />Vì sao đề xuất phương án này?</strong>
+      {!onExplain && <strong><Lightbulb size={16} aria-hidden="true" />Vì sao đề xuất phương án này?</strong>}
       <p>{reason}</p>
     </div>}
     {!tracking && <p>Thông tin gợi ý chưa đầy đủ. Bạn tải lại hoặc nhắn để nhận gợi ý mới nhé.</p>}
     <div className="pc-plan-actions">
+      {onExplain && <button type="button" className="pc-text-button pc-why" disabled={disabled}
+        aria-haspopup="dialog" onClick={() => onExplain(tracking)}>
+        <Lightbulb size={16} aria-hidden="true" />Vì sao được gợi ý?
+      </button>}
       {!!choice.variantIds?.length && <button type="button" className="pc-button pc-button--soft pc-button--small"
         disabled={disabled} onClick={() => onCart(choice)}><ShoppingBag size={16} aria-hidden="true" />Thêm vào giỏ</button>}
       {tracking ? <button type="button" className="pc-button pc-button--small" disabled={disabled}

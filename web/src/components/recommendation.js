@@ -44,6 +44,45 @@ export function feedbackReceived(response, item) {
     response.reasons.length === item.reasons.length && item.reasons.every(reason => response.reasons.includes(reason));
 }
 
+export const criteria = [
+  ['price', 'Giá cả', 'LOW_PRICE', 'giá cả phù hợp'],
+  ['duration', 'Thời gian thực hiện', 'SHORT_DURATION', 'thời gian thực hiện ngắn'],
+  ['history', 'Dịch vụ quen thuộc', 'FAMILIAR_SERVICE', 'dịch vụ quen thuộc'],
+];
+
+// A restored chat can contain several agent calls. Bind every row to the visible offer.
+export function matchesOffer(data, recommendationId, choices) {
+  const texts = values => Array.isArray(values) && values.every(v => typeof v === 'string' && v.trim());
+  if (data?.recommendationId !== recommendationId || !Array.isArray(data.options) ||
+      data.rankingMode === 'MIXED_V1' || !texts(data.needs) || !Array.isArray(data.comparisons) ||
+      typeof data.basis !== 'string') return false;
+  const ids = new Set();
+  for (const p of data.options) {
+    const match = p && choices.some(c => c.recommendationId === recommendationId && c.modelVersion === data.modelVersion &&
+      c.optionId === p.optionId && c.rank === p.rank);
+    if (!match || ids.has(p.optionId) || !texts([p.name]) || !texts(p.components) || !texts(p.extras) ||
+        ![p.totalPrice, p.durationMinutes, p.score].every(Number.isFinite)) return false;
+    ids.add(p.optionId);
+  }
+  return data.comparisons.every(p => p && p.higherId !== p.lowerId && ids.has(p.higherId) && ids.has(p.lowerId) &&
+    [p.priceDelta, p.minutesDelta, p.scoreDelta].every(Number.isFinite));
+}
+
+export function learningResult(response) {
+  const summary = response.learningSummary;
+  if (response.duplicate || !response.preferenceUpdated || !summary ||
+      summary.currentRevision !== response.feedbackCount || !Number.isSafeInteger(summary.currentRevision) ||
+      summary.previousRevision !== summary.currentRevision - 1 || summary.previousRevision < 0) return null;
+  const percent = value => Number.isFinite(value) && value >= 0 && value <= 100;
+  for (const [key] of criteria) {
+    const row = summary[key];
+    if (!row || !percent(row.beforePercent) || !percent(row.afterPercent) ||
+        !Number.isFinite(row.deltaPoints) || Math.abs(row.deltaPoints) > 100 ||
+        Math.sign(row.deltaPoints) !== Math.sign(row.afterPercent - row.beforePercent)) return null;
+  }
+  return { ...summary, reasons: response.reasons, optionId: response.optionId };
+}
+
 export function feedbackFailure({ status, message }) {
   if (status === 400) return { error: 'Dữ liệu phản hồi chưa hợp lệ. Bạn chọn lại lý do nhé.' };
   if (status === 401 || status === 403) return { clear: true, notice: 'Bạn cần đăng nhập lại để phản hồi.' };
