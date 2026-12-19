@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,10 +10,32 @@ import { bookingStatusLabel } from '../../src/petPresentation';
 import { useShopCart } from '../../src/ShopCart';
 import { cartWithRecommendation } from '../../../web/src/utils/shop';
 import { speciesLabel } from '../../src/petSpecies';
+import { canRefine, optionKey, planTracking, priorities } from '../../../web/src/components/recommendation';
+import { RecommendationFeedback, useFeedback } from '../../src/RecommendationFeedback';
+import { chatRequest, createExposureTracker } from '../../src/recommendationTracking';
 
 const requestId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
+function Plan({ choice, tracking, tracker, children }) {
+  const key = tracking?.optionId && optionKey(tracking);
+  useEffect(() => () => { if (key) tracker.layout(tracking, null); }, [key, tracker]);
+  const reason = key && choice.modelVersion === 'adaptive-v2' && choice.personalizationReason?.trim();
+  return <View style={S.card} onLayout={event => { if (key) tracker.layout(tracking, event.nativeEvent.layout); }}>
+    <Text accessibilityRole="header" style={S.heading}>{choice.label}</Text>
+    {!!choice.detail && <Text style={S.body}>{choice.detail}</Text>}
+    {!!reason && <View style={{ backgroundColor: C.selected, borderRadius: 12, padding: 12, gap: 4 }}>
+      <Text style={S.label}>Vì sao gợi ý cho bé?</Text>
+      <Text style={S.body}>{reason}</Text>
+    </View>}
+    {children}
+  </View>;
+}
+
 export default function Chat() {
+  const feedback = useFeedback();
+  const [tracker] = useState(() => createExposureTracker((...args) => api.post(...args)));
+  const offset = useRef(0);
+  const anchor = useRef(null);
   const [reply, setReply] = useState(null);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,26 +63,45 @@ export default function Chat() {
   const follow = useRef(true);
   const list = useRef(null);
   const insets = useSafeAreaInsets();
-  const apply = value => { follow.current = true; current.current = value; setReply(value); };
+  const apply = (value, snapshot = false) => {
+    follow.current = true;
+    if (value?.revision !== current.current?.revision || value?.conversationId !== current.current?.conversationId) {
+      anchor.current = null;
+    }
+    current.current = value;
+    if (value) feedback.receive(value, snapshot);
+    setReply(value);
+  };
 
-  async function submit(action = 'MESSAGE', text = input, choiceId, draftId, retry) {
+  const reload = useCallback(async signal => {
+    const previous = current.current;
+    if (!previous || pending.current) return;
+    try {
+      const latest = await api.get(`/ai/booking-chat/${previous.conversationId}`, { signal });
+      if (alive.current && !signal.aborted && previous === current.current && !pending.current) apply(latest, true);
+    } catch (error) {
+      if (alive.current && !signal.aborted && previous === current.current) setNotice(error.message);
+    }
+  }, []);
+
+  async function submit(action = 'MESSAGE', text = input, choiceId, draftId, retry, tracking) {
     if (pending.current || (action === 'MESSAGE' && !text?.trim() && !retry)) return;
     const previous = current.current;
-    const body = retry || { conversationId: previous?.conversationId, revision: previous?.revision,
-      requestId: requestId(), action, message: text?.trim() || undefined, choiceId, draftId };
+    const body = retry || chatRequest(previous, requestId(), action, text, choiceId, draftId, tracking);
+    if (body.action === 'MESSAGE') Keyboard.dismiss();
     const controller = new AbortController(); pending.current = controller;
     setBusy(true); setFailure(null); setNotice(''); setAdded(false); follow.current = true;
     setSending(body.action === 'MESSAGE' ? body.message : '');
-    if (!retry) setInput('');
+    if (!retry && action === 'MESSAGE' && text === input) setInput('');
     try {
       const result = await api.post('/ai/booking-chat', body, { signal: controller.signal, timeout: 60000 });
-      if (alive.current) apply(result);
+      if (alive.current && !controller.signal.aborted) apply(result, body.action === 'START');
     } catch (err) {
       if (!alive.current || controller.signal.aborted) return;
       if (err.status === 409 && body.conversationId && !err.message.includes('CHAT_EXPIRED')) {
         try {
-          const latest = await api.get(`/ai/booking-chat/${body.conversationId}`);
-          if (alive.current) { apply(latest); setNotice('Đã cập nhật hội thoại mới nhất. Bạn kiểm tra lại thẻ thông tin trước khi xác nhận nhé.'); }
+          const latest = await api.get(`/ai/booking-chat/${body.conversationId}`, { signal: controller.signal });
+          if (alive.current && !controller.signal.aborted) { apply(latest, true); setNotice('Đã cập nhật hội thoại mới nhất. Bạn kiểm tra lại thẻ thông tin trước khi xác nhận nhé.'); }
           return;
         } catch { /* Keep the exact request for a safe retry if refreshing failed too. */ }
       }
@@ -72,14 +113,18 @@ export default function Chat() {
   }
   useEffect(() => {
     alive.current = true; submit('START', '');
-    return () => { alive.current = false; pending.current?.abort(); pending.current = null; };
+    return () => { alive.current = false; pending.current?.abort(); pending.current = null; tracker.stop(); };
   }, []);
   useFocusEffect(useCallback(() => {
-    let active = true;
-    const id = current.current?.conversationId;
-    if (id && !pending.current) api.get(`/ai/booking-chat/${id}`).then(value => { if (active) apply(value); }).catch(() => {});
-    return () => { active = false; };
-  }, []));
+    const controller = new AbortController();
+    const activate = state => {
+      tracker.enable(state === 'active');
+      if (state === 'active') reload(controller.signal);
+    };
+    activate(AppState.currentState);
+    const listener = AppState.addEventListener('change', activate);
+    return () => { controller.abort(); listener.remove(); tracker.enable(false); };
+  }, [tracker, reload]));
   const reset = () => Alert.alert('Bắt đầu cuộc trò chuyện mới?', 'Bản nháp chưa xác nhận sẽ được bỏ khỏi màn hình. Lịch đã tạo vẫn được giữ trong Lịch hẹn.', [
     { text: 'Giữ lại', style: 'cancel' },
     { text: 'Trò chuyện mới', onPress: () => { apply(null); setInput(''); setFailure(null); submit('START', ''); } },
@@ -88,8 +133,17 @@ export default function Chat() {
   const pendingText = sending || (failure?.body?.action === 'MESSAGE' && failure.body.message);
   const draft = failure ? null : reply?.draft;
   const booking = reply?.booking;
-  const scrollToEnd = () => { if (follow.current) list.current?.scrollToEnd({ animated: false }); };
-  const followAfterGesture = ({ nativeEvent: e }) => { follow.current = e.contentSize.height - e.layoutMeasurement.height - e.contentOffset.y < 100; };
+  const hasPlans = !busy && !failure && reply?.choices?.some(choice => choice.action === 'PLAN');
+  const scrollToEnd = () => {
+    if (!follow.current) return;
+    // Wait for the plan header layout. Jumping to the end first can expose the last card.
+    if (hasPlans) {
+      if (anchor.current != null) list.current?.scrollTo({ y: anchor.current, animated: false });
+      return;
+    }
+    list.current?.scrollToEnd({ animated: false });
+  };
+  const followAfterGesture = ({ nativeEvent: e }) => { follow.current = !hasPlans && e.contentSize.height - e.layoutMeasurement.height - e.contentOffset.y < 100; };
   return <KeyboardAvoidingView style={S.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={64 + insets.top}>
     <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.white }}>
       <View style={S.row}>
@@ -99,7 +153,10 @@ export default function Chat() {
       </View>
     </View>
     <ScrollView ref={list} style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 16, width: '100%', maxWidth: 760, alignSelf: 'center' }}
-      keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onContentSizeChange={scrollToEnd} onLayout={scrollToEnd}
+      keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onContentSizeChange={scrollToEnd}
+      onLayout={e => { tracker.viewport(offset.current, e.nativeEvent.layout.height); scrollToEnd(); }}
+      onScroll={e => { offset.current = e.nativeEvent.contentOffset.y; tracker.viewport(offset.current, e.nativeEvent.layoutMeasurement.height); }}
+      scrollEventThrottle={32} onScrollBeginDrag={() => { follow.current = false; }}
       onScrollEndDrag={followAfterGesture} onMomentumScrollEnd={followAfterGesture}>
       {(pendingText ? [...messages, { role: 'user', text: pendingText }] : messages).map((item, index) => {
         const mine = item.role === 'user';
@@ -114,24 +171,45 @@ export default function Chat() {
             </Pressable>)}
         </View>;
       })}
-      <View style={{ gap: 12 }}>
-        {!busy && (reply?.choices || []).map(choice => ['PRODUCT','PLAN'].includes(choice.action) ?
-          <View key={choice.id} style={[S.card, { gap:10 }]}>
-            <Text style={S.label}>{choice.label}</Text>
-            <Text style={S.body}>{choice.detail}</Text>
+      {!!hasPlans && <View key={reply.revision} onLayout={e => { anchor.current = e.nativeEvent.layout.y - 12; scrollToEnd(); }}>
+        {canRefine(reply) && <View style={{ gap: 8 }}>
+          <Text style={S.label}>Gợi ý lại theo ưu tiên</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {priorities.map(([label, message]) => <Pressable key={label} accessibilityRole="button"
+              style={({ pressed }) => [S.chip, pressed && S.chipSelected]} onPress={() => submit('MESSAGE', message)}>
+              <Text style={S.label}>{label}</Text>
+            </Pressable>)}
+          </View>
+        </View>}
+      </View>}
+      {!busy && !failure && (reply?.choices || []).map(choice => {
+        if (['PRODUCT','PLAN'].includes(choice.action)) {
+          const tracking = planTracking(choice, reply.choices);
+          return <Plan key={tracking?.optionId || choice.id} choice={choice} tracking={tracking} tracker={tracker}>
             {!!choice.variantIds?.length && <Button title="Thêm vào giỏ" secondary disabled={!cart || adding} onPress={() => addProducts(choice)} />}
-            {choice.action === 'PLAN' && <Button title="Đặt lịch" disabled={adding} onPress={() => submit('PLAN', 'Chọn dịch vụ trong ' + choice.label, choice.id)} />}
-          </View> : choice.action.startsWith('PROFILE_') && choice.action !== 'PROFILE_PICK' ?
+            {choice.action === 'PLAN' && (tracking
+              ? <Button title="Chọn phương án" disabled={adding} onPress={() => {
+                if (current.current === reply) submit('PLAN', 'Chọn dịch vụ trong ' + choice.label, choice.id, undefined, undefined, tracking);
+              }} />
+              : <Button secondary title="Tải lại gợi ý" onPress={() => reload(new AbortController().signal)} />)}
+          </Plan>;
+        }
+        return choice.action.startsWith('PROFILE_') && choice.action !== 'PROFILE_PICK' ?
           <Button key={choice.id} title={choice.label} secondary={choice.action !== 'PROFILE_SAVE'}
             onPress={() => submit(choice.action, choice.label, choice.id)} /> :
           <Choice key={choice.id} title={choice.label}
           role={choice.action === 'SERVICE' ? 'checkbox' : 'radio'} selected={choice.selected} disabled={choice.included}
-          detail={choice.included ? 'Đã gồm trong combo' : choice.action === 'PET' ? speciesLabel(choice.detail) : choice.detail.replace(/^(\d+(?:\.\d+)?) đ/, (_, amount) => money(amount))}
-          onPress={() => submit(choice.action === 'SERVICE' ? 'TOGGLE_SERVICE' : choice.action, choice.selected ? 'Bỏ ' + choice.label : choice.label, choice.id)} />)}
-        {!busy && reply?.stage === 'CARE_HISTORY' && <Button secondary title="Tiếp tục đặt lịch" onPress={() => submit('START', 'Tiếp tục đặt lịch')} />}
-        {!busy && reply?.choices?.some(choice => choice.selected) && <Button title="Tiếp tục" onPress={() => submit('DONE_SERVICES', 'Tiếp tục với các dịch vụ đã chọn')} />}
-        {!busy && ['DATE','TIME','SLOT','CONFIRM','CLARIFY'].includes(reply?.stage) && <Button secondary title="Chỉnh dịch vụ" onPress={() => submit('EDIT_SERVICES', 'Chỉnh dịch vụ')} />}
-        {!busy && (reply?.slots || []).map((slot, index) => <Choice key={slot.id} title={`${index + 1}. ${dateLabel(slot.startTime)}`} detail={`Đến ${dateLabel(slot.endTime)} · ${slot.staffName}`} onPress={() => submit('SLOT', `Chọn giờ ${dateLabel(slot.startTime)} · ${slot.staffName}`, slot.id)} />)}
+          detail={choice.included ? 'Đã gồm trong combo' : choice.action === 'PET' ? speciesLabel(choice.detail) : choice.detail?.replace(/^(\d+(?:\.\d+)?) đ/, (_, amount) => money(amount))}
+          onPress={() => submit(choice.action === 'SERVICE' ? 'TOGGLE_SERVICE' : choice.action, choice.selected ? 'Bỏ ' + choice.label : choice.label, choice.id)} />;
+      })}
+      <View style={{ gap: 12 }}>
+        <RecommendationFeedback feedback={feedback} />
+        {!busy && !failure && <>
+          {reply?.stage === 'CARE_HISTORY' && <Button secondary title="Tiếp tục đặt lịch" onPress={() => submit('START', 'Tiếp tục đặt lịch')} />}
+          {reply?.choices?.some(choice => choice.selected) && <Button title="Tiếp tục" onPress={() => submit('DONE_SERVICES', 'Tiếp tục với các dịch vụ đã chọn')} />}
+          {['DATE','TIME','SLOT','CONFIRM','CLARIFY'].includes(reply?.stage) && <Button secondary title="Chỉnh dịch vụ" onPress={() => submit('EDIT_SERVICES', 'Chỉnh dịch vụ')} />}
+          {(reply?.slots || []).map((slot, index) => <Choice key={slot.id} title={`${index + 1}. ${dateLabel(slot.startTime)}`} detail={`Đến ${dateLabel(slot.endTime)} · ${slot.staffName}`} onPress={() => submit('SLOT', `Chọn giờ ${dateLabel(slot.startTime)} · ${slot.staffName}`, slot.id)} />)}
+        </>}
         {draft && <View style={[S.card, { gap: 12 }]}>
           <Text accessibilityRole="header" style={S.heading}>Kiểm tra bản nháp</Text>
           <Text style={S.label}>{draft.petName} · {draft.durationMinutes} phút</Text>

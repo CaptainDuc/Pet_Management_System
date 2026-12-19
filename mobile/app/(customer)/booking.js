@@ -7,7 +7,7 @@ import { C, S, dateLabel, localDate, money } from '../../src/theme';
 import { Button, Choice, Field, Message, Page } from '../../src/ui';
 import { speciesLabel } from '../../src/petSpecies';
 
-import { componentLabel, coveredServiceIds, groupServices, groupSlotTimes, rebookingDraft, slotGroupKey, toggleService } from '../../../web/src/components/bookingSelection';
+import { componentLabel, coveredServiceIds, groupServices, groupSlotTimes, matchesService, rebookingDraft, slotGroupKey, toggleService, workConflict } from '../../../web/src/components/bookingSelection';
 
 const bookingSteps = ['Dịch vụ', 'Ngày & giờ', 'Xác nhận'];
 
@@ -43,7 +43,10 @@ export default function Booking() {
   const [doctorId, setDoctorId] = useState('');
   const [code, setCode] = useState('');
   const [promotion, setPromotion] = useState(null);
-  const [member, setMember] = useState(null);
+  const [quote, setQuote] = useState(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('');
+  const [conflict, setConflict] = useState(null);
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(true);
   const [slotsLoading, setSlotsLoading] = useState(false);
@@ -61,14 +64,15 @@ export default function Booking() {
   }, [suggestedDate]);
   const selected = selectedIds.map(id => services.find(item => item.id === id)).filter(Boolean);
   const serviceIds = selected.map(item => item.id).join(',');
-  const service = selected.length ? {
-    name: selected.map(item => item.name).join(' + '),
-    basePrice: selected.reduce((total, item) => total + Number(item.basePrice), 0),
-    durationMinutes: selected.reduce((total, item) => total + item.durationMinutes, 0),
-  } : null;
+  const service = selected.length ? { name: selected.map(item => item.name).join(' + ') } : null;
+  const groups = groupServices(services.filter(item => matchesService(item, query)), categories)
+    .filter(group => group.items.length && (!filter || group.id === filter));
+  const quoteKey = petId + '/' + serviceIds;
+  const currentQuote = quote?.key === quoteKey ? quote : null;
   const included = new Set(selected.flatMap(coveredServiceIds));
   useEffect(() => {
     if (start === '1') {
+      setQuery(''); setFilter(''); setConflict(null);
       setStep(0); setSlot(null); setDoctorId(''); setError('');
       router.setParams({ start: '' });
     }
@@ -80,6 +84,7 @@ export default function Booking() {
   }, [requestedPetId, pets]);
   useEffect(() => {
     if (requestedServiceId && services.some(item => item.id === requestedServiceId)) {
+      setQuery(''); setFilter(''); setConflict(null);
       setSelectedIds([requestedServiceId]); setStep(0); setSlot(null); setDoctorId(''); setCode(''); setPromotion(null);
       router.setParams({ serviceId: '' });
     }
@@ -99,14 +104,14 @@ export default function Booking() {
     const sourceId = pendingRepeat.current;
     setLoading(true); setError(''); setLoadError('');
     try {
-      const [ownPets, catalog, discount, categories, previous] = await Promise.all([
-        loadAll('/pets'), loadAll('/services'), api.get('/loyalty/discount'), api.get('/services/categories'),
+      const [ownPets, catalog, categories, previous] = await Promise.all([
+        loadAll('/pets'), loadAll('/services'), api.get('/services/categories'),
         sourceId ? api.get(`/bookings/${encodeURIComponent(sourceId)}`) : null,
       ]);
       if (version !== loadVersion.current) return;
       const activeServices = catalog.filter(item => item.isActive !== false);
       setCategories(rows(categories));
-      setPets(ownPets); setServices(activeServices); setMember(discount);
+      setPets(ownPets); setServices(activeServices);
       if (previous?.status === 'COMPLETED') {
         const draft = rebookingDraft(previous, ownPets, activeServices);
         setPetId(draft.petId); setSelectedIds(draft.serviceIds); setNotice(draft.notice);
@@ -145,25 +150,41 @@ export default function Booking() {
       .finally(() => { if (active) setDoctorsLoading(false); });
     return () => { active = false; };
   }, [slot?.slotId, date, serviceIds, petId]);
+  const getQuote = async promotionCode => ({
+    ...await api.post('/bookings/quote', { petId, serviceIds: serviceIds.split(','), promotionCode }),
+    key: quoteKey, checkedCode: promotionCode,
+  });
+  useEffect(() => {
+    let active = true;
+    setQuote(null); setPromotion(null);
+    if (!petId || !serviceIds || loading) return;
+    getQuote(null).then(value => { if (active) setQuote(value); })
+      .catch(err => { if (active) setError(err.message); });
+    return () => { active = false; };
+  }, [quoteKey, loading, retry]);
   const applyCode = async () => {
     if (!code.trim() || !service) return;
     setBusy(true); setError(''); setPromotion(null);
     try {
-      const result = await api.post('/promotions/validate', { code: code.trim(), bookingTotal: Number(service.basePrice) });
-      setPromotion({ ...result, checkedCode: code.trim(), serviceIds, bookingTotal: service.basePrice });
+      setPromotion(await getQuote(code.trim()));
     }
     catch (err) { setError(err.message); }
     finally { setBusy(false); }
   };
-  const applied = promotion?.valid && promotion.checkedCode === code.trim() && promotion.serviceIds === serviceIds
-    && promotion.bookingTotal === service?.basePrice;
-  const subtotal = applied ? Number(promotion.finalAmount) : Number(service?.basePrice || 0);
-  const estimate = Math.max(0, subtotal - Math.round(subtotal * Number(member?.discountPercent || 0) / 100));
+  const applied = promotion?.key === quoteKey && promotion.checkedCode === code.trim();
+  const estimate = applied ? promotion : currentQuote;
   const submit = async () => {
-    if (!petId || !serviceIds || !slot) return setError('Chọn thú cưng, dịch vụ và giờ còn trống.');
+    if (!petId || !serviceIds || !slot || !estimate || busy) return setError('Chọn thú cưng, dịch vụ và giờ còn trống.');
     if (code.trim() && !applied) return setError('Vui lòng kiểm tra mã ưu đãi trước khi đặt lịch.');
     setBusy(true); setError('');
     try {
+      const verified = await getQuote(code.trim() || null);
+      if (verified.durationMinutes !== estimate.durationMinutes || verified.total !== estimate.total ||
+          verified.subtotal !== estimate.subtotal || Date.parse(slot.endTime) - Date.parse(slot.startTime) !== verified.durationMinutes * 60000) {
+        setStep(0); setSlot(null); setCode(''); setPromotion(null);
+        await load();
+        throw new Error('Giá hoặc thời lượng đã thay đổi. Bạn kiểm tra lại trước khi chọn giờ nhé.');
+      }
       const anchor = doctorId ? staffSlots.find(item => item.staffId === doctorId && slotGroupKey(item) === slotGroupKey(slot)) : slot;
       if (!anchor) { setRetry(value => value + 1); setStep(1); throw new Error('Người phụ trách không còn khung giờ này. Vui lòng chọn lại.'); }
       const created = await api.post('/bookings', { petId, notes: notes.trim() || null,
@@ -181,7 +202,10 @@ export default function Booking() {
   };
   return <Page title="Đặt lịch cho bé" subtitle="Một buổi hẹn chăm sóc, dành riêng cho bé." scrollKey={step} footer={!loading && !loadError && <View style={S.row}>
     {step > 0 && <View style={{ flex: 1 }}><Button title="Quay lại" secondary disabled={busy} onPress={() => { setStep(value => value - 1); setError(''); }} /></View>}
-    <View style={{ flex: step > 0 ? 1.5 : 1 }}>{step < 2 ? <Button title={step === 0 ? 'Chọn ngày và giờ' : 'Xem xác nhận'} disabled={step === 0 ? !petId || !serviceIds : !slot || slotsLoading || doctorsLoading} onPress={() => { setStep(value => value + 1); setError(''); }} /> : <Button title={busy ? 'Đang đặt lịch...' : 'Xác nhận đặt lịch'} disabled={busy || slotsLoading || doctorsLoading || !slot || !petId} onPress={submit} />}</View>
+    <View style={{ flex: step > 0 ? 1.5 : 1 }}>
+      {step === 0 && currentQuote && <Text style={[S.label, { textAlign: 'center', marginBottom: 6 }]}>{selected.length} mục · {currentQuote.durationMinutes} phút · {money(currentQuote.subtotal)}</Text>}
+      {step < 2 ? <Button title={step === 0 ? 'Chọn ngày và giờ' : 'Xem xác nhận'} disabled={!currentQuote || (step === 1 && (!slot || slotsLoading || doctorsLoading))} onPress={() => { setStep(value => value + 1); setError(''); }} /> : <Button title={busy ? 'Đang đặt lịch...' : 'Xác nhận đặt lịch'} disabled={busy || slotsLoading || doctorsLoading || !slot || !petId || !estimate} onPress={submit} />}
+    </View>
   </View>}>
     <Message loading={loading} error={loadError || error} retry={!loadError && step === 1 ? () => { setError(''); setRetry(value => value + 1); } : load} />
     {!loading && loadError && repeatId ? <Button title="Chọn dịch vụ cho lịch mới" secondary onPress={() => {
@@ -201,15 +225,38 @@ export default function Booking() {
       <Text style={S.heading}>Thú cưng</Text>
       {pets.length ? pets.map(pet => <Choice key={pet.id} title={pet.name} detail={speciesLabel(pet.species)} selected={petId === pet.id} onPress={() => setPetId(pet.id)} />)
         : !error && <View style={S.card}><Text style={S.body}>Thêm hồ sơ thú cưng trước khi đặt lịch.</Text><Button title="Thêm thú cưng" secondary onPress={() => router.navigate({ pathname: '/(customer)/pets', params: { create: 'booking' } })} /></View>}
-      {services.length ? groupServices(services, categories).filter(group => group.items.length).map(group => <View key={group.id} style={{ gap: 10 }}>
+      <Field label="Tìm dịch vụ đang hoạt động" placeholder="Tên dịch vụ hoặc mô tả" value={query}
+        onChangeText={setQuery} returnKeyType="search" />
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+        {[['', 'Tất cả'], ['bang-gia', 'Dịch vụ lẻ'], ['combo', 'Combo']].map(([id, title]) =>
+          <Pressable key={id} accessibilityRole="radio" aria-checked={filter === id}
+            onPress={() => setFilter(id)} style={[S.chip, filter === id && S.chipSelected]}><Text style={S.label}>{title}</Text></Pressable>)}
+      </View>
+      {!!selected.length && <View style={{ gap: 8 }}>
+        <Text style={S.label}>Đã chọn</Text>
+        {selected.map(item => <Button key={item.id} title={'Bỏ ' + item.name} secondary onPress={() => {
+          setSelectedIds(ids => ids.filter(id => id !== item.id)); setConflict(null); setCode(''); setPromotion(null); setError('');
+        }} />)}
+      </View>}
+      {!!services.length && !groups.length && <Text style={S.body}>Không tìm thấy dịch vụ. Hãy đổi từ khóa hoặc bộ lọc.</Text>}
+      {services.length ? groups.map(group => <View key={group.id} style={{ gap: 10 }}>
         <Text style={S.heading}>{group.title}</Text>
-        {group.items.map(item => <Choice key={item.id} role="checkbox" title={item.name}
-          detail={included.has(item.id) ? 'Đã gồm trong Combo' : [money(item.basePrice) + ' · ' + item.durationMinutes + ' phút', componentLabel(item, services)].filter(Boolean).join('\n')}
+        {group.items.map(item => <View key={item.id} style={{ gap: 6 }}><Choice role="checkbox" title={item.name}
+          detail={[included.has(item.id) && 'Đã gồm trong lựa chọn', money(item.basePrice) + ' · ' + item.durationMinutes + ' phút', item.description, componentLabel(item, services)].filter(Boolean).join('\n')}
           selected={selectedIds.includes(item.id)} disabled={included.has(item.id)}
-          onPress={() => { setSelectedIds(current => toggleService(current, item, services)); setCode(''); setPromotion(null); }} />)}
+          onPress={() => {
+            const other = !selectedIds.includes(item.id) && workConflict(item, selected);
+            if (other) return setConflict({ id: item.id, text: 'Trùng công việc với “' + other.name + '”. Hãy bỏ lựa chọn đó trước.' });
+            const next = toggleService(selectedIds, item, services);
+            const replaced = selected.filter(row => row.id !== item.id && !next.includes(row.id));
+            setConflict(replaced.length ? { id: item.id, text: 'Đã bỏ phần trùng với ' + replaced.map(row => row.name).join(', ') + '.' } : null);
+            setError(''); setSelectedIds(next); setCode(''); setPromotion(null);
+          }} />
+          {conflict?.id === item.id && <Text accessibilityRole="alert" style={S.error}>{conflict.text}</Text>}
+        </View>)}
       </View>) : <Message emptyTitle="Dịch vụ đang được cập nhật" empty="Hiện chưa có dịch vụ khả dụng. Bạn quay lại sau nhé." />}
       </>}
-      {service && <Text style={S.label}>{selected.length} dịch vụ · {service.durationMinutes} phút · {money(service.basePrice)}</Text>}
+      {step > 0 && currentQuote && <Text style={S.label}>{selected.length} dịch vụ · {currentQuote.durationMinutes} phút · {money(currentQuote.subtotal)}</Text>}
       {service && step === 1 && <>
         <Text style={S.heading}>Chọn ngày và giờ</Text>
         <Text style={S.body}>08:00–11:30 và 13:00–16:30 (giờ Việt Nam)</Text>
@@ -237,7 +284,7 @@ export default function Booking() {
           {code.trim() ? <Button title={busy ? 'Đang kiểm tra...' : 'Kiểm tra mã'} secondary disabled={busy} onPress={applyCode} /> : null}
           {applied ? <Text style={S.body}>Đã áp dụng mã {code.trim()}</Text> : null}
           <Field label="Lưu ý khi chăm sóc bé" value={notes} onChangeText={setNotes} multiline />
-          <Text style={S.label}>Dự kiến: {money(estimate)}{member?.discountPercent ? ` · Thành viên giảm ${member.discountPercent}%` : ''}</Text>
+          {estimate && <Text style={S.label}>Dự kiến {money(estimate.total)}{estimate.memberPercent ? ` · Thành viên giảm ${estimate.memberPercent}%` : ''}</Text>}
           <Text style={S.body}>Tổng thanh toán sẽ được xác nhận khi đặt lịch.</Text>
         </View>
       </>}
