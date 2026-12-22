@@ -283,6 +283,10 @@
 .pc-plan h3 { font-size:18px; line-height:1.4; }
 .pc-plan-detail { white-space:pre-line; max-width:68ch; }
 .pc-plan-detail::first-line { font-weight:700; color:var(--color-fg-primary); }
+.pc-plan-availability { display:flex; gap:8px; max-width:100%; color:var(--color-fg-primary); font-size:14px; }
+.pc-plan-availability svg { flex:none; margin-top:3px; }
+.pc-plan-availability > div { min-width:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.pc-plan-availability p { color:var(--color-fg-secondary); font-size:13px; }
 .pc-plan-reason { color:var(--color-fg-secondary); font-size:13px; max-width:68ch; }
 .pc-plan-reason strong, .pc-priorities strong {
   display:flex; align-items:center; gap:6px; color:var(--color-fg-primary); font-size:14px;

@@ -1,5 +1,6 @@
 package com.petcare.platform.ai.service;
 
+import com.petcare.platform.ai.domain.RecommendationPreference.Criterion;
 import com.petcare.platform.ai.domain.RecommendationTracking.*;
 import com.petcare.platform.ai.dto.BookingChat;
 import com.petcare.platform.ai.dto.BookingChat.Choice;
@@ -42,12 +43,15 @@ class ChatRecommendationWorkflow {
 
         Recommendation.Response recommend(Source source, UUID pet, List<UUID> ids, BigDecimal budget,
                                             Integer minutes, boolean mixed) {
-            return recommend(source, pet, ids, budget, minutes, mixed, Recommendation.Selection.DEFAULT);
+            return recommend(source, pet, ids, budget, minutes, mixed, Recommendation.Selection.DEFAULT, null);
         }
 
         Recommendation.Response recommend(Source source, UUID pet, List<UUID> ids, BigDecimal budget,
-                                            Integer minutes, boolean mixed, Recommendation.Selection selection) {
-            var priority = "MESSAGE".equals(turn.action()) ? ChatRecommendations.priority(turn.message()) : null;
+                                            Integer minutes, boolean mixed, Recommendation.Selection selection,
+                                            Criterion priority) {
+            if (source == Source.CHAT_AGENT) {
+                priority = "MESSAGE".equals(turn.action()) ? ChatRecommendations.priority(turn.message()) : null;
+            }
             var request = new Recommendation.Request(pet, ids, budget, minutes, null, priority, selection);
             var name = services.ownedPetName(customer, pet);
             var identity = RecommendationRequestIdentity.chat(customer, conversation, turn.requestId(), source,
@@ -116,7 +120,7 @@ class ChatRecommendationWorkflow {
                     cards.add(new Choice(card.id(), card.label(), detail.toString(), card.action(), card.selected(),
                             card.included(), card.variantIds(), card.productTotal(), request.recommendationId(),
                             option.optionId(), request.ranking().modelVersion().dbValue(), ids.size(),
-                            explanation(request, option), false));
+                            explanation(request, option), false, card.availability()));
                 }
                 offers.forEach((id, ids) -> tracking.markOffered(customer, id, ids));
                 return List.copyOf(cards);

@@ -124,6 +124,7 @@ public final class BookingChatLanguage {
             } else if (t.contains("cuoi tuan") || t.contains("tuan sau")) { dateMentioned = true; error = "Bạn muốn đặt ngày nào cụ thể? Bạn có thể nhắn ngày dạng DD/MM."; }
         } catch (DateTimeException ex) { error = "Ngày này chưa hợp lệ. Bạn kiểm tra lại ngày/tháng giúp mình nhé."; }
         if (date != null && (date.isBefore(today) || date.isAfter(today.plusDays(13)))) error = "Mình nhận lịch từ hôm nay đến " + today.plusDays(13) + ". Bạn chọn một ngày trong khoảng này nhé.";
+        if (error != null) return new Details(date, null, null, null, dateMentioned, false, error);
         if (Pattern.compile("(?<!doi )(?<!chuyen )\\bsang\\b").matcher(t).find()) period="MORNING";
         if (t.matches(".*\\btrua\\b.*")) period="NOON";
         if (t.matches(".*\\bchieu\\b.*")) period="AFTERNOON";
@@ -148,9 +149,11 @@ public final class BookingChatLanguage {
             boolean pm=t.contains("chieu") || t.contains("buoi toi");
             if (pm && from<12) from+=12;
             if (pm && to<12) to+=12;
-            int a=from*60+(range.group(2)==null?0:Integer.parseInt(range.group(2)));
-            int b=to*60+(range.group(4)==null?0:Integer.parseInt(range.group(4)));
-            if (from>23 || to>23 || a>=b) error="Khung giờ chưa rõ. Bạn nhắn ví dụ ‘từ 14h đến 16h’ nhé.";
+            int startMinutes = range.group(2) == null ? 0 : Integer.parseInt(range.group(2));
+            int endMinutes = range.group(4) == null ? 0 : Integer.parseInt(range.group(4));
+            int a=from*60+startMinutes;
+            int b=to*60+endMinutes;
+            if (from>23 || to>23 || startMinutes>59 || endMinutes>59 || a>=b) error="Khung giờ chưa rõ. Bạn nhắn ví dụ ‘từ 14h đến 16h’ nhé.";
             else { minute=a; until=b; period="RANGE"; error=null; }
         }
         timeMentioned |= period!=null;

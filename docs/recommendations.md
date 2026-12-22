@@ -34,7 +34,7 @@ Giá và thời lượng lấy từ dữ liệu hiện hành trên server. Giả
 
 ## Điểm xếp hạng V1
 
-V1 là điểm nền khi chưa có dữ liệu học. [V2](adaptive-recommendation/06-recommendation-algorithms.md) dùng trọng số từ phản hồi của từng bé hoặc ưu tiên tức thời khi đủ điều kiện. Các [bộ lọc dịch vụ](recommendation-6.1-6.5.md) áp dụng trước khi xếp hạng.
+V1 là điểm nền khi chưa có dữ liệu học và không áp dụng ưu tiên tức thời. Khi bật V2, khách có thể chọn giá thấp hoặc thời lượng ngắn ngay từ lần đầu. [Xem cách xử lý lịch trống và ưu tiên trong chat](recommendation-phase-1.md). V2 dùng trọng số từ phản hồi của từng bé hoặc ưu tiên tức thời khi đủ điều kiện. [Tài liệu thuật toán bước 3.1](adaptive-recommendation/06-recommendation-algorithms.md) mô tả công thức và quy tắc chọn chế độ tại thời điểm đó. Từ bước 6.3, hệ thống xét ưu tiên tức thời trước khi quyết định dùng thứ hạng nền. Các [bộ lọc dịch vụ](recommendation-6.1-6.5.md) áp dụng trước khi xếp hạng.
 
 Với các phương án vượt qua bước lọc:
 

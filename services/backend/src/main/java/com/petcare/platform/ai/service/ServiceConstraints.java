@@ -11,7 +11,10 @@ import java.util.regex.Pattern;
 import static com.petcare.platform.ai.service.BookingChatLanguage.fold;
 
 /** Extract exclusions before resolving positive mentions. Never send negated work to the booking agent. */
-record ServiceConstraints(String text, Selection selection, String clarification) {
+record ServiceConstraints(String text, Selection selection, String clarification, boolean reuse) {
+    private ServiceConstraints(String text, Selection selection, String clarification) {
+        this(text, selection, clarification, false);
+    }
     private static final Pattern NEGATIVE = Pattern.compile(
             "\\b(?:khong (?:muon |can |chon |lay |lam |co |kem |them |thich )?|dung |tranh |loai tru |bo qua )"
             + "(?=tam\\b|cat\\b|mai\\b|cao\\b|tia\\b|chai\\b|go roi\\b|ve sinh\\b|nho\\b|vat\\b|duong\\b|u duong\\b|combo\\b|fresh care\\b|quick care\\b|dental care\\b|beauty care\\b|paw care\\b|silky coat\\b)");
@@ -25,6 +28,10 @@ record ServiceConstraints(String text, Selection selection, String clarification
         return fold(text.replaceAll("(?iU)\\btầm\\b", "khoảng")
                 .replaceAll("(?iU)\\bdùng\\b", "su dung dich vu")
                 .replaceAll("(?iU)\\bđúng (?=tắm|cắt|tỉa|chải|vệ sinh|combo)", "chinh xac "));
+    }
+
+    static String basicBath(String text) {
+        return normalized(text).replaceAll("\\btam\\b(?! (?:ve sinh|khu mui|nhanh|say|duong))", "tam ve sinh");
     }
 
     static boolean applies(String text) {
@@ -61,7 +68,7 @@ record ServiceConstraints(String text, Selection selection, String clarification
             start = negative.end() + clause.length();
         }
         positive.append(q.substring(start));
-        String clean = fold(positive.toString()).replaceAll("\\btam\\b(?! (?:ve sinh|khu mui|nhanh|say|duong))", "tam ve sinh");
+        String clean = basicBath(positive.toString());
         var found = BookingChatSelection.mentions(clean, catalog);
         boolean reuse = prior != null && prior.services() && found.services().isEmpty() && !found.clarify();
         if ((!reuse && found.services().isEmpty()) || found.clarify() || (avoid.isEmpty() && !exact && !singles && !all))
@@ -69,11 +76,14 @@ record ServiceConstraints(String text, Selection selection, String clarification
         var base = reuse ? prior.selection() : Selection.DEFAULT;
         avoid.addAll(base.excludedServiceIds());
         var scope = singles ? Scope.SINGLES : exact ? Scope.EXACT : all ? Scope.ALL : base.scope();
-        return new ServiceConstraints((reuse ? "goi y lai " : "goi y ") + clean, new Selection(scope, avoid), null);
+        return new ServiceConstraints((reuse ? "goi y lai " : "goi y ") + clean, new Selection(scope, avoid), null, reuse);
     }
 
     Advice apply(Advice advice) {
-        return new Advice(advice.services(), advice.products(), advice.needs(), advice.categories(), advice.budget(),
-                advice.minutes(), advice.productTerms(), selection);
+        if (!reuse || selection.excludedServiceIds().isEmpty()) return advice.withSelection(selection);
+        var remaining = advice.needs().stream().filter(id ->
+                Collections.disjoint(CareService.expandCoverage(Set.of(id)), selection.excludedServiceIds())).toList();
+        return new Advice(true, advice.products(), remaining, advice.categories(), advice.budget(), advice.minutes(),
+                advice.productTerms(), selection, advice.window(), null);
     }
 }

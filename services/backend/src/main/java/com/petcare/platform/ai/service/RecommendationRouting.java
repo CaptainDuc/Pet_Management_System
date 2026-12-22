@@ -36,18 +36,23 @@ class RecommendationRouting {
             if (translated.getCause() instanceof IllegalArgumentException) return v1(INVALID_PROFILE, priority);
             throw translated;
         }
-        if (profile == null) return v1(COLD_START, priority);
-        if (profile.paused() || profile.feedbackCount() == profile.resetRevision())
-            return new Ranking(KNOWLEDGE_BASED_V1, profile.paused() ? FEATURE_DISABLED : COLD_START,
-                    priority, Weights.defaults(), 0, profile.controlVersion());
-        var w = profile.weights();
-        if (!customer.equals(profile.customerId()) || !pet.equals(profile.petId())
-                || !supported(w.wPrice()) || !supported(w.wDuration()) || !supported(w.wHistory()))
-            return v1(INVALID_PROFILE, priority);
+        long version = profile == null ? 0 : profile.controlVersion();
+        if (profile != null) {
+            var w = profile.weights();
+            if (!customer.equals(profile.customerId()) || !pet.equals(profile.petId())
+                    || !supported(w.wPrice()) || !supported(w.wDuration()) || !supported(w.wHistory()))
+                return v1(INVALID_PROFILE, priority);
+            if (profile.paused())
+                return new Ranking(KNOWLEDGE_BASED_V1, FEATURE_DISABLED, priority, Weights.defaults(), 0, version);
+        }
+
+        // A one-turn preference needs no learned weights, including immediately after RESET.
+        boolean cold = profile == null || profile.feedbackCount() == profile.resetRevision();
         if (priority != null && (priority != Criterion.FAMILIAR_SERVICE || hasHistory))
             return new Ranking(ADAPTIVE_V2, EXPLICIT_PRIORITY, priority,
-                    PreferenceCalculator.feedbackVector(java.util.List.of(priority)), profile.feedbackCount(), profile.controlVersion());
-        return new Ranking(ADAPTIVE_V2, ADAPTIVE, priority, w, profile.feedbackCount(), profile.controlVersion());
+                    PreferenceCalculator.feedbackVector(java.util.List.of(priority)), cold ? 0 : profile.feedbackCount(), version);
+        if (cold) return new Ranking(KNOWLEDGE_BASED_V1, COLD_START, priority, Weights.defaults(), 0, version);
+        return new Ranking(ADAPTIVE_V2, ADAPTIVE, priority, profile.weights(), profile.feedbackCount(), version);
     }
 
     private static Ranking v1(RankingMode mode, Criterion priority) {

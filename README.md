@@ -44,7 +44,7 @@ Khách hàng quản lý hồ sơ và lịch hẹn. Lễ tân tiếp nhận khác
 
 ## Adaptive Recommendation V2
 
-V2 lọc phương án theo nhu cầu, ngân sách, thời lượng và các dịch vụ xung đột. Khi chưa có phản hồi, V2 dùng thứ hạng nền của V1. Sau khi khách chọn và gửi lý do, hệ thống cập nhật trọng số **giá, thời lượng và mức độ quen thuộc** bằng trung bình trượt hàm mũ (EMA, α = 0,10). Web và Mobile dùng chung hồ sơ theo khách hàng và thú cưng.
+V2 lọc phương án theo nhu cầu, ngân sách, thời lượng và các dịch vụ xung đột. Khi chưa có phản hồi và không chọn ưu tiên tức thời, V2 dùng thứ hạng nền của V1. Sau khi khách chọn và gửi lý do, hệ thống cập nhật trọng số **giá, thời lượng và mức độ quen thuộc** bằng trung bình trượt hàm mũ (EMA, α = 0,10). Web và Mobile dùng chung hồ sơ theo khách hàng và thú cưng.
 
 Compose mặc định bật V2. Backend chạy độc lập mặc định tắt. Đặt `AI_RECOMMENDATION_V2_ENABLED=true` trước khi khởi động Backend để bật V2. Khi đổi cờ với Compose, chạy lại `docker compose up -d --wait backend`. Cờ `AI_AGENT_ENABLED` điều khiển Agent riêng.
 
@@ -69,6 +69,12 @@ Trong Trợ lý PetCare, XAI hiện áp dụng cho gợi ý dịch vụ có mã 
 - **6.5** · Khách tự nguyện mở **Khảo sát** trong Trợ lý trên Web. Chủ cơ sở xem số liệu tổng hợp ở [Tổng quan kinh doanh](http://localhost:3000/dashboard?tab=analytics). Khảo sát dùng hai tình huống mẫu và không tạo lịch.
 
 Backend tự chạy Flyway V48 và V49 khi khởi động. [Hướng dẫn, cách đo và kiểm thử 6.1–6.5](docs/recommendation-6.1-6.5.md)
+
+### Ưu tiên ngay lần đầu, giờ trống và chỉnh yêu cầu trong chat
+
+Trong [Trợ lý PetCare](http://localhost:3000/dashboard?tab=ai-chat), thử “Chiều mai tôi muốn tắm và cắt móng cho Mimi, ngân sách 300.000 đồng, có nhân viên nào rảnh không?”. Tên bé cần khớp với hồ sơ của khách. Thẻ phương án hiển thị giờ phù hợp sớm nhất và nhân viên có thể thực hiện. Có thể nhắn tiếp “Đổi sang sáng mai”, “Thay cắt móng bằng vệ sinh tai” hoặc “Ưu tiên nhanh nhất”. Giờ được kiểm tra lại khi chọn và khi xác nhận.
+
+[Hướng dẫn và giới hạn của đợt 1 · 6.3, 6.4, 6.6](docs/recommendation-phase-1.md)
 
 ## Phát triển Web và Mobile
 

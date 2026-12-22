@@ -165,6 +165,99 @@ class CatalogExpansionIT extends IntegrationTestBase {
         }
     }
 
+    private com.fasterxml.jackson.databind.JsonNode chat(String token, com.fasterxml.jackson.databind.JsonNode last, String text) {
+        var body = new HashMap<String,Object>();
+        body.put("requestId", UUID.randomUUID());
+        if (last != null) {
+            body.put("conversationId", last.path("conversationId").asText());
+            body.put("revision", last.path("revision").asLong());
+        }
+        if (text != null) {
+            body.put("action", "MESSAGE");
+            body.put("message", text);
+        } else {
+            var card = last.at("/choices/0");
+            body.put("action","PLAN");
+            body.put("choiceId",card.path("id").asText());
+            body.put("recommendationId",card.path("recommendationId").asText());
+            body.put("optionId",card.path("optionId").asText());
+        }
+        var result = send(POST, "/api/v1/ai/booking-chat", token, body);
+        assertThat(result.getStatusCode().value()).as(result.getBody()).isEqualTo(200);
+        return json(result).path("data");
+    }
+
+    @Test @Order(10) void informalMessagesAndSwitchingPetsKeepOnlyRequestedContext() throws Exception {
+        seed();
+        var user = newUser("CUSTOMER");
+        var token = user.token();
+        var mimi = createPet(token);
+        var other = createPet(token);
+        jdbc.update("update pets set name='Bông' where id=?",other);
+        var ask = chat(token,null,"Chiều mai tôi muốn tắm và cắt móng cho Mimi, ngân sách 300.000 đồng, có nhân viên nào rảnh không?");
+        assertThat(ask.path("petId").asText()).isEqualTo(mimi.toString());
+        assertThat(ask.at("/choices/0/availability/staffCount").asInt(-1)).as(ask.path("answer").asText()).isZero();
+        var edit = chat(token,ask,"Thay cắt mogn bằng vs tai");
+        assertThat(edit.at("/choices/0/availability/date")).isEqualTo(ask.at("/choices/0/availability/date"));
+        assertThat(edit.path("choices").toString()).doesNotContain("móng");
+        var follow = chat(token,edit,"Còn bé Bông thì sao?");
+        assertThat(follow.at("/choices/0/action").asText()).as(follow.path("answer").asText()).isEqualTo("PLAN");
+        assertThat(follow.path("petId").asText()).isEqualTo(other.toString());
+        assertThat(follow.at("/choices/0/availability/date")).isEqualTo(ask.at("/choices/0/availability/date"));
+        assertThat(follow.path("choices").toString()).doesNotContain("móng");
+        var request = UUID.fromString(follow.at("/choices/0/recommendationId").asText());
+        assertThat(jdbc.queryForObject("select budget from recommendation_requests where id=? and pet_id=?",Integer.class,request,other)).isEqualTo(300000);
+        var askForPet = chat(token,follow,"Đổi bé");
+        assertThat(askForPet.at("/choices/0/action").asText()).isEqualTo("PET");
+        assertThat(askForPet.path("choices")).hasSize(2);
+        var select = chat(token,null,"Gợi ý tắm vệ sinh, vệ sinh tai và cắt và mài móng, 400k, ưu tiên nhanh nhất");
+        assertThat(select.at("/choices/0/action").asText()).isEqualTo("PET");
+        var choose = send(POST, "/api/v1/ai/booking-chat", token, Map.of("requestId", UUID.randomUUID(),
+                "conversationId",select.path("conversationId").asText(),"revision",select.path("revision").asLong(),
+                "choiceId",mimi,"action","PET"));
+        var first = json(choose).path("data");
+        assertThat(first.at("/choices/0/label").asText()).as(choose.getBody()).contains("Combo tắm, tai và móng");
+        assertThat(first.at("/choices/0/personalizationReason").asText()).contains("ngắn nhất");
+        var normal = chat(token,first,"Gợi ý lại");
+        assertThat(normal.at("/choices/0/label").asText()).isEqualTo("Combo cơ bản");
+        assertThat(count("recommendation_preferences")).isZero();
+        assertThat(count("bookings")).isZero();
+    }
+
+    @Test @Order(9) void previewsFollowTheRequestAndAreRecheckedOnSelection() throws Exception {
+        seed();
+        var s = newScenario("STAFF");
+        String token = s.customer().token();
+        jdbc.update("insert into staff_skills(staff_id,service_id) values(?,?)",s.staffId(),catalogId(26));
+        var query = "Chiều mai gợi ý tắm vệ sinh, vệ sinh tai và cắt và mài móng, 400k, ưu tiên nhanh nhất";
+        var late = chat(token,null,query);
+        assertThat(late.at("/choices/0/label").asText()).as(late.path("answer").asText()).contains("Combo tắm, tai và móng");
+        assertThat(late.at("/choices/0/availability/staffCount").asInt(-1)).isZero();
+        var early = chat(token,late,"Đổi sang sáng mai, ưu tiên nhanh nhất");
+        var preview = early.at("/choices/0/availability");
+        assertThat(preview.path("staffCount").asInt()).as(early.path("answer").asText()).isOne();
+        assertThat(preview.path("staffName").asText()).isNotBlank();
+        assertThat(preview.path("date").asText()).isEqualTo(s.date().toString());
+        assertThat(preview.path("earliest").asText()).contains("T08:00");
+        assertThat(early.at("/choices/1/availability/staffCount").asInt(-1)).isZero();
+        assertThat(early.path("slots")).isEmpty();
+        assertThat(early.path("draft").isNull() || early.path("draft").isMissingNode()).isTrue();
+        assertThat(count("recommendation_preferences")).isZero();
+        assertThat(count("recommendation_feedback")).isZero();
+        assertThat(count("bookings")).isZero();
+        jdbc.update("delete from staff_skills where staff_id=? and service_id=?", s.staffId(), catalogId(26));
+        var selected = chat(token,early,null);
+        assertThat(selected.path("stage").asText()).isEqualTo("SLOT");
+        assertThat(selected.path("slots")).isEmpty();
+        assertThat(count("bookings")).isZero();
+        jdbc.update("insert into staff_skills(staff_id,service_id) values(?,?)",s.staffId(),catalogId(26));
+        var current = chat(token, null, query.replace("Chiều", "Sáng"));
+        var options = chat(token,current,null);
+        assertThat(options.at("/slots/0/startTime").asText()).isEqualTo(preview.path("earliest").asText());
+        assertThat(options.at("/slots/0/staffName").asText()).isEqualTo(preview.path("staffName").asText());
+        assertThat(count("bookings")).isZero();
+    }
+
     @Test @Order(5) void chatPreservesTheRequestedScope() throws Exception {
         seed();
         var user = newUser("CUSTOMER");

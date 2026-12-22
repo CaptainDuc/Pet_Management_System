@@ -218,7 +218,7 @@ class ChatRecommendations {
         // Keep “tầm 300k” distinct from “tắm” before stripping accents.
         String q = fold(text.replaceAll("(?iu)\\btầm\\b","khoảng")).replace("ve sinh & cham soc","ve sinh va cham soc")
                 .replace("tui tien", "ngan sach");
-        if (q.matches(".*\\b(dat lich|huy|khong mua|dung lai|thoi|gia bao nhieu|lich su)\\b.*")
+        if (q.matches(".*\\b(dat lich|huy|khong mua|dung lai|thoi(?! gian| luong)|gia bao nhieu|lich su)\\b.*")
                 && !q.contains("goi y")) return null;
         if (CareIntentClassifier.asksRoutineAdvice(text)) return null;
         var terms = productTerms(text);
@@ -234,7 +234,8 @@ class ChatRecommendations {
         var duration = MINUTES.matcher(q);
         Integer minutes = duration.find() ? Integer.valueOf(duration.group(1)) : null;
         var hours = HOURS.matcher(q);
-        if (hours.find() && (hours.group(2).equals("tieng") || q.contains("toi da") || q.contains("trong vong")))
+        if (hours.find() && (hours.group(2).equals("tieng")
+                || q.substring(0, hours.start()).strip().matches(".*\\b(toi da|trong vong|khong qua|thoi luong)")))
             minutes = Integer.parseInt(hours.group(1)) * 60 + (minutes == null ? 0 : minutes);
         boolean add = previous != null && q.matches(".*\\b(them|kem)\\b.*");
         // Accent folding alone cannot distinguish “bán” from “bạn” or “ban đầu”.
@@ -252,6 +253,8 @@ class ChatRecommendations {
             else needs.addAll(service.performedComponents());
         }
         boolean service = !needs.isEmpty() || names(q,"dich vu");
+        // Leave open-ended requests with a budget in words to the existing agent.
+        if (amount == null && (service || previous != null && previous.services())) amount = statedBudget(text);
         if (service && productIntent(text) && !q.contains("khong mua")) shopping = true;
         boolean generic = q.contains("ngan sach") || (amount != null && q.matches(".*\\b(goi y|tu van|de xuat)\\b.*") && !service && !shopping);
         boolean follow = previous != null && (prioritize || amount != null || minutes != null || shopping || service
@@ -279,7 +282,8 @@ class ChatRecommendations {
             if (minutes == null) minutes = previous.minutes();
         }
         return new Advice(service, shopping, List.copyOf(needs), categories, amount, minutes, terms,
-                follow && !newTopic && !only ? previous.selection() : Recommendation.Selection.DEFAULT);
+                follow && !newTopic && !only ? previous.selection() : Recommendation.Selection.DEFAULT,
+                follow && !newTopic && !only ? previous.window() : null, null);
     }
 
     Reply suggest(ChatRecommendationWorkflow.Turn turn, Source source, List<Pet> owned, State state,
@@ -323,7 +327,7 @@ class ChatRecommendations {
             if (query.services()) {
                 var budget = query.budget() == null ? null : BigDecimal.valueOf(query.budget());
                 tools.add("recommend_services");
-                var result = turn.recommend(source, state.petId, query.needs(), budget, query.minutes(), query.products(), query.selection());
+                var result = turn.recommend(source, state.petId, query.needs(), budget, query.minutes(), query.products(), query.selection(), query.priority());
                 state.recommendations = result;
                 state.budget = budget;
                 state.maxDurationMinutes = query.minutes();

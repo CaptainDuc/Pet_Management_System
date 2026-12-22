@@ -45,7 +45,16 @@ class RecommendationCore {
         var plans = RecommendationValidator.validate(payload, ranking.weights(), result);
         String message = result.message();
         if (paused) message += " Đang tạm dừng cá nhân hóa gợi ý dịch vụ cho bé.";
-        if (ranking.rankingMode() == ADAPTIVE && ranking.priority() == FAMILIAR_SERVICE)
+        if (ranking.rankingMode() == EXPLICIT_PRIORITY) {
+            String focus = switch (ranking.priority()) {
+                case LOW_PRICE -> "giá thấp";
+                case SHORT_DURATION -> "thời lượng ngắn";
+                case FAMILIAR_SERVICE -> "dịch vụ bé từng dùng";
+            };
+            message += " Chỉ lần này, PetCare ưu tiên " + focus + ". Sở thích đã lưu của bé vẫn giữ nguyên.";
+        } else if (ranking.rankingMode() == COLD_START && ranking.priority() == FAMILIAR_SERVICE)
+            message += " Bé chưa có lịch sử dịch vụ để ưu tiên. PetCare dùng tiêu chí mặc định.";
+        else if (ranking.rankingMode() == ADAPTIVE && ranking.priority() == FAMILIAR_SERVICE)
             message += " Bé chưa có lịch sử sử dụng dịch vụ. Gợi ý này dùng sở thích đã học.";
         return new Generation(prepared.identity, ranking, prepared.catalog.needs(), result.baselinePrice(),
                 result.baselineDurationMinutes(), result.candidateCount(), result.diagnostics().minPrice(),

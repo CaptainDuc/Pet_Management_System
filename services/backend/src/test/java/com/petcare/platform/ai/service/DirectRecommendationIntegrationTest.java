@@ -142,6 +142,32 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
                 .isEqualTo("#/components/schemas/LearningSummary");
     }
 
+    @Test void openApiSeparatesBookingChatFromDirectRecommendations() {
+        var doc = json(rest.getForEntity("/api-docs", String.class));
+        var chat = doc.path("paths").path("/api/v1/ai/booking-chat").path("post");
+        var direct = doc.path("paths").path(PATH).path("post");
+        var request = "/requestBody/content/application~1json/schema";
+        var response = "/responses/200/content/application~1json/schema";
+        assertThat(properties(doc, chat.at(request)).has("action")).isTrue();
+        assertThat(properties(doc, direct.at(request)).has("priority")).isTrue();
+
+        var result = properties(doc, properties(doc, chat.at(response)).path("data"));
+        assertThat(properties(doc, result.at("/slots/items")).has("staffName")).isTrue();
+        var choice = properties(doc, result.at("/choices/items"));
+        assertThat(choice.has("optionId")).isTrue();
+        var availability = properties(doc, choice.path("availability"));
+        for (var field : List.of("date", "earliest", "staffName", "staffCount"))
+            assertThat(availability.has(field)).as(field).isTrue();
+        var recommendations = properties(doc, properties(doc, direct.at(response)).path("data"));
+        assertThat(properties(doc, recommendations.at("/recommendations/items")).has("optionId")).isTrue();
+    }
+
+    private static JsonNode properties(JsonNode doc, JsonNode schema) {
+        var ref = schema.path("$ref").asText();
+        assertThat(ref).startsWith("#/components/schemas/");
+        return doc.at(ref.substring(1)).path("properties");
+    }
+
     @Test void onlyTheOfferedSnapshotIsExplained() {
         var first = recommend("explain");
         var before = requests.findOptions(customer.id(), id(first));
@@ -377,7 +403,12 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
         var body = request("cold");
         body.put("priority", "SHORT_DURATION");
         var first = post(PATH, customer.token(), body, 200);
-        verifyRank(first, "COLD_START", "knowledge-based-v1", a, "82.50", "80");
+        assertThat(first.path("priorityApplied").asBoolean()).isTrue();
+        assertThat(first.path("rankingMode").asText()).isEqualTo("EXPLICIT_PRIORITY");
+        assertThat(first.at("/recommendations/0/serviceIds/0").asText()).isEqualTo(b.toString());
+        assertThat(explanation(first, customer.token(), 200).path("basis").asText()).contains("Trong lần tìm này");
+        assertThat(profiles.findByCustomerAndPet(customer.id(), pet)).isEmpty();
+        verifyRank(recommend("no-priority"), "COLD_START", "knowledge-based-v1", a, "82.50", "80");
         assertThat(requests.findById(customer.id(), id(first)).orElseThrow().ranking().priority().name())
                 .isEqualTo("SHORT_DURATION");
         event(first, 1, "SELECTED", 200);

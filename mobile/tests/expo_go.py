@@ -255,7 +255,7 @@ def learn():
     shot('catalog')
     tap('Trợ lý PetCare')
     find('Tin nhắn cho trợ lý AI')
-    message('Goi y tam ve sinh, ve sinh tai va cat va mai mong, ngan sach 400000 dong, toi da 120 phut')
+    message('Goi y tam ve sinh, ve sinh tai va cat va mai mong, ngan sach 400000 dong, toi da 120 phut, sang mai')
     find('Gợi ý lại theo ưu tiên')
     choice = turns[-1]['choices'][0]
     assert choice['label']=='Combo tắm, tai và móng' and choice['modelVersion']=='adaptive-v2'
@@ -269,7 +269,9 @@ def learn():
         adb('shell','input','swipe','390','800','390','570','850')
     time.sleep(1)
     find(choice['label'])
-    select = find('Chọn phương án')
+    assert choice['availability']['staffCount'] == 0
+    find('Chưa có giờ phù hợp')
+    select = find('Chọn phương án', scroll=True)
     shot('adaptive')
     # Before scrolling past the first card, no lower-ranked card should be tracked.
     displayed = [event['optionId'] for event in events]

@@ -65,6 +65,8 @@ async function viewport(page, width, height, filename) {
 async function open(t, session, handle) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'vi-VN', reducedMotion: 'reduce' });
   page.setDefaultTimeout(6000);
+  // The first Vite navigation can include dependency optimization on a cold test machine.
+  page.setDefaultNavigationTimeout(25000);
   const errors = [];
   const calls = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -475,6 +477,23 @@ test('Feedback 400 permits correction, 401 refresh preserves request, 409/410/42
   assert.equal(feedback().length, 7);
   assert.deepEqual(feedback()[1], feedback()[2]);
   assert.equal(await toggle(page).count(), 0);
+});
+
+test('Per-plan availability uses studio time, works on narrow screens and never submits a slot', async t => {
+  const date = '2027-03-01';
+  const choices = [card, { ...card, id:id(30), optionId:id(31), rank:2, label:'Combo cơ bản' }].map((choice, i) => ({ ...choice, availability: i === 0 ?
+    { date, staffCount:1, earliest:date+'T06:15:00Z', staffName:'An Nguyễn' } : { date, staffCount:0 } }));
+  const {page,calls} = await fixture(t, { ...offer, choices });
+  await page.getByText('Sớm nhất 13:15 · 01/03/2027').waitFor();
+  await page.getByText('An Nguyễn · Chưa giữ chỗ').waitFor();
+  await page.getByText(/Chưa có giờ phù hợp/).first().waitFor();
+  for (const width of [1366,360]) {
+    await page.setViewportSize({width, height:820});
+    await page.locator('.pc-plan-availability').first().scrollIntoViewIfNeeded();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.screenshot({path:'../services/backend/target/availability-'+width+'.png'});
+  }
+  assert.equal(calls.some(call => ['SLOT','PLAN','CONFIRM'].includes(call.body?.action)),false);
 });
 
 test('Filters send explicit chat messages and leave the original offer unselected', async t => {

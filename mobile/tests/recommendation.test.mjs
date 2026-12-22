@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chatRequest, createExposureTracker } from '../src/recommendationTracking.js';
-import { planTracking, feedbackFailure, mergePrompts, feedbackReceived, canRefine, priorities } from '../../web/src/components/recommendation.js';
+import { planTracking, feedbackFailure, mergePrompts, feedbackReceived, canRefine, priorities, planAvailability } from '../../web/src/components/recommendation.js';
 
 const option = { recommendationId:randomUUID(), optionId:randomUUID() };
 const box = { y:100, height:500, width:300 };
@@ -99,4 +99,14 @@ test('Feedback success, duplicate, editable validation, permanent and retryable 
   for(const status of [401,403]) assert.ok(feedbackFailure({status}).clear);
   for(const status of [404,409,410,422]) assert.ok(feedbackFailure({status}).notice);
   for(const status of [503,undefined]) assert.ok(feedbackFailure({status}).retry);
+});
+
+test('Availability uses the studio clock and accepts older offers without a preview', () => {
+  const date = '2027-01-02';
+  assert.equal(planAvailability(undefined), null);
+  assert.equal(planAvailability({date,staffCount:1,staffName:'An'}),null);
+  assert.match(planAvailability({date,staffCount:0}).title, /Chưa có giờ/);
+  const preview = planAvailability({date,staffCount:1,staffName:'An',earliest:date+'T01:15:00Z'});
+  assert.equal(preview.title, 'Sớm nhất 08:15 · 02/01/2027');
+  assert.equal(preview.detail,'An · Chưa giữ chỗ');
 });

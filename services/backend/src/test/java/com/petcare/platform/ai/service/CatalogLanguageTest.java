@@ -79,6 +79,46 @@ class CatalogLanguageTest {
         assertThat(ServiceConstraints.read("Tôi không muốn tắm nhanh", null, CATALOG).clarification()).isNotBlank();
     }
 
+    @Test void typosShorthandAndTimeLimits() {
+        var text = ServiceLanguage.normalize("goii y tamm vs, vst, ko cat mogn, 350k, toi da 1h30p");
+        var constraints = ServiceConstraints.read(text, null, CATALOG);
+        var request = constraints.apply(ChatRecommendations.parse(constraints.text(),null,()->CATALOG));
+        assertThat(request.needs()).containsExactlyInAnyOrder(catalogId(1),catalogId(9));
+        assertThat(request.selection().excludedServiceIds()).contains(catalogId(4));
+        assertThat(request.minutes()).isEqualTo(90);
+        assertThat(request.budget()).isEqualTo(350000L);
+        assertThat(ChatRecommendations.parse(ServiceLanguage.normalize("Gợi ý tắm vệ sinh, ba trăm nghìn, tối đa 1 tiếng rưỡi"),
+                null,()->CATALOG).budget()).isEqualTo(300000L);
+        assertThat(ChatRecommendations.priority(ServiceLanguage.normalize("Ưu tiên giá tốt nhất"))).isEqualTo(LOW_PRICE);
+        assertThat(ChatRecommendations.priority(ServiceLanguage.normalize("Ko ưu tiên nhanh nhất"))).isNull();
+    }
+
+    @Test void editsMustKeepOtherNeedsAndDoNotAddNegatedWork() {
+        var original = ChatRecommendations.parse("Gợi ý tắm vệ sinh và cắt móng, 400k, 120 phút", null,()->CATALOG);
+        var replacement = ServiceLanguage.change("Thay cắt móng bằng vệ sinh tai", original, CATALOG).advice();
+        assertThat(replacement.needs()).containsExactly(catalogId(1),catalogId(9));
+        assertThat(replacement.budget()).isEqualTo(400000L);
+        assertThat(replacement.minutes()).isEqualTo(120);
+        assertThat(replacement.selection().excludedServiceIds()).contains(catalogId(4));
+        assertThat(ServiceLanguage.change("Bỏ vệ sinh tai", replacement, CATALOG).advice().needs()).containsExactly(catalogId(1));
+        assertThat(ServiceLanguage.change("Thay cắt móng bằng abc", original, CATALOG).question()).isNotBlank();
+        var c = ServiceConstraints.read("Không cắt móng nữa, không tỉa lông mặt", original, CATALOG);
+        var revised = c.apply(ChatRecommendations.parse(c.text(),original,()->CATALOG));
+        assertThat(revised.needs()).containsExactly(catalogId(1));
+        assertThat(revised.selection().excludedServiceIds()).contains(catalogId(4),catalogId(19));
+    }
+
+    @Test void appointmentPeriodsAreNotDurationsOrNailWork() {
+        var today = java.time.LocalDate.of(2026,12,22);
+        assertThat(PlanTiming.parseTime("Đổi sang sáng mai, ưu tiên nhanh nhất", today).period()).isEqualTo("MORNING");
+        assertThat(PlanTiming.parseTime("Chiều mai, tối đa 1 giờ", today).period()).isEqualTo("AFTERNOON");
+        assertThat(PlanTiming.parseTime("Cắt và mài móng, 90 phút", today).dateMentioned()).isFalse();
+        String scheduled = "Gợi ý tắm vệ sinh ngày mai lúc 14h, tối đa 90 phút";
+        assertThat(ChatRecommendations.parse(scheduled,null,()->CATALOG).minutes()).isEqualTo(90);
+        assertThat(PlanTiming.parseTime(scheduled,today).minute()).isEqualTo(14*60);
+        assertThat(PlanTiming.parseTime("Cho bé Mai, sáng ngày mốt", today).date()).isEqualTo(today.plusDays(2));
+    }
+
     @Test void preservesExplicitNeedsWhenOnlyBudgetChanges() {
         var first=ChatRecommendations.parse("Gợi ý tắm vệ sinh, vệ sinh tai và cắt và mài móng", null, () -> CATALOG);
         var next=ChatRecommendations.parse("Tôi có 300 nghìn và khoảng 90 phút.",first,()->CATALOG);

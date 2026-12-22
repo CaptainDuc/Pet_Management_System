@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { ArrowRight, Lightbulb, ShoppingBag, SlidersHorizontal } from 'lucide-react';
-import { planTracking, priorities, serviceScopes } from './recommendation';
+import { ArrowRight, CalendarClock, Lightbulb, ShoppingBag, SlidersHorizontal } from 'lucide-react';
+import { planAvailability, planTracking, priorities, serviceScopes } from './recommendation';
 
 export function RecommendationPriority({ disabled, onRequest }) {
   const [filters, setFilters] = useState(false);
@@ -18,12 +18,17 @@ export function RecommendationPriority({ disabled, onRequest }) {
 export default function RecommendationCard({ choices, index, disabled, onPlan, onReload, onCart, onExplain }) {
   const choice = choices[index];
   const tracking = planTracking(choice, choices);
+  const preview = tracking?.optionId && planAvailability(choice.availability);
   const reason = tracking?.optionId && choice.modelVersion === 'adaptive-v2' &&
     typeof choice.personalizationReason === 'string' && choice.personalizationReason.trim();
 
   return <article className="pc-plan" data-plan-index={index} aria-label={choice.label}>
     <div className="pc-plan-title">{onExplain && <span>#{choice.rank}</span>}<h3>{choice.label}</h3></div>
     {choice.detail && <p className="pc-plan-detail">{choice.detail}</p>}
+    {preview && <div className="pc-plan-availability">
+      <CalendarClock size={17} aria-hidden="true" />
+      <div><strong>{preview.title}</strong><p>{preview.detail}</p></div>
+    </div>}
     {reason && <div className="pc-plan-reason">
       {!onExplain && <strong><Lightbulb size={16} aria-hidden="true" />Vì sao đề xuất phương án này?</strong>}
       <p>{reason}</p>

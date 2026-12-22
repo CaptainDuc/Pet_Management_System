@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.petcare.platform.ai.domain.RecommendationPreference.Criterion;
 import com.petcare.platform.ai.domain.RecommendationTracking.RankingMode;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.*;
 
 import java.io.IOException;
@@ -59,6 +60,7 @@ public final class Recommendation {
         }
     }
 
+    @Schema(name = "RecommendationRequest")
     public record Request(
             @NotNull UUID petId,
             @NotNull @Size(min = 1, max = 6) List<@NotNull UUID> serviceIds,
@@ -79,6 +81,7 @@ public final class Recommendation {
         }
     }
 
+    @Schema(name = "RecommendationItem")
     public record Item(UUID id, String name, BigDecimal price, int durationMinutes) {}
     public record CatalogItem(UUID id, String name, BigDecimal price, int durationMinutes,
                               Set<UUID> includedServiceIds, Set<UUID> coveredServiceIds,
@@ -105,6 +108,7 @@ public final class Recommendation {
             this(BigDecimal.valueOf(needs), BigDecimal.valueOf(price), BigDecimal.valueOf(duration), BigDecimal.valueOf(history));
         }
     }
+    @Schema(name = "RecommendationOption")
     public record Option(List<UUID> serviceIds, List<Item> items, BigDecimal totalPrice,
                          int durationMinutes, BigDecimal savings, BigDecimal score,
                          Scores scores, List<String> reasons, List<String> extraServices,
@@ -114,6 +118,7 @@ public final class Recommendation {
             this(ids, items, price, minutes, savings, BigDecimal.valueOf(score), scores, reasons, extras, null);
         }
     }
+    @Schema(name = "RecommendationResponse")
     public record Response(String modelVersion, UUID petId, String petName, List<Item> needs,
                            BigDecimal baselinePrice, int baselineDurationMinutes,
                            BigDecimal budget, int maxDurationMinutes, int candidateCount,

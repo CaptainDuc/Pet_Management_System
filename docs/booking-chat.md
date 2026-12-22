@@ -8,6 +8,10 @@ Thử nhắn “Tìm patê cho Mimi”, trả lời “120k”, rồi hỏi “N
 
 Backend giữ thông tin qua nhiều lượt; giá, nhân viên và chỗ trống luôn từ công cụ thật. `AI_AGENT_ENABLED=false` giữ bộ phân tích luật cũ cho kiểm thử hồi quy và môi trường chưa có key. Xem [Agent đặt lịch: kiến trúc, công cụ và kiểm thử](booking-agent.md).
 
+## Kết hợp gợi ý dịch vụ và giờ trống
+
+Với yêu cầu gợi ý có ngày, chat kiểm tra ca làm phù hợp cho từng phương án. Ví dụ “Sáng mai gợi ý tắm vệ sinh và vệ sinh tai, 400k, tối đa 90 phút”. Chọn phương án để xem các giờ hiện còn trống. Lượt xem không giữ chỗ. Xem [cách đổi ngày, sửa nhu cầu và đổi bé](recommendation-phase-1.md).
+
 ## Tạo hồ sơ đầu tiên trong chat
 
 Khách đã đăng nhập có thể hỏi “Bên mình có dịch vụ gì?” hoặc “Bảng giá dịch vụ” trước khi tạo hồ sơ. Nếu chưa có bé, khách nhắn “Tạo hồ sơ thú cưng” hoặc yêu cầu đặt lịch. Ví dụ, thử các lượt sau trên Web hoặc Mobile.

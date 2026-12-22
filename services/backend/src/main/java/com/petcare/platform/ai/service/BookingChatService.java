@@ -121,7 +121,11 @@ public class BookingChatService {
     private List<Slot> findSlots(State s, List<String> tools) {
         if(s.petId==null || s.serviceIds.isEmpty() || s.date==null || s.period==null) return List.of();
         tools.add("find_available_slots");
-        return schedules.availableSlots(s.date,null,s.serviceIds,false,s.petId).staff().stream()
+        return available(s.date, s.serviceIds, s.petId);
+    }
+
+    private List<Slot> available(LocalDate date, List<UUID> ids, UUID petId) {
+        return schedules.availableSlots(date,null,ids,false,petId).staff().stream()
                 .flatMap(staff->staff.slots().stream().filter(slot->slot.available() && slot.startTime().toInstant().isAfter(Instant.now()))
                         .map(slot->new Slot(slot.slotId(),staff.staffId(),staff.staffName(),slot.startTime(),slot.endTime())))
                 .sorted(Comparator.comparing(Slot::startTime).thenComparing(Slot::staffName,Comparator.nullsLast(String::compareTo)))
@@ -183,6 +187,15 @@ public class BookingChatService {
             var last = session.lastResponse() == null ? null : decode(session.lastResponse(), Response.class);
             var catalog = getServices(tools).stream().filter(RecommendationService::bookable).toList();
             session.turn().select(s, last, catalog);
+            // PLAN only supplies IDs. Recover the requested time from the locked server session.
+            if (s.advice != null && s.advice.window() != null) {
+                var when = s.advice.window();
+                s.date = when.date();
+                s.period = when.period();
+                s.minute = when.minute();
+                s.untilMinute = when.untilMinute();
+                s.preferredStaffName = null;
+            }
             s.advice = null;
             s.historyQuestion = null;
             invalidate(s);
@@ -236,11 +249,33 @@ public class BookingChatService {
         if ("MESSAGE".equals(request.action()) && s.careConversationId == null
                 && !triage.looksLikeSymptoms(request.message())
                 && !CareIntentClassifier.asksForTreatment(request.message())) {
-            String text = request.message();
-            var matches = owned.stream().filter(p -> names(text,p.getName())).toList();
+            String text = ServiceLanguage.normalize(request.message());
+            var matches = owned.stream().filter(p -> names(request.message(),p.getName())).toList();
             var priorAdvice = s.advice;
+            if (priorAdvice != null && priorAdvice.services() && !priorAdvice.products()) {
+                String name = ServiceLanguage.petSwitch(text);
+                if (name != null) {
+                    var exact = owned.stream().filter(p -> fold(p.getName()).equals(name)).toList();
+                    if (name.isEmpty() || !exact.isEmpty() || fold(text).matches("^(doi|chuyen)( sang| qua)? be .*")) {
+                        boolean picking = s.petId == null;
+                        s.petId = exact.size() == 1 ? exact.getFirst().getId() : null;
+                        var requestForPet = picking ? priorAdvice : priorAdvice.forTurn(priorAdvice.window(), null);
+                        return recommend(session, request, user, owned, tools, requestForPet);
+                    }
+                }
+            }
             if (matches.size() == 1 && !matches.getFirst().getId().equals(s.petId) && s.petId != null)
                 priorAdvice = null;
+            if (priorAdvice != null && fold(text).matches("^(?:minh |toi )?(?:muon )?(?:bo|bot|go|thay|doi) .*")
+                    && !CareIntentClassifier.asksRoutineAdvice(text)) {
+                var change = ServiceLanguage.change(text, priorAdvice, getServices(tools).stream()
+                        .filter(RecommendationService::bookable).toList());
+                if (change != null) {
+                    if (change.question() != null)
+                        return finish(session,request,change.question(),List.of(),List.of(),null,tools);
+                    return recommend(session,request,user,owned,tools,change.advice());
+                }
+            }
             if (!CareIntentClassifier.asksRoutineAdvice(text) && ServiceConstraints.applies(text)) {
                 var available = getServices(tools).stream().filter(RecommendationService::bookable).toList();
                 var restrictions = ServiceConstraints.read(text, priorAdvice, available);
@@ -248,12 +283,36 @@ public class BookingChatService {
                     if (restrictions.clarification() != null)
                         return finish(session, request, restrictions.clarification(), List.of(), List.of(), null, tools);
                     var scoped = ChatRecommendations.parse(restrictions.text(), priorAdvice, () -> available);
+                    if (scoped != null) scoped = restrictions.apply(scoped);
                     if (scoped == null || scoped.needs().isEmpty())
                         return finish(session, request, "Bạn ghi rõ dịch vụ muốn làm nhé.", List.of(), List.of(), null, tools);
                     if (owned.isEmpty()) return profileTurn(session, request, user, owned, tools);
                     if (matches.size() == 1) s.petId = matches.getFirst().getId();
                     else if (matches.size() > 1) s.petId = null;
-                    return recommend(session, request, user, owned, tools, restrictions.apply(scoped));
+                    return recommend(session, request, user, owned, tools, scoped);
+                }
+            }
+            boolean timed = PlanTiming.requested(text, priorAdvice, LocalDate.now(ZONE));
+            boolean explicitPriority = ChatRecommendations.priority(text) != null
+                    && !fold(text).matches(".*\\b(mua|san pham|lich su|so sanh|vi sao|giai thich|dat lich|sua tam|khan tam)\\b.*");
+            if ((timed || explicitPriority) && !CareIntentClassifier.asksRoutineAdvice(text)) {
+                var catalog = getServices(tools).stream().filter(RecommendationService::bookable).toList();
+                String normalized = text;
+                var mention = BookingChatSelection.mentions(text, catalog);
+                if (mention.clarify()) {
+                    normalized = ServiceConstraints.basicBath(text);
+                    mention = BookingChatSelection.mentions(normalized, catalog);
+                }
+                if (!mention.clarify() && (!mention.services().isEmpty()
+                        || priorAdvice != null && priorAdvice.services() && !priorAdvice.products())) {
+                    String prefix = mention.services().isEmpty() ? "gợi ý lại " : "gợi ý ";
+                    var query = ChatRecommendations.parse(prefix + normalized, priorAdvice, () -> catalog);
+                    if (query != null && query.services() && !query.products() && !query.needs().isEmpty()) {
+                        if (owned.isEmpty()) return profileTurn(session, request, user, owned, tools);
+                        if (matches.size() == 1) s.petId = matches.getFirst().getId();
+                        else if (matches.size() > 1) s.petId = null;
+                        return recommend(session,request,user,owned,tools,query);
+                    }
                 }
             }
             if (!CareIntentClassifier.asksRoutineAdvice(text) && fold(text).matches(".*\\b(tam|mong|tai|long|chan|mat|care|coat|shedding|combo|cao)\\b.*")) {
@@ -804,10 +863,54 @@ public class BookingChatService {
         invalidate(s);
         s.historyQuestion = null;
         s.awaiting = "ADVICE";
+        if (query.services() && !query.products() && "MESSAGE".equals(request.action()) && query != s.advice) {
+            String text = ServiceLanguage.normalize(request.message());
+            var today = LocalDate.now(ZONE);
+            var details = PlanTiming.parseTime(text, today);
+            var window = query.window();
+            if (details.dateMentioned() || PlanTiming.requested(text, s.advice, today)) {
+                if (details.error() != null) {
+                    s.advice = query.forTurn(null, null);
+                    s.recommendations = null;
+                    return finish(session, request, details.error(), List.of(), List.of(), null, tools);
+                }
+                window = PlanTiming.window(details, window);
+                if (window == null) window = new PlanWindow(null, "ANY", null, null);
+            }
+            query = query.forTurn(window, ChatRecommendations.priority(text));
+        }
         advice.rememberPreferences(s, request.message());
         var reply = advice.suggest(session.turn(), CHAT_RULE, owned, s, query, tools, confirmedSpecies);
         ChatRecommendations.rememberAdvice(s, query, reply.choices());
+        var window = query.window();
+        if (window != null && !query.products() && s.recommendations != null && !reply.choices().isEmpty()) {
+            if (window.date() == null || window.date().isBefore(LocalDate.now(ZONE)))
+                return finish(session, request, reply.text() + " Bạn muốn kiểm tra giờ trống ngày nào?",
+                        reply.choices(), List.of(), null, tools, "ADVICE");
+            var choices = previewSlots(s, window, reply.choices(), tools);
+            boolean any = choices.stream().anyMatch(c -> c.availability().earliest() != null);
+            String note = any ? "Giờ trống cho ngày " + window.date().format(DATE)
+                    + " được kiểm tra theo từng phương án. Chọn phương án để xem lại giờ trước khi đặt."
+                    : "Các phương án chưa có giờ phù hợp ngày " + window.date().format(DATE)
+                    + ". Bạn có thể nhắn một buổi hoặc ngày khác.";
+            return finish(session, request, reply.text() + "\n" + note, choices, List.of(), null, tools, "ADVICE");
+        }
         return finish(session, request, reply.text(), reply.choices(), List.of(), null, tools, "ADVICE");
+    }
+
+    private List<Choice> previewSlots(State state, PlanWindow window, List<Choice> cards, List<String> tools) {
+        tools.add("find_available_slots");
+        return cards.stream().map(card -> {
+            var plan = state.recommendations.recommendations().stream()
+                    .filter(o -> o.optionId().equals(card.optionId())).findFirst().orElseThrow(ChatPlan::changed);
+            var options = available(window.date(), plan.serviceIds(), state.petId).stream()
+                    .filter(o -> inPeriod(window.period(), window.minute(), window.untilMinute(),
+                            o.startTime().toLocalTime())).toList();
+            if (options.isEmpty()) return card.withAvailability(new Availability(window.date(), null, null, 0));
+            var first = options.getFirst();
+            int count = (int) options.stream().map(Slot::staffId).distinct().count();
+            return card.withAvailability(new Availability(window.date(), first.startTime(), first.staffName(), count));
+        }).toList();
     }
 
     private Response simpleSlots(Session session, Request request, List<Pet> owned, List<String> tools) {

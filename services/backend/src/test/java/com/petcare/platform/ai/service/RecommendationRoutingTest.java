@@ -40,14 +40,29 @@ class RecommendationRoutingTest {
                 .thenThrow(new IllegalArgumentException("bad weights"))
                 .thenThrow(new DataAccessResourceFailureException("database offline"));
         for (var expected : List.of(COLD_START, COLD_START, INVALID_PROFILE)) {
-            var result = routing.select(customer, pet, LOW_PRICE, true, false);
+            var result = routing.select(customer, pet, null, true, false);
             assertThat(result.rankingMode()).isEqualTo(expected);
-            assertThat(result.priority()).isEqualTo(LOW_PRICE);
+            assertThat(result.priority()).isNull();
             assertThat(result.weights()).isEqualTo(Weights.defaults());
             assertThat(RecommendationRouting.weights(result)).isNull();
         }
         assertThatThrownBy(() -> routing.select(customer, pet, null, false, false))
                 .isInstanceOf(DataAccessResourceFailureException.class);
+    }
+
+    @Test void explicitPriorityNeedsNoLearning() {
+        for (var state : List.of(Optional.<RecommendationPreference>empty(), Optional.of(profile(Weights.defaults(), 0)))) {
+            when(repository.findByCustomerAndPet(customer, pet)).thenReturn(state);
+            for (var criterion : List.of(LOW_PRICE, SHORT_DURATION, FAMILIAR_SERVICE)) {
+                var ranking = routing.select(customer, pet, criterion, true, false);
+                assertThat(ranking.rankingMode()).isEqualTo(EXPLICIT_PRIORITY);
+                assertThat(ranking.profileRevision()).isZero();
+                assertThat(ranking.weights()).isEqualTo(PreferenceCalculator.feedbackVector(List.of(criterion)));
+            }
+            assertThat(routing.select(customer, pet, FAMILIAR_SERVICE, false, false).rankingMode()).isEqualTo(COLD_START);
+        }
+        when(repository.findByCustomerAndPet(customer, pet)).thenThrow(new IllegalArgumentException());
+        assertThat(routing.select(customer, pet, LOW_PRICE, true, false).rankingMode()).isEqualTo(INVALID_PROFILE);
     }
 
     @Test void familiarNeedsHistoryAndNeverWritesTheProfile() {

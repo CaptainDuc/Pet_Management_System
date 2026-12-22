@@ -18,6 +18,21 @@ export function planTracking(choice, choices) {
   return { recommendationId, optionId };
 }
 
+// A preview comes from the studio schedule in Vietnam. Never send it back as a booking.
+export function planAvailability(value) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value.date)) return null;
+  const date = value.date.split('-').reverse().join('/');
+  if (value.staffCount === 0 && !value.earliest)
+    return { title: 'Chưa có giờ phù hợp · ' + date, detail: 'Bạn có thể chọn phương án rồi đổi giờ.' };
+  if (!Number.isInteger(value.staffCount) || value.staffCount < 1 || typeof value.earliest !== 'string' ||
+      !Number.isFinite(Date.parse(value.earliest)) || typeof value.staffName !== 'string' || !value.staffName.trim()) return null;
+  const time = new Date(value.earliest).toLocaleTimeString('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false,
+  });
+  return { title: 'Sớm nhất ' + time + ' · ' + date,
+    detail: value.staffName.trim() + ' · Chưa giữ chỗ' };
+}
+
 export const serviceScopes = [
   ['Chỉ đúng nhu cầu', 'Gợi ý lại, chỉ đúng nhu cầu'],
   ['Xem giá đặt lẻ', 'Gợi ý lại, chỉ đặt lẻ'],

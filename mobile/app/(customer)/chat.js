@@ -10,7 +10,7 @@ import { bookingStatusLabel } from '../../src/petPresentation';
 import { useShopCart } from '../../src/ShopCart';
 import { cartWithRecommendation } from '../../../web/src/utils/shop';
 import { speciesLabel } from '../../src/petSpecies';
-import { canRefine, optionKey, planTracking, priorities, serviceScopes } from '../../../web/src/components/recommendation';
+import { canRefine, optionKey, planAvailability, planTracking, priorities, serviceScopes } from '../../../web/src/components/recommendation';
 import { RecommendationFeedback, useFeedback } from '../../src/RecommendationFeedback';
 import { chatRequest, createExposureTracker } from '../../src/recommendationTracking';
 
@@ -19,10 +19,18 @@ const requestId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 function Plan({ choice, tracking, tracker, children }) {
   const key = tracking?.optionId && optionKey(tracking);
   useEffect(() => () => { if (key) tracker.layout(tracking, null); }, [key, tracker]);
+  const preview = key && planAvailability(choice.availability);
   const reason = key && choice.modelVersion === 'adaptive-v2' && choice.personalizationReason?.trim();
   return <View style={S.card} onLayout={event => { if (key) tracker.layout(tracking, event.nativeEvent.layout); }}>
     <Text accessibilityRole="header" style={S.heading}>{choice.label}</Text>
     {!!choice.detail && <Text style={S.body}>{choice.detail}</Text>}
+    {!!preview && <View style={{ flexDirection: 'row', gap: 8 }}>
+      <Ionicons name="calendar-outline" size={18} color={C.navy} />
+      <View style={{ flex: 1 }}>
+        <Text style={S.label}>{preview.title}</Text>
+        <Text style={S.body}>{preview.detail}</Text>
+      </View>
+    </View>}
     {!!reason && <View style={{ backgroundColor: C.selected, borderRadius: 12, padding: 12, gap: 4 }}>
       <Text style={S.label}>Vì sao gợi ý cho bé?</Text>
       <Text style={S.body}>{reason}</Text>

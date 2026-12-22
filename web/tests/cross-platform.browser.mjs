@@ -72,11 +72,11 @@ async function client(email, mobile=false) {
   }
   return page;
 }
-async function send(page,mobile=false) {
+async function send(page,mobile=false,message=question) {
   current = page;
   const input = mobile ? page.getByLabel('Tin nhắn cho trợ lý AI') : page.locator('.pc-chat textarea');
-  const result = page.waitForResponse(r=>r.url().endsWith('/ai/booking-chat') && r.request().postDataJSON()?.message===question);
-  await input.fill(question);
+  const result = page.waitForResponse(r=>r.url().endsWith('/ai/booking-chat') && r.request().postDataJSON()?.message===message);
+  await input.fill(message);
   if (mobile) await button(page,'Gửi tin nhắn').click();
   else await input.press('Enter');
   const data = (await (await result).json()).data;
@@ -106,8 +106,10 @@ async function learnOnExpoWeb() {
   const events = [];
   expo.on('request',r=>{ if(r.url().endsWith('/events')) events.push(r.postDataJSON()); });
   const visible = response(expo,'/events');
-  const plans = await send(expo,true);
+  const plans = await send(expo,true,question + ', sáng mai');
   const top = plans[0];
+  assert.equal(top.availability.staffCount, 0);
+  await expo.getByText(/Chưa có giờ phù hợp/).first().waitFor();
   assert.equal(top.modelVersion,'adaptive-v2');
   assert.equal(top.label,fresh);
   assert.ok(top.personalizationReason);
