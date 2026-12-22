@@ -241,6 +241,10 @@ class RecommendationTrackingService {
         @Override public String toString() { return "Interaction[type=" + eventType + ", duplicate=" + duplicate + "]"; }
     }
 
+    boolean allowsLearning(UUID customer, UUID recommendation) {
+        return repository.controlsMatch(customer, recommendation);
+    }
+
     /** The caller supplies the authenticated principal's ID for both event methods. */
     @Transactional
     public Interaction recordDisplayed(UUID authenticatedCustomerId, UUID recommendationId, UUID optionId) {
@@ -378,6 +382,14 @@ class RecommendationTrackingService {
                 .put("candidateCount", generation.candidateCount())
                 .put("minPrice", generation.minPrice()).put("minDuration", generation.minDuration())
                 .put("message", generation.message());
+        if (generation.ranking().controlVersion() > 0)
+            snapshot.put("controlVersion", generation.ranking().controlVersion());
+        var selection = generation.identity().input().selection();
+        if (!com.petcare.platform.ai.dto.Recommendation.Selection.DEFAULT.equals(selection)) {
+            snapshot.put("scope", selection.scope().name());
+            var excluded = snapshot.putArray("excludedServiceIds");
+            selection.excludedServiceIds().stream().map(UUID::toString).sorted().forEach(excluded::add);
+        }
         snapshot.set("needs", itemsSnapshot(generation.needs()));
         var plans = snapshot.putArray("recommendations");
         for (var option : options) {

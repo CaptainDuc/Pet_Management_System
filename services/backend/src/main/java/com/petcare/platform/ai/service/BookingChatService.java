@@ -237,6 +237,25 @@ public class BookingChatService {
                 && !triage.looksLikeSymptoms(request.message())
                 && !CareIntentClassifier.asksForTreatment(request.message())) {
             String text = request.message();
+            var matches = owned.stream().filter(p -> names(text,p.getName())).toList();
+            var priorAdvice = s.advice;
+            if (matches.size() == 1 && !matches.getFirst().getId().equals(s.petId) && s.petId != null)
+                priorAdvice = null;
+            if (!CareIntentClassifier.asksRoutineAdvice(text) && ServiceConstraints.applies(text)) {
+                var available = getServices(tools).stream().filter(RecommendationService::bookable).toList();
+                var restrictions = ServiceConstraints.read(text, priorAdvice, available);
+                if (restrictions != null) {
+                    if (restrictions.clarification() != null)
+                        return finish(session, request, restrictions.clarification(), List.of(), List.of(), null, tools);
+                    var scoped = ChatRecommendations.parse(restrictions.text(), priorAdvice, () -> available);
+                    if (scoped == null || scoped.needs().isEmpty())
+                        return finish(session, request, "Bạn ghi rõ dịch vụ muốn làm nhé.", List.of(), List.of(), null, tools);
+                    if (owned.isEmpty()) return profileTurn(session, request, user, owned, tools);
+                    if (matches.size() == 1) s.petId = matches.getFirst().getId();
+                    else if (matches.size() > 1) s.petId = null;
+                    return recommend(session, request, user, owned, tools, restrictions.apply(scoped));
+                }
+            }
             if (!CareIntentClassifier.asksRoutineAdvice(text) && fold(text).matches(".*\\b(tam|mong|tai|long|chan|mat|care|coat|shedding|combo|cao)\\b.*")) {
                 var choices = getServices(tools).stream().filter(RecommendationService::bookable).toList();
                 String clarify = BookingChatSelection.clarification(text, choices);
@@ -255,7 +274,9 @@ public class BookingChatService {
             }
             boolean priorityFollow = s.advice != null && s.advice.services() && ChatRecommendations.priority(text) != null
                     && !fold(text).matches(".*\\b(so sanh|giai thich|vi sao|dat lich|tim gio)\\b.*");
-            boolean interpret = agentEnabled && !priorityFollow && ChatRecommendations.needsReasoning(text);
+            boolean scopedFollow = priorAdvice != null && !Recommendation.Selection.DEFAULT.equals(priorAdvice.selection())
+                    && (ChatRecommendations.budget(text) != null || fold(text).contains("goi y lai"));
+            boolean interpret = agentEnabled && !scopedFollow && !priorityFollow && ChatRecommendations.needsReasoning(text);
             if (agentEnabled && !interpret && !priorityFollow) {
                 var studio = ClinicFaq.studioInfo(text);
                 if (studio.isPresent()) {
@@ -284,10 +305,6 @@ public class BookingChatService {
                 var species = ChatPetProfile.speciesReply(text);
                 if (species != null) return recommend(session, request, user, owned, tools, s.advice, species);
             }
-            var matches = owned.stream().filter(p -> names(text,p.getName())).toList();
-            var priorAdvice = s.advice;
-            if (matches.size() == 1 && !matches.getFirst().getId().equals(s.petId) && s.petId != null)
-                priorAdvice = null;
             var query = interpret ? null : ChatRecommendations.parse(text, priorAdvice, () -> getServices(tools));
             if (query == null && s.advice != null && matches.size() == 1
                     && fold(text).matches("^(?:chon |cho )?(?:be )?" + java.util.regex.Pattern.quote(fold(matches.getFirst().getName())) + "[.!]?$"))

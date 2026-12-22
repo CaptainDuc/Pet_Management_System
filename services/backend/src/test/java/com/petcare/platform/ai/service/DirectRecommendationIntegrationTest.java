@@ -246,10 +246,62 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
         assertThat(data.at("/recommendations/1/score").decimalValue()).isEqualByComparingTo(nextScore);
     }
 
+    @Test void preferenceLifecycleIsPrivateAndRejectsStaleUpdates() {
+        String url = PATH + "/preferences/" + pet;
+        var user = customer.token();
+        var other = newUser("CUSTOMER").token();
+        var pause = Map.of("action","PAUSE","version",0,"feedbackCount",1);
+        assertThat(send(GET, url, null, null).getStatusCode().value()).isEqualTo(401);
+        assertThat(send(GET, url, newUser("STAFF").token(), null).getStatusCode().value()).isEqualTo(403);
+        assertThat(send(GET, url, other, null).getStatusCode().value()).isEqualTo(404);
+        assertThat(send(POST, url, other, pause).getStatusCode().value()).isEqualTo(404);
+        var cold = json(send(GET, url, user, null)).path("data");
+        assertThat(cold.at("/weights/price").asDouble()).isEqualTo(58.33);
+        assertThat(profiles.findByCustomerAndPet(customer.id(), pet)).isEmpty();
+        var first = recommend("learn");
+        event(first, 1, "SELECTED", 200);
+        submit(first, 1, 201, "SHORT_DURATION");
+        var pending = recommend("pending");
+        event(pending, 0, "SELECTED", 200);
+        var paused = json(send(POST, url, user, pause)).path("data");
+        assertThat(paused.path("paused").asBoolean()).isTrue();
+        assertThat(paused.at("/history/0/after/duration").asDouble()).isEqualTo(32.50);
+        assertThat(send(POST, url, user, pause).getStatusCode().value()).isEqualTo(409);
+        var pausedOffer = recommend("paused");
+        assertThat(pausedOffer.path("rankingMode").asText()).isEqualTo("FEATURE_DISABLED");
+        assertThat(event(pausedOffer, 0, "SELECTED", 200).path("feedbackEligible").asBoolean()).isFalse();
+        submit(pending, 0, 422, "LOW_PRICE");
+        var resume = Map.of("action","RESUME","version",1,"feedbackCount",1);
+        assertThat(send(POST, url, user, resume).getStatusCode().value()).isEqualTo(200);
+        var active = recommend("resumed");
+        assertThat(active.path("rankingMode").asText()).isEqualTo("ADAPTIVE");
+        submit(pending, 0, 422, "LOW_PRICE");
+        var reset = Map.of("action","RESET","version",2,"feedbackCount",1);
+        var defaults = json(send(POST, url, user, reset)).path("data");
+        assertThat(defaults.path("weights")).isEqualTo(cold.path("weights"));
+        assertThat(defaults.path("resetRevision").asLong()).isEqualTo(1);
+        assertThat(defaults.path("history")).hasSize(1);
+        assertThat(event(active, 0, "SELECTED", 200).path("feedbackEligible").asBoolean()).isFalse();
+        submit(active, 0, 422, "LOW_PRICE");
+        submit(first, 1, 200, "SHORT_DURATION");
+        var fresh = recommend("after-reset");
+        assertThat(fresh.path("rankingMode").asText()).isEqualTo("COLD_START");
+        event(fresh, 0, "SELECTED", 200);
+        var learned = submit(fresh, 0, 201, "LOW_PRICE");
+        assertThat(learned.path("feedbackCount").asLong()).isEqualTo(2);
+        assertThat(learned.at("/learningSummary/price/beforePercent").asDouble()).isEqualTo(58.33);
+        var page = json(send(GET, url + "?before=2", user, null)).path("data");
+        assertThat(page.path("history")).hasSize(1);
+        assertThat(page.at("/history/0/revision").asLong()).isEqualTo(1);
+        jdbc.update("update pets set is_active=false where id=?",pet);
+        assertThat(send(GET, url, user, null).getStatusCode().value()).isEqualTo(404);
+        assertThat(send(POST, url, user, pause).getStatusCode().value()).isEqualTo(404);
+    }
+
     @Test void realFeedbackReversesRankAndRetriesDoNotLearnAgain() {
         assertThat(AopUtils.isAopProxy(tracking) && AopUtils.isAopProxy(feedback)).isTrue();
         assertThat(manager).isInstanceOf(JpaTransactionManager.class);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("47");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("49");
         assertThat(profiles.findByCustomerAndPet(customer.id(), pet)).isEmpty();
         var first = recommend("one");
         verifyRank(first, "COLD_START", "knowledge-based-v1", a, "82.50", "80");

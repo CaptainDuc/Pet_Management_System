@@ -16,7 +16,7 @@ class RecommendationJson implements WebMvcConfigurer {
     public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
         for (var converter : converters) {
             if (converter instanceof MappingJackson2HttpMessageConverter jackson) {
-                // Only the three service request bodies use this mapper. Products and Chat keep their own contract.
+                // Only recommendation request bodies use this mapper. Products and Chat keep their own contract.
                 var strict = jackson.getObjectMapper().copy()
                         .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
                         .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES,

@@ -108,7 +108,10 @@ public class RecommendationExplanationService {
 
     static String basis(Ranking ranking) {
         return switch (ranking.rankingMode()) {
-            case COLD_START, FEATURE_DISABLED -> "PetCare dùng tiêu chí mặc định để đánh giá chi phí, thời lượng và mức độ quen thuộc của dịch vụ.";
+            case FEATURE_DISABLED -> ranking.controlVersion() > 0
+                    ? "Lúc gợi ý, bạn đã tạm dừng cá nhân hóa. PetCare dùng mức mặc định và bỏ qua lịch sử dịch vụ."
+                    : "PetCare dùng tiêu chí mặc định để so sánh các phương án.";
+            case COLD_START -> "PetCare dùng tiêu chí mặc định để đánh giá chi phí, thời lượng và mức độ quen thuộc của dịch vụ.";
             case INVALID_PROFILE -> "Lần này, PetCare dùng tiêu chí mặc định để đánh giá các phương án phù hợp với yêu cầu.";
             case ADAPTIVE -> ranking.profileRevision() > 0
                     ? "PetCare đã điều chỉnh mức ảnh hưởng của từng tiêu chí theo phản hồi trước đây cho bé."

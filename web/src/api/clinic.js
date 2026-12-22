@@ -88,6 +88,14 @@ export const clinicApi = {
   changeShopOrder: (id, action, token) => request(`/shop/orders/${id}/${action}`, { method: 'POST', token }),
   saveShopItem: (type, body, token) => request(`/shop/${type}${body.id ? '/' + body.id : ''}`,
     { method: body.id ? 'PUT' : 'POST', body, token }),
+  studyStatus: (token, signal) => request('/ai/recommendations/study', { token, signal }),
+  submitStudy: (token, body, signal) => request('/ai/recommendations/study', { token, method: 'POST', body, signal }),
+  withdrawStudy: (token, signal) => request('/ai/recommendations/study', { token, method: 'DELETE', signal }),
+  studySummary: (token, signal) => request('/ai/recommendations/study/summary', { token, signal }),
+  petPreferences: (token, petId, before, signal) =>
+    request('/ai/recommendations/preferences/' + petId + query({ before }), { token, signal }),
+  updatePetPreferences: (token, petId, body, signal) =>
+    request('/ai/recommendations/preferences/' + petId, { token, method: 'POST', body, signal }),
   recommendProducts: (body, token) => request('/ai/recommendations/products', { method: 'POST', body, token }),
   recommendationOptions: token => request('/ai/recommendations/options', { token }),
   recommendServices: (token, body) => request('/ai/recommendations', { token, method: 'POST', body }),

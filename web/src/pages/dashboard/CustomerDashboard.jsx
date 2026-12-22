@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PawPrint, Plus, CalendarDays, ArrowRight, ArrowUpRight, Clock3, Phone, AlertCircle, Check, Pencil, RefreshCw, MessageSquare, HeartPulse, Headphones, Scissors } from 'lucide-react';
+import PetPreferences from '../../components/PetPreferences';
+import { SlidersHorizontal, PawPrint, Plus, CalendarDays, ArrowRight, ArrowUpRight, Clock3, Phone, AlertCircle, Check, Pencil, RefreshCw, MessageSquare, HeartPulse, Headphones, Scissors } from 'lucide-react';
 import { studioPhone, studioPhoneUrl } from '../../utils/studioContact';
 import { clinicApi } from '../../api/clinic';
 import BookingReview from '../../components/BookingReview';
@@ -27,6 +28,7 @@ function Status({ booking }) {
 }
 
 export default function CustomerDashboard({ user, token, activeTab, setActiveTab, onDataChange, target }) {
+  const [preferencesPet, setPreferencesPet] = useState(null);
   const [pets, setPets] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [services, setServices] = useState([]);
@@ -264,7 +266,9 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
         <div className="pc-pet-details"><span><small>Ngày sinh</small>{pet.dateOfBirth ? new Date(pet.dateOfBirth + 'T00:00:00').toLocaleDateString('vi-VN') : 'Chưa cập nhật'}</span><span><small>Cân nặng</small>{pet.weight != null ? `${Number(pet.weight)} kg` : 'Chưa cập nhật'}</span></div>
         {activeTab === 'pets' && pet.notes && <p className="pc-pet-note">{pet.notes}</p>}
         <div className="pc-pet-actions"><button type="button" className="pc-health-link" onClick={() => openHealth(pet.id)}><HeartPulse size={16} />Lịch sử chăm sóc</button><button type="button" className="pc-button pc-button--small" onClick={() => book(pet.id)}><CalendarDays />Đặt lịch</button></div>
-        {activeTab === 'pets' && <div className="pc-pet-actions-secondary"><button type="button" className="pc-text-button" onClick={() => editPet(pet)}><Pencil size={14} />Sửa hồ sơ</button></div>}
+        {activeTab === 'pets' && <div className="pc-pet-actions-secondary">
+          <button type="button" className="pc-text-button" onClick={() => setPreferencesPet(pet)}><SlidersHorizontal size={14} />Sở thích gợi ý</button>
+          <button type="button" className="pc-text-button" onClick={() => editPet(pet)}><Pencil size={14} />Sửa hồ sơ</button></div>}
       </div>
     </article>;
   }
@@ -366,7 +370,9 @@ export default function CustomerDashboard({ user, token, activeTab, setActiveTab
           <div className="pc-form-actions"><button type="button" className="pc-button pc-button--line" onClick={() => setDetailBooking(null)}>Đóng</button></div>
         </div>}
       </Modal>
-      <Modal isOpen={Boolean(petEditor) && !confirmPetDelete} onClose={savingPet || deletingPet || preparingPhoto ? undefined : () => { setPetEditor(null); setConfirmPetDelete(false); }} title={petEditor?.id ? `Hồ sơ của ${petEditor.name}` : petEditor?.bookingAfterSave ? 'Thêm thú cưng để đặt lịch' : 'Thêm một người bạn nhỏ'} size="lg" className="pc-light pc-dialog pc-workspace-dialog">
+      {preferencesPet && activeTab === 'pets' && pets.some(pet => pet.id === preferencesPet.id) &&
+      <PetPreferences key={user.id + preferencesPet.id} pet={preferencesPet} token={token} onClose={() => setPreferencesPet(null)} />}
+    <Modal isOpen={Boolean(petEditor) && !confirmPetDelete} onClose={savingPet || deletingPet || preparingPhoto ? undefined : () => { setPetEditor(null); setConfirmPetDelete(false); }} title={petEditor?.id ? `Hồ sơ của ${petEditor.name}` : petEditor?.bookingAfterSave ? 'Thêm thú cưng để đặt lịch' : 'Thêm một người bạn nhỏ'} size="lg" className="pc-light pc-dialog pc-workspace-dialog">
       <form className="pc-form" onSubmit={savePet}>
         {petError && <div className="pc-notice" role="alert">{petError}</div>}
         <label className="pc-field">Tên của bé<input name="petName" required maxLength={100} value={petDraft.name} placeholder="Ví dụ: Bông, Milo..." onChange={event => setPetDraft({ ...petDraft, name: event.target.value })} /></label>

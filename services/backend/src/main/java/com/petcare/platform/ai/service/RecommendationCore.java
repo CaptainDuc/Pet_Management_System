@@ -36,12 +36,15 @@ class RecommendationCore {
     Generation generate(Prepared prepared) {
         var input = prepared.identity.input();
         var ranking = prepared.ranking;
-        var payload = new EngineRequest(input.serviceIds(), prepared.catalog.services(), prepared.catalog.history(),
+        boolean paused = ranking.rankingMode() == FEATURE_DISABLED && ranking.controlVersion() > 0;
+        var history = paused ? java.util.Set.<java.util.UUID>of() : prepared.catalog.history();
+        var payload = new EngineRequest(input.serviceIds(), prepared.catalog.services(), history,
                 input.budget(), input.maxDurationMinutes(), ranking.modelVersion().dbValue(), true,
                 RecommendationRouting.weights(ranking));
         var result = engine.recommend(payload);
         var plans = RecommendationValidator.validate(payload, ranking.weights(), result);
         String message = result.message();
+        if (paused) message += " Đang tạm dừng cá nhân hóa gợi ý dịch vụ cho bé.";
         if (ranking.rankingMode() == ADAPTIVE && ranking.priority() == FAMILIAR_SERVICE)
             message += " Bé chưa có lịch sử sử dụng dịch vụ. Gợi ý này dùng sở thích đã học.";
         return new Generation(prepared.identity, ranking, prepared.catalog.needs(), result.baselinePrice(),

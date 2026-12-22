@@ -252,7 +252,53 @@ async function run() {
     return data;
   };
   await page.locator('.pc-chat [role=log][aria-busy=false] p').first().waitFor();
-  if (explain) return explainOffers(page,send);
+  if (explain) {
+    await explainOffers(page,send);
+    await button(page,'Khảo sát').click();
+    const study=page.getByRole('dialog');
+    await study.getByRole('checkbox').check();
+    await button(study,'Bắt đầu khảo sát').click();
+    let explained = 0;
+    for (const step of [1,2]) {
+      await study.getByText('Tình huống '+step+' / 2').waitFor();
+      await page.setViewportSize({width: step === 1 ? 360 : 1440, height:800});
+      explained += await study.locator('.pc-difference').count();
+      assert.equal(await study.evaluate(el=>el.scrollWidth <= el.clientWidth+1),true);
+      await page.screenshot({path:'../services/backend/target/study-'+step+'.png'});
+      for(const [name,value] of Object.entries({choice:2,reason:'UNSURE',clarity:3,satisfaction:4}))
+        await study.locator('input[name="'+name+'"][value="'+value+'"]').check();
+      await button(study,step===1?'Tiếp theo':'Gửi khảo sát').click();
+    }
+    assert.equal(explained,1);
+    await button(study,'Rút câu trả lời').click();
+    await button(study,'Xác nhận xóa').click();
+    await button(study,'Bắt đầu khảo sát').waitFor();
+    await page.keyboard.press('Escape');
+    await page.goto(url+'?tab=pets');
+    await button(page,'Sở thích gợi ý').first().click();
+    const prefs=page.getByRole('dialog');
+    await prefs.getByText(/dựa trên 3 phản hồi/).waitFor();
+    await prefs.locator('summary').first().click();
+    assert.equal(await prefs.locator('details').count(),3);
+    for(const width of [1440,360]){
+      await page.setViewportSize({width,height:800});
+      assert.equal(await prefs.evaluate(el=>el.scrollWidth <= el.clientWidth+1),true);
+      await page.screenshot({path:'../services/backend/target/preferences-'+width+'.png'});
+    }
+    await button(prefs,'Tạm dừng cá nhân hóa').click();
+    await button(prefs,'Tiếp tục cá nhân hóa').click();
+    await prefs.getByText(/dựa trên 3 phản hồi/).waitFor();
+    await button(prefs,'Đặt lại sở thích').click();
+    await button(prefs,'Giữ sở thích').click();
+    await button(prefs,'Đặt lại sở thích').click();
+    await button(prefs,'Xác nhận đặt lại').click();
+    await prefs.getByText('Đã đặt lại sở thích.').waitFor();
+    await prefs.getByText('58,33%',{exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    await prefs.waitFor({state:'hidden'});
+    assert.deepEqual(errors,[]);
+    return;
+  }
   const cold=await send(question);
   assert.equal(cold.choices[0]?.modelVersion,'knowledge-based-v1');
   const selected=cold.choices.find(c=>c.label===fresh);

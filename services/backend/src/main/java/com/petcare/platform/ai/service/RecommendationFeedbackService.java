@@ -85,6 +85,8 @@ class RecommendationFeedbackService {
 
         var petId = request.petId();
         var profile = preferences.getOrCreateForUpdate(authenticatedCustomerId, petId);
+        if (profile.paused() || profile.controlVersion() != request.ranking().controlVersion())
+            throw new FeedbackException(FEEDBACK_NOT_ELIGIBLE);
         var after = PreferenceCalculator.update(profile.weights(), canonical, DEFAULT_ALPHA);
         // Acceptance time is sampled again after any wait for profile initialization or its row lock.
         var acceptedAt = checkWindow(exposure.selectedAt());

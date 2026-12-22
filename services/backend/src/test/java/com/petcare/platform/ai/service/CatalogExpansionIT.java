@@ -126,6 +126,45 @@ class CatalogExpansionIT extends IntegrationTestBase {
         assertThat(send(POST,API,other.token(),payload).getStatusCode().value()).isEqualTo(404);
     }
 
+    @Test @Order(8) void filteredOptionsAndNegation() throws Exception {
+        seed();
+        var user = newUser("CUSTOMER");
+        var pet = createPet(user.token());
+        var needs = List.of(catalogId(1), catalogId(9));
+        var payload = new HashMap<String,Object>(Map.of("petId", pet, "serviceIds", needs, "budget", 400000,
+                "maxDurationMinutes", 120, "requestId", "scope-check", "selection", Map.of("scope", "EXACT")));
+        var response = send(POST, API, user.token(), payload);
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
+        var plans = json(response).at("/data/recommendations");
+        assertThat(plans).hasSize(1);
+        assertThat(plans.at("/0/totalPrice").intValue()).isEqualTo(250000);
+        assertThat(plans.at("/0/extraServices").size()).isZero();
+        payload.remove("selection");
+        assertThat(send(POST, API, user.token(), payload).getStatusCode().value()).isEqualTo(409);
+        payload.put("selection", Map.of("excludedServiceIds", List.of(catalogId(4))));
+        payload.put("requestId","exclude-nails");
+        var options = json(send(POST, API, user.token(), payload)).at("/data/recommendations");
+        assertThat(options.size()).isPositive();
+        assertThat(options.toString()).doesNotContain("móng");
+        var url = "/api/v1/ai/booking-chat";
+        var message = send(POST, url, user.token(), Map.of("requestId", "negation", "action", "MESSAGE",
+                "message", "Tắm và vệ sinh tai, không cắt lông, 400k, tối đa 120 phút"));
+        var reply = json(message).path("data");
+        assertThat(reply.path("choices").size()).as(message.getBody()).isPositive();
+        assertThat(reply.at("/choices/0/action").asText()).as(message.getBody()).isEqualTo("PLAN");
+        assertThat(reply.path("choices").toString()).doesNotContain("Cắt tỉa tạo kiểu");
+        assertThat(reply.path("answer").asText()).contains("Đặt lẻ đúng nhu cầu");
+        for (var text : List.of("Gợi ý lại, chỉ đúng nhu cầu", "Gợi ý lại, chỉ đặt lẻ", "Gợi ý lại, xem cả combo")) {
+            var next = send(POST, url, user.token(), Map.of("requestId", UUID.randomUUID(), "action", "MESSAGE",
+                    "conversationId", reply.path("conversationId").asText(), "revision", reply.path("revision").asLong(),
+                    "message", text));
+            reply = json(next).path("data");
+            assertThat(reply.at("/choices/0/action").asText()).as(next.getBody()).isEqualTo("PLAN");
+            assertThat(reply.path("choices").toString()).doesNotContain("Cắt tỉa tạo kiểu");
+            if (!text.contains("combo")) assertThat(reply.path("choices").size()).isOne();
+        }
+    }
+
     @Test @Order(5) void chatPreservesTheRequestedScope() throws Exception {
         seed();
         var user = newUser("CUSTOMER");

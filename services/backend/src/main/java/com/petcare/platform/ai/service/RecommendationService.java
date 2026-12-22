@@ -61,9 +61,22 @@ public class RecommendationService {
             return item(service);
         }).sorted(Comparator.comparing(Item::id)).toList();
         CatalogService.validateSelection(request.serviceIds().stream().map(catalog::get).toList());
+        var selection = request.selection();
+        var excluded = selection.excludedServiceIds();
+        if (!catalog.keySet().containsAll(excluded))
+            throw new BusinessException("Dịch vụ cần loại trừ đã thay đổi. Bạn chọn lại nhé.");
+        for (var id : request.serviceIds())
+            if (!Collections.disjoint(CareService.expandCoverage(Set.of(id)), excluded))
+                throw new BusinessException("Một dịch vụ vừa được yêu cầu vừa bị loại trừ. Bạn kiểm tra lại nhé.");
         var previous = petService.careHistory(userId, request.petId()).stream()
                 .map(PetService.CareVisit::serviceId).collect(Collectors.toSet());
-        var features = catalog.values().stream().sorted(Comparator.comparing(CareService::getId))
+        // Keep the individual services for coverage and history. The engine only adds combos to the requested singles.
+        var features = catalog.values().stream().filter(service -> {
+            if (service.getIncludedServiceIds().isEmpty()) return true;
+            if (selection.scope() == Scope.SINGLES || excluded.contains(service.getId())
+                    || !Collections.disjoint(excluded, service.coveredServiceIds())) return false;
+            return selection.scope() != Scope.EXACT || request.serviceIds().containsAll(service.performedComponents());
+        }).sorted(Comparator.comparing(CareService::getId))
                 .map(s -> {
                     var coverage = s.coveredServiceIds();
                     coverage.addAll(CareService.expandCoverage(Set.of(s.getId())));

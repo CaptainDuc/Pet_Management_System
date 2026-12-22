@@ -8,7 +8,13 @@ import java.util.UUID;
 import static java.util.Objects.requireNonNull;
 
 public record RecommendationPreference(UUID customerId, UUID petId, Weights weights,
-                                       long feedbackCount, Instant createdAt, Instant updatedAt) {
+                                       long feedbackCount, Instant createdAt, Instant updatedAt,
+                                       boolean paused, long resetRevision, long controlVersion) {
+    public RecommendationPreference(UUID customerId, UUID petId, Weights weights, long feedbackCount,
+                                    Instant createdAt, Instant updatedAt) {
+        this(customerId, petId, weights, feedbackCount, createdAt, updatedAt, false, 0, 0);
+    }
+
     public RecommendationPreference {
         requireNonNull(customerId, "customerId");
         requireNonNull(petId, "petId");

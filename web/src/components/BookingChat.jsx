@@ -6,7 +6,7 @@ import useRecommendationExposure from './useRecommendationExposure';
 import { canRefine, planTracking } from './recommendation';
 import RecommendationExplanation from './RecommendationExplanation';
 import ChatSources from './ChatSources';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CalendarDays, Columns2, Send, SquarePen } from 'lucide-react';
 import { clinicApi } from '../api/clinic';
 import { Modal } from '../design-system/components';
@@ -15,6 +15,7 @@ import VietQrPaymentModal from './VietQrPaymentModal';
 import { canPayBooking } from '../pages/dashboard/bookingPayment';
 import { speciesLabel } from '../utils/petSpecies';
 
+const RecommendationStudy = lazy(() => import('./RecommendationStudy'));
 const date = value => new Date(value).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
 const requestId = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
@@ -27,6 +28,7 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
   const [notice, setNotice] = useState('');
   const [resetOpen, setResetOpen] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [study, setStudy] = useState(false);
   const [inspection, setInspection] = useState(null);
   const current = useRef(null);
   const pending = useRef(false);
@@ -38,7 +40,7 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
   const feedback = useRecommendationFeedback(user.id, token);
   const plans = useRef(null);
   const showChoices = !busy && !failure && !!reply?.choices?.length;
-  useRecommendationExposure(pane, reply?.choices, showChoices && !paying && !resetOpen && !inspection, token, user.id);
+  useRecommendationExposure(pane, reply?.choices, showChoices && !paying && !resetOpen && !inspection && !study, token, user.id);
 
   async function addProducts(choice) {
     if (adding) return;
@@ -149,7 +151,7 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
     if (!container) return;
     const list = plans.current;
     if (list && !notice && list.offsetHeight > container.clientHeight - 32) {
-      container.scrollTop += list.getBoundingClientRect().top - container.getBoundingClientRect().top - 12;
+      container.scrollTop += list.getBoundingClientRect().top - container.getBoundingClientRect().top - 4;
     } else {
       container.scrollTop = container.scrollHeight;
       if (reply?.feedbackPrompt && !busy && !failure) {
@@ -178,10 +180,17 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
   return <section className="pc-panel pc-chat space-y-4" aria-label="Trợ lý PetCare">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="pc-section-title">Trợ lý PetCare</h2>
+      <div className="pc-chat-tools">
+      <button type="button" className="pc-text-button" disabled={busy} onClick={() => setStudy(true)}
+        aria-haspopup="dialog">Khảo sát</button>
       <button type="button" className="pc-button pc-button--line pc-chat-reset" disabled={busy} onClick={() => setResetOpen(true)}>
         <SquarePen aria-hidden="true" /><span>Trò chuyện mới</span>
       </button>
+      </div>
     </div>
+    {study && <Suspense fallback={<p role="status">Đang mở khảo sát…</p>}>
+      <RecommendationStudy token={token} onClose={() => setStudy(false)} />
+    </Suspense>}
     <div ref={pane} role="log" tabIndex={0} aria-label="Tin nhắn" className="space-y-4 overflow-y-auto rounded-xl bg-[var(--color-bg-secondary)] p-4"
       aria-busy={busy}>
       {(pendingText ? [...messages, { role: 'user', text: pendingText }] : messages).map((message, index) => {

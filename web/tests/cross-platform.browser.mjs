@@ -201,6 +201,16 @@ async function catalogAndAdmin(expo) {
   await expo.getByRole('checkbox',{name:/Tắm khử mùi/}).click();
   await expo.getByText(/Trùng công việc với/).scrollIntoViewIfNeeded();
   await shot(expo,'07-expo-web-conflict');
+  await expo.getByText('Thú cưng',{exact:true}).and(expo.locator(':not([inert] *)')).last().click();
+  await expo.getByRole('button',{name:/Xem hồ sơ của bé/}).first().click();
+  await expo.getByRole('button',{name:/Sở thích gợi ý/}).click();
+  const prefs = expo.getByText(/Mức ảnh hưởng hiện tại dựa trên 3 phản hồi/);
+  await prefs.scrollIntoViewIfNeeded();
+  await expo.getByText('Giá cả · 61,53%',{exact:true}).waitFor();
+  await shot(expo,'09-expo-preferences');
+  await button(expo,'Tạm dừng cá nhân hóa').click();
+  await button(expo,'Tiếp tục cá nhân hóa').click();
+  await prefs.waitFor();
   await button(expo,'Hồ sơ cá nhân').and(expo.locator(':not([inert] *)')).click();
   await button(expo,'Đăng xuất').click();
   await expo.getByLabel('Email',{exact:true}).fill(process.env.CATALOG_SECOND);

@@ -42,6 +42,7 @@ public class RecommendationInteractions {
             if (body.eventType() == EventType.SELECTED) {
                 eligible = properties.adaptiveEnabled() && interaction.rankingAllowsFeedback()
                         && interaction.feedbackWindowOpen(clock.instant())
+                        && tracking.allowsLearning(customer, recommendation)
                         && feedback.findByRecommendationId(customer, recommendation).isEmpty();
             }
             return new EventResponse(interaction.recommendationId(), interaction.optionId(), body.eventType(),

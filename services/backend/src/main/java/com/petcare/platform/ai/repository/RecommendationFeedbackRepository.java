@@ -36,6 +36,15 @@ public class RecommendationFeedbackRepository {
                 """).params(customerId, recommendationId).query(RecommendationFeedbackRepository::feedbackRow).optional();
     }
 
+    public List<RecommendationFeedback> history(UUID customer, UUID pet, long beforeRevision, int limit) {
+        return db.sql("""
+                SELECT * FROM recommendation_feedback
+                WHERE customer_id = ? AND pet_id = ? AND profile_revision < ?
+                ORDER BY profile_revision DESC LIMIT ?
+                """).params(customer, pet, beforeRevision, limit)
+                .query(RecommendationFeedbackRepository::feedbackRow).list();
+    }
+
     /** The caller advances the locked profile only for a new row, in this same transaction. */
     @Transactional(propagation = Propagation.MANDATORY)
     public InsertResult insertIfAbsent(RecommendationFeedback feedback) {

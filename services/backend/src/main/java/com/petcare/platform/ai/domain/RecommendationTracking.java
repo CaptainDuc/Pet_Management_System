@@ -69,7 +69,11 @@ public final class RecommendationTracking {
     }
 
     public record Ranking(ModelVersion modelVersion, RankingMode rankingMode, Criterion priority,
-                          Weights weights, long profileRevision) {
+                          Weights weights, long profileRevision, long controlVersion) {
+        public Ranking(ModelVersion version, RankingMode mode, Criterion priority, Weights weights, long revision) {
+            this(version, mode, priority, weights, revision, 0);
+        }
+
         public Ranking {
             requireNonNull(modelVersion, "modelVersion");
             requireNonNull(rankingMode, "rankingMode");

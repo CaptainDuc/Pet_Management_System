@@ -477,6 +477,16 @@ test('Feedback 400 permits correction, 401 refresh preserves request, 409/410/42
   assert.equal(await toggle(page).count(), 0);
 });
 
+test('Filters send explicit chat messages and leave the original offer unselected', async t => {
+  const { page, calls } = await fixture(t, offer, async (route, path, body) => {
+    if (path === chat && body?.action === 'MESSAGE') { await ok(route, offer); return true; }
+  });
+  await button(page, 'Lọc dịch vụ').click();
+  await button(page, 'Chỉ đúng nhu cầu').click();
+  await waitFor(() => calls.some(call => call.body?.message === 'Gợi ý lại, chỉ đúng nhu cầu'));
+  assert.equal(calls.some(call => call.body?.action === 'PLAN'), false);
+});
+
 test('Real scroll root, tall cards, simulated hidden tab, StrictMode and cleanup when leaving chat', async t => {
   const tall = { ...card, rank: 2, label: 'Gói chăm sóc cho bé ' + 'mượt'.repeat(28),
     detail: 'Các bước đã gồm trong dịch vụ.\n'.repeat(45) };
@@ -644,4 +654,64 @@ test('Expired conversation and unavailable or disabled feedback never replay sta
   await button(pendingPage, 'Gửi phản hồi').click();
   await pendingPage.getByText(/tạm ngừng/).waitFor();
   assert.equal(await toggle(pendingPage).count(), 0);
+});
+
+test('Study consent, cancellation and both counterbalanced tasks', async t => {
+  let arm = 0;
+  const { page, calls } = await fixture(t, base, async (route, path, body) => {
+    if (path !== '/ai/recommendations/study') return false;
+    await ok(route, { protocol: 1, arm, submitted: !!body });
+    return true;
+  });
+  const dialog = page.getByRole('dialog');
+  await button(page, 'Khảo sát').click();
+  await button(dialog, 'Bắt đầu khảo sát').click();
+  assert.equal(await dialog.getByRole('checkbox').count(), 1);
+  await page.keyboard.press('Escape');
+  assert.equal(calls.filter(c => c.method === 'POST').length, 0);
+  for (arm = 0; arm < 4; arm++) {
+    await button(page, 'Khảo sát').click();
+    await dialog.getByRole('checkbox').check();
+    await button(dialog, 'Bắt đầu khảo sát').click();
+    for (const i of [0, 1]) {
+      const price = arm % 2 === i;
+      await dialog.getByText(price ? '200.000 ₫' : '340.000 ₫', { exact:true }).waitFor();
+      assert.equal(await dialog.locator('.pc-difference').count(), Number(price === (arm < 2)));
+      for (const [name,value] of Object.entries({choice:0,reason:price?'PRICE':'TIME',clarity:4,satisfaction:3}))
+        await dialog.locator('input[name="'+name+'"][value="'+value+'"]').check();
+      await button(dialog, i ? 'Gửi khảo sát' : 'Tiếp theo').click();
+    }
+    await button(dialog, 'Đóng khảo sát').click();
+    const post = calls.filter(c => c.method === 'POST').at(-1);
+    assert.equal(post.body.price.reason, 'PRICE');
+    assert.equal(post.body.time.reason, 'TIME');
+    assert.equal(post.body.consent, true);
+    assert.equal(post.body.arm, arm);
+  }
+});
+
+test('Owner sees aggregate survey responses on demand including the empty state', async t => {
+  const account = { ...user, role: 'OWNER', roles:['OWNER'] };
+  let requested = 0;
+  const { page } = await open(t, { user:account, accessToken:'fixture' }, async (route,path) => {
+    if (path === '/users/me') return ok(route, account);
+    if (path === '/analytics/dashboard') return ok(route, { month:'2026-12', totalRevenue:0, paidBookings:0, totalBookings:0,
+      completedBookings:0, services:[], ratings:{count:0} });
+    if (path === '/ai/recommendations/study/summary') {
+      return ok(route, requested++ === 0 ? [] : [false,true].map(explained => ({
+        explained, participants:20, priceCases:explained ? 9 : 11, explainedFirst:12, understoodPercent:50, firstChoicePercent:65, declinedPercent:5,
+        clarity:4, satisfaction:3.5,
+      })));
+    }
+    return ok(route, []);
+  });
+  await page.goto(server.resolvedUrls.local[0]+'dashboard?tab=analytics');
+  await button(page,'Xem kết quả khảo sát').click();
+  await page.getByText('Chưa có khách hoàn thành khảo sát.').waitFor();
+  await button(page,'Tải lại khảo sát').click();
+  await page.getByText(/20 tài khoản/).waitFor();
+  assert.equal(await page.getByRole('cell',{name:'3,5 / 5'}).count(),2);
+  await page.getByText(/9 khách xem giải thích.+11 khách xem giải thích.+12 khách xem/).scrollIntoViewIfNeeded();
+  assert.doesNotMatch(await page.locator('body').innerText(), /NaN|undefined/);
+  await page.screenshot({path:'../services/backend/target/study-owner.png'});
 });

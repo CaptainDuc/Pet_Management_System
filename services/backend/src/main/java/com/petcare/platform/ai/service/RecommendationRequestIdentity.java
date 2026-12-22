@@ -28,7 +28,8 @@ final class RecommendationRequestIdentity {
 
     enum Decision { NEW, RETRY, CONFLICT }
 
-    record Input(UUID petId, List<UUID> serviceIds, BigDecimal budget, int maxDurationMinutes, Criterion priority) {
+    record Input(UUID petId, List<UUID> serviceIds, BigDecimal budget, int maxDurationMinutes, Criterion priority,
+                 Recommendation.Selection selection) {
         Input {
             requireNonNull(petId, "petId");
             requireNonNull(serviceIds, "serviceIds");
@@ -62,6 +63,11 @@ final class RecommendationRequestIdentity {
             json.put("budget", budget == null ? null : budget.toPlainString());
             json.put("maxDurationMinutes", maxDurationMinutes);
             json.put("priority", priority == null ? null : priority.name());
+            if (!Recommendation.Selection.DEFAULT.equals(selection)) {
+                json.put("scope", selection.scope().name());
+                var excluded = json.putArray("excludedServiceIds");
+                selection.excludedServiceIds().stream().map(UUID::toString).sorted().forEach(excluded::add);
+            }
             return json.toString();
         }
 
@@ -104,7 +110,7 @@ final class RecommendationRequestIdentity {
     static RecommendationRequestIdentity direct(UUID authenticatedCustomerId, String requestId,
                                                 Recommendation.Request request, Criterion priority) {
         int minutes = request.maxDurationMinutes() == null ? MAX_MINUTES : request.maxDurationMinutes();
-        var input = new Input(request.petId(), request.serviceIds(), request.budget(), minutes, priority);
+        var input = new Input(request.petId(), request.serviceIds(), request.budget(), minutes, priority, request.selection());
         return new RecommendationRequestIdentity(authenticatedCustomerId, null, directKey(requestId), 0, Source.DIRECT, input, false);
     }
 
@@ -118,7 +124,7 @@ final class RecommendationRequestIdentity {
                 .add(conversation.toString()).add(turnId).add(source.name());
         var key = source.name() + ":" + HexFormat.of().formatHex(sha256(scope.toString()));
         var input = new Input(request.petId(), request.serviceIds(), request.budget(),
-                request.maxDurationMinutes() == null ? MAX_MINUTES : request.maxDurationMinutes(), request.priority());
+                request.maxDurationMinutes() == null ? MAX_MINUTES : request.maxDurationMinutes(), request.priority(), request.selection());
         return new RecommendationRequestIdentity(customer, conversation, key, callNo, source, input, mixed);
     }
 

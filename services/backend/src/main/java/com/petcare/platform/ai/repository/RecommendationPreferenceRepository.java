@@ -17,7 +17,7 @@ import java.util.UUID;
 @Repository
 public class RecommendationPreferenceRepository {
     private static final String PROFILE = """
-            SELECT customer_id, pet_id, w_price, w_duration, w_history, feedback_count, created_at, updated_at
+            SELECT customer_id, pet_id, w_price, w_duration, w_history, feedback_count, created_at, updated_at, paused, reset_revision, control_version
             FROM recommendation_preferences WHERE customer_id = ? AND pet_id = ?
             """;
 
@@ -74,11 +74,27 @@ public class RecommendationPreferenceRepository {
                         "Missing or stale preference, or mismatched feedback revision or weights"));
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public RecommendationPreference changeControls(RecommendationPreference locked, boolean paused, boolean reset) {
+        var weights = reset ? Weights.defaults() : locked.weights();
+        return db.sql("""
+                UPDATE recommendation_preferences
+                SET paused = ?, reset_revision = ?, w_price = ?, w_duration = ?, w_history = ?,
+                    control_version = control_version + 1, updated_at = clock_timestamp()
+                WHERE customer_id = ? AND pet_id = ? AND control_version = ? AND feedback_count = ?
+                RETURNING *
+                """).params(paused, reset ? locked.feedbackCount() : locked.resetRevision(),
+                        weights.wPrice(), weights.wDuration(), weights.wHistory(), locked.customerId(), locked.petId(),
+                        locked.controlVersion(), locked.feedbackCount())
+                .query(RecommendationPreferenceRepository::profileRow).single();
+    }
+
     private static RecommendationPreference profileRow(ResultSet rs, int row) throws SQLException {
         var weights = new Weights(rs.getBigDecimal("w_price"), rs.getBigDecimal("w_duration"),
                 rs.getBigDecimal("w_history"));
         return new RecommendationPreference(rs.getObject("customer_id", UUID.class), rs.getObject("pet_id", UUID.class),
                 weights, rs.getLong("feedback_count"), rs.getObject("created_at", OffsetDateTime.class).toInstant(),
-                rs.getObject("updated_at", OffsetDateTime.class).toInstant());
+                rs.getObject("updated_at", OffsetDateTime.class).toInstant(),
+                rs.getBoolean("paused"), rs.getLong("reset_revision"), rs.getLong("control_version"));
     }
 }

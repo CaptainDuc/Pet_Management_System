@@ -316,10 +316,18 @@ if __name__ == '__main__':
     fixture = start()
     try:
         time.sleep(3)
-        if any(n.get('text')=='Continue' for n in tree()):
-            tap('Continue')
-            adb('shell','input','keyevent','4')
-        find('Email',attempts=15)
+        # Expo Go can show its first-run sheet after the bundle has loaded on a cold AVD.
+        for _ in range(15):
+            nodes = tree()
+            sheet = next((n for n in nodes if n.get('text') == 'Continue'), None)
+            if sheet is not None:
+                tap_node(sheet)
+                adb('shell','input','keyevent','4')
+                break
+            if any(n.get('content-desc') == 'Email' for n in nodes):
+                break
+            time.sleep(.6)
+        find('Email')
         print('Login screen ready')
         if API:
             exercise()

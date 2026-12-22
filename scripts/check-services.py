@@ -87,7 +87,8 @@ for port in (8080, 8000):
     check(f"{base}/api-docs/swagger-config", field="url", value="/api-docs")
     # A protected endpoint must reject a request without a bearer token.
     check(f"{base}/api/v1/pets", 401, field="success", value=False)
-    check(f"{base}/api/v1/ai/recommendations/options", 401, field="success", value=False)
+    for route in ("options", "study", "study/summary", "preferences/00000000-0000-0000-0000-000000000000"):
+        check(f"{base}/api/v1/ai/recommendations/{route}", 401, field="success", value=False)
     check(f"{base}/api/v1/internal/bookings/00000000-0000-0000-0000-000000000000/payable",
           401, field="status", value=401)
     for origin in ("http://localhost", "http://localhost:3000",

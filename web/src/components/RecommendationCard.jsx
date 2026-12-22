@@ -1,11 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowRight, Lightbulb, ShoppingBag, SlidersHorizontal } from 'lucide-react';
-import { planTracking, priorities } from './recommendation';
+import { planTracking, priorities, serviceScopes } from './recommendation';
 
 export function RecommendationPriority({ disabled, onRequest }) {
+  const [filters, setFilters] = useState(false);
   return <div className="pc-priorities" role="group" aria-label="Gợi ý lại theo ưu tiên">
-    <strong><SlidersHorizontal size={16} aria-hidden="true" />Gợi ý lại</strong>
-    {priorities.map(([label, message]) => <button type="button" key={label} className="pc-button pc-button--line pc-button--small"
+    <strong>Gợi ý lại
+      <button type="button" className="pc-text-button" aria-expanded={filters} onClick={() => setFilters(!filters)}>
+        <SlidersHorizontal size={15} aria-hidden="true" />{filters ? 'Ẩn bộ lọc' : 'Lọc dịch vụ'}
+      </button>
+    </strong>
+    {(filters ? [...serviceScopes, ...priorities] : priorities).map(([label, message]) => <button type="button" key={label} className="pc-button pc-button--line pc-button--small"
       disabled={disabled} onClick={() => onRequest(message)}>{label}</button>)}
   </div>;
 }

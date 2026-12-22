@@ -18,6 +18,12 @@ export function planTracking(choice, choices) {
   return { recommendationId, optionId };
 }
 
+export const serviceScopes = [
+  ['Chỉ đúng nhu cầu', 'Gợi ý lại, chỉ đúng nhu cầu'],
+  ['Xem giá đặt lẻ', 'Gợi ý lại, chỉ đặt lẻ'],
+  ['Xem cả combo', 'Gợi ý lại, xem cả combo'],
+];
+
 export const priorities = [
   ['Tự động', 'Gợi ý lại'],
   ['Giá tốt nhất', 'Gợi ý lại, ưu tiên giá thấp'],

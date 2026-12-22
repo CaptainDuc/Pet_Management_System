@@ -174,7 +174,7 @@ class ChatRecommendationIntegrationTest extends IntegrationTestBase {
 
     @Test void chatLearnsOnceAcrossRuleRealAgentAndDirectAndOnlyForOnePet() {
         assertThat(manager).isInstanceOf(JpaTransactionManager.class);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("47");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("49");
         var initial = body(null, "MESSAGE", RULE);
         var cold = turn(initial);
         ranks(cold, Source.CHAT_RULE, RankingMode.COLD_START, a, "82.50", "80");

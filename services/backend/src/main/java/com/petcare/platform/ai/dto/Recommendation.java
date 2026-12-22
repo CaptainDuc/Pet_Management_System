@@ -19,7 +19,17 @@ import java.util.UUID;
 public final class Recommendation {
     private Recommendation() {}
 
-    public sealed interface ClosedRequest permits Request, EventRequest, FeedbackRequest {}
+    public sealed interface ClosedRequest permits Request, EventRequest, FeedbackRequest, PreferenceUpdate, StudyResponse {}
+    public enum StudyReason { PRICE, TIME, HISTORY, UNSURE }
+    public record StudyAnswer(@NotNull @Min(0) @Max(2) Integer choice, @NotNull StudyReason reason,
+                              @NotNull @Min(1) @Max(5) Integer clarity, @NotNull @Min(1) @Max(5) Integer satisfaction) {}
+    public record StudyResponse(@NotNull @AssertTrue Boolean consent, @NotNull @Min(1) @Max(1) Integer protocol,
+                                @NotNull @Min(0) @Max(3) Integer arm,
+                                @NotNull @jakarta.validation.Valid StudyAnswer price,
+                                @NotNull @jakarta.validation.Valid StudyAnswer time) implements ClosedRequest {}
+    public enum PreferenceAction { PAUSE, RESUME, RESET }
+    public record PreferenceUpdate(@NotNull PreferenceAction action, @NotNull @PositiveOrZero Long version,
+                                   @NotNull @PositiveOrZero Long feedbackCount) implements ClosedRequest {}
 
     // Jackson otherwise accepts enum ordinals and coerces numbers to strings.
     public static class Text extends JsonDeserializer<String> {
@@ -40,13 +50,30 @@ public final class Recommendation {
         }
     }
 
+    public enum Scope { ALL, EXACT, SINGLES }
+    public record Selection(Scope scope, @Size(max = 30) Set<@NotNull UUID> excludedServiceIds) {
+        public static final Selection DEFAULT = new Selection(Scope.ALL, Set.of());
+        public Selection {
+            if (scope == null) scope = Scope.ALL;
+            excludedServiceIds = excludedServiceIds == null ? Set.of() : Set.copyOf(excludedServiceIds);
+        }
+    }
+
     public record Request(
             @NotNull UUID petId,
             @NotNull @Size(min = 1, max = 6) List<@NotNull UUID> serviceIds,
             @DecimalMin("0") @DecimalMax("1000000000") BigDecimal budget,
             @Min(15) @Max(210) Integer maxDurationMinutes,
             @JsonDeserialize(using = Text.class) String requestId,
-            @JsonDeserialize(using = Reason.class) Criterion priority) implements ClosedRequest {
+            @JsonDeserialize(using = Reason.class) Criterion priority,
+            @jakarta.validation.Valid Selection selection) implements ClosedRequest {
+        public Request {
+            if (selection == null) selection = Selection.DEFAULT;
+        }
+        public Request(UUID petId, List<UUID> serviceIds, BigDecimal budget, Integer maxDurationMinutes,
+                       String requestId, Criterion priority) {
+            this(petId, serviceIds, budget, maxDurationMinutes, requestId, priority, Selection.DEFAULT);
+        }
         public Request(UUID petId, List<UUID> serviceIds, BigDecimal budget, Integer maxDurationMinutes) {
             this(petId, serviceIds, budget, maxDurationMinutes, null, null);
         }

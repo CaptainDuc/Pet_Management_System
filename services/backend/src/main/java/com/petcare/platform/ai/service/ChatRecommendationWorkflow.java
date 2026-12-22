@@ -42,8 +42,13 @@ class ChatRecommendationWorkflow {
 
         Recommendation.Response recommend(Source source, UUID pet, List<UUID> ids, BigDecimal budget,
                                             Integer minutes, boolean mixed) {
+            return recommend(source, pet, ids, budget, minutes, mixed, Recommendation.Selection.DEFAULT);
+        }
+
+        Recommendation.Response recommend(Source source, UUID pet, List<UUID> ids, BigDecimal budget,
+                                            Integer minutes, boolean mixed, Recommendation.Selection selection) {
             var priority = "MESSAGE".equals(turn.action()) ? ChatRecommendations.priority(turn.message()) : null;
-            var request = new Recommendation.Request(pet, ids, budget, minutes, null, priority);
+            var request = new Recommendation.Request(pet, ids, budget, minutes, null, priority, selection);
             var name = services.ownedPetName(customer, pet);
             var identity = RecommendationRequestIdentity.chat(customer, conversation, turn.requestId(), source,
                     calls.size(), request, mixed);

@@ -56,8 +56,13 @@ public final class BookingChat {
     }
     public record ProfileUpdate(UUID petId, long version, BigDecimal weight, String allergies, UUID confirmation) {}
     public record Advice(boolean services, boolean products, List<UUID> needs, Set<String> categories,
-                         Long budget, Integer minutes, Map<String, Set<String>> productTerms) {
+                         Long budget, Integer minutes, Map<String, Set<String>> productTerms, Recommendation.Selection selection) {
+        public Advice(boolean services, boolean products, List<UUID> needs, Set<String> categories,
+                      Long budget, Integer minutes, Map<String, Set<String>> terms) {
+            this(services, products, needs, categories, budget, minutes, terms, Recommendation.Selection.DEFAULT);
+        }
         public Advice {
+            if (selection == null) selection = Recommendation.Selection.DEFAULT;
             if (productTerms == null) productTerms = Map.of(); // Earlier chat sessions.
         }
     }

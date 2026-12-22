@@ -18,7 +18,7 @@ $api = 'http://localhost:8000/api/v1'
 
 ## Core
 
-Bảng tra theo nhóm nghiệp vụ, đối chiếu với OpenAPI khi Core đã áp dụng Flyway V46. Các tên như `CreateBookingRequest` dẫn tới cấu trúc dữ liệu trong phần `Schemas` của Swagger UI. Các đường dẫn `internal` dành cho giao tiếp giữa các dịch vụ và cần khóa nội bộ.
+Bảng tra theo nhóm nghiệp vụ, đối chiếu với OpenAPI khi Core đã áp dụng Flyway V49. Các tên như `CreateBookingRequest` dẫn tới cấu trúc dữ liệu trong phần `Schemas` của Swagger UI. Các đường dẫn `internal` dành cho giao tiếp giữa các dịch vụ và cần khóa nội bộ.
 
 ### Trợ lý và gợi ý
 
@@ -29,7 +29,17 @@ Bảng tra theo nhóm nghiệp vụ, đối chiếu với OpenAPI khi Core đã 
 | `/ai/recommendations` | POST | `Request` |
 | `/ai/recommendations/options` | GET | — |
 | `/ai/recommendations/products` | POST | `Request` |
+| `/ai/recommendations/{recommendationId}/events` | POST | `EventRequest` |
+| `/ai/recommendations/{recommendationId}/feedback` | POST | `FeedbackRequest` |
+| `/ai/recommendations/{recommendationId}/explanation` | GET | — |
+| `/ai/recommendations/preferences/{petId}` | GET | Tham số `before` tùy chọn |
+| `/ai/recommendations/preferences/{petId}` | POST | `PreferenceUpdate` |
+| `/ai/recommendations/study` | GET, DELETE | — |
+| `/ai/recommendations/study` | POST | `StudyResponse` |
+| `/ai/recommendations/study/summary` | GET | Chỉ OWNER, ADMIN |
 | `/ai/tips` | POST | `ChatRequest` |
+
+Xem [bộ lọc, điều khiển sở thích và khảo sát](recommendation-6.1-6.5.md) để biết quy tắc cập nhật và phân quyền.
 
 ### Thống kê
 

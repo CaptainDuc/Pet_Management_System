@@ -62,6 +62,14 @@ Trong Trợ lý PetCare, XAI hiện áp dụng cho gợi ý dịch vụ có mã 
 
 `GET /api/v1/ai/recommendations/{recommendationId}/explanation` đọc dữ liệu đã lưu tại thời điểm gợi ý. Chỉ khách sở hữu lượt gợi ý và có quyền `booking:create` mới xem được các phương án đã cung cấp.
 
+### Lọc dịch vụ, sở thích từng bé và khảo sát
+
+- **6.1** · Trong [Trợ lý PetCare](http://localhost:3000/dashboard?tab=ai-chat), thử “Gợi ý tắm vệ sinh và vệ sinh tai, không cắt móng, tối đa 120 phút”. Chọn **Chỉ đúng nhu cầu**, **Xem giá đặt lẻ** hoặc **Xem cả combo** để đổi phạm vi gợi ý.
+- **6.2** · Trong [Thú cưng](http://localhost:3000/dashboard?tab=pets), mở **Sở thích gợi ý** để xem các lần thay đổi, tạm dừng, tiếp tục hoặc đặt lại riêng cho bé. Trên Expo, mở hồ sơ của bé trước.
+- **6.5** · Khách tự nguyện mở **Khảo sát** trong Trợ lý trên Web. Chủ cơ sở xem số liệu tổng hợp ở [Tổng quan kinh doanh](http://localhost:3000/dashboard?tab=analytics). Khảo sát dùng hai tình huống mẫu và không tạo lịch.
+
+Backend tự chạy Flyway V48 và V49 khi khởi động. [Hướng dẫn, cách đo và kiểm thử 6.1–6.5](docs/recommendation-6.1-6.5.md)
+
 ## Phát triển Web và Mobile
 
 Giữ các dịch vụ Docker đang chạy. Dùng Node.js 24.14.1 như môi trường nghiệm thu. Mở cửa sổ PowerShell riêng tại gốc dự án cho từng ứng dụng.

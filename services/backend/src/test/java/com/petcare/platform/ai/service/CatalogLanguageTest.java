@@ -61,6 +61,24 @@ class CatalogLanguageTest {
         BookingChatSelection.checkSlotSelection("Thêm vệ sinh tai",CATALOG,quick,List.of(catalogId(17),catalogId(9)));
     }
 
+    @Test void separateExclusionsAndKeepThemForFollowUps() {
+        assertThat(ServiceConstraints.applies("Mình muốn dùng combo cơ bản")).isFalse();
+        assertThat(ServiceConstraints.applies("Đặt đúng tắm vệ sinh")).isFalse();
+        assertThat(ServiceConstraints.applies("Đừng tắm nhanh")).isTrue();
+        assertThat(ServiceConstraints.applies("Chỉ đúng nhu cầu")).isTrue();
+        var scoped = ServiceConstraints.read("Gợi ý tắm vệ sinh, không cắt móng, 400k, 120 phút", null, CATALOG);
+        var initial = scoped.apply(ChatRecommendations.parse(scoped.text(), null, () -> CATALOG));
+        assertThat(initial.needs()).containsExactly(catalogId(1));
+        assertThat(initial.selection().excludedServiceIds()).containsExactly(catalogId(4));
+        var next = ChatRecommendations.parse("Gợi ý lại, ưu tiên giá thấp",initial,()->CATALOG);
+        assertThat(next.selection()).isEqualTo(initial.selection());
+        assertThat(next.minutes()).isEqualTo(120);
+        assertThat(next.budget()).isEqualTo(400000L);
+        var changed = ChatRecommendations.parse("Gợi ý cắt móng", next, () -> CATALOG);
+        assertThat(changed.selection().excludedServiceIds()).isEmpty();
+        assertThat(ServiceConstraints.read("Tôi không muốn tắm nhanh", null, CATALOG).clarification()).isNotBlank();
+    }
+
     @Test void preservesExplicitNeedsWhenOnlyBudgetChanges() {
         var first=ChatRecommendations.parse("Gợi ý tắm vệ sinh, vệ sinh tai và cắt và mài móng", null, () -> CATALOG);
         var next=ChatRecommendations.parse("Tôi có 300 nghìn và khoảng 90 phút.",first,()->CATALOG);

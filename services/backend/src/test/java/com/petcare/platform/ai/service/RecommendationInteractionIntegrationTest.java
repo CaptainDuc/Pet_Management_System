@@ -104,7 +104,7 @@ class RecommendationInteractionIntegrationTest extends IntegrationTestBase {
     void displayAndRetryReadFirstPostgresTimestamp() {
         assertThat(AopUtils.isAopProxy(service)).isTrue();
         assertThat(manager).isInstanceOf(JpaTransactionManager.class);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("47");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("49");
         flyway.validate();
         var first = display();
         var time = jdbc.queryForObject("SELECT displayed_at FROM recommendation_options WHERE id = ?",

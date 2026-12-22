@@ -278,7 +278,8 @@ class ChatRecommendations {
             if (amount == null && !q.contains("khong gioi han")) amount = previous.budget();
             if (minutes == null) minutes = previous.minutes();
         }
-        return new Advice(service, shopping, List.copyOf(needs), categories, amount, minutes, terms);
+        return new Advice(service, shopping, List.copyOf(needs), categories, amount, minutes, terms,
+                follow && !newTopic && !only ? previous.selection() : Recommendation.Selection.DEFAULT);
     }
 
     Reply suggest(ChatRecommendationWorkflow.Turn turn, Source source, List<Pet> owned, State state,
@@ -322,18 +323,37 @@ class ChatRecommendations {
             if (query.services()) {
                 var budget = query.budget() == null ? null : BigDecimal.valueOf(query.budget());
                 tools.add("recommend_services");
-                var result = turn.recommend(source, state.petId, query.needs(), budget, query.minutes(), query.products());
+                var result = turn.recommend(source, state.petId, query.needs(), budget, query.minutes(), query.products(), query.selection());
                 state.recommendations = result;
                 state.budget = budget;
                 state.maxDurationMinutes = query.minutes();
                 if (!query.products() || result.recommendations().isEmpty())
-                    return new Reply(result.message(), serviceChoices(result));
+                    return new Reply(serviceMessage(result, query.selection()), serviceChoices(result));
             }
             tools.add("recommend_products");
             return withProducts(turn.customer, state, query, pet, species);
         } catch (BusinessException ex) {
             return new Reply(ex.getMessage());
         }
+    }
+
+    private static String serviceMessage(Recommendation.Response result, Recommendation.Selection selection) {
+        String prefix = switch (selection.scope()) {
+            case ALL -> "";
+            case EXACT -> "Chỉ gồm các dịch vụ bạn yêu cầu. ";
+            case SINGLES -> "Chỉ so sánh dịch vụ đặt lẻ. ";
+        };
+        if (!selection.excludedServiceIds().isEmpty()) prefix += "Đã bỏ các dịch vụ bạn loại trừ. ";
+        String answer = prefix + result.message();
+        if (selection.scope() != Recommendation.Scope.ALL && result.recommendations().isEmpty())
+            return answer + " Để so sánh thêm, bạn có thể nhắn “Gợi ý lại, xem cả combo”.";
+        if (selection.scope() != Recommendation.Scope.SINGLES && !result.recommendations().isEmpty()
+                && result.baselineDurationMinutes() <= result.maxDurationMinutes()
+                && (result.budget() == null || result.baselinePrice().compareTo(result.budget()) <= 0)) {
+            answer += "\nĐặt lẻ đúng nhu cầu · " + money(result.baselinePrice().longValueExact()) + " · "
+                    + result.baselineDurationMinutes() + " phút.";
+        }
+        return answer;
     }
 
     private Reply withProducts(UUID user, State state, Advice query, Pet pet, String species) {

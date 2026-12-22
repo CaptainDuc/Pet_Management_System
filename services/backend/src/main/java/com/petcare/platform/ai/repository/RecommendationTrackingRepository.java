@@ -185,6 +185,9 @@ public class RecommendationTrackingRepository {
                 JOIN pets p ON p.id = r.pet_id AND p.owner_id = r.customer_id AND p.is_active
                 WHERE r.customer_id = :customer AND r.source IN ('CHAT_RULE','CHAT_AGENT')
                   AND r.ranking_mode IN (:modes)
+                  AND NOT EXISTS (SELECT 1 FROM recommendation_preferences pref
+                      WHERE pref.customer_id = r.customer_id AND pref.pet_id = r.pet_id
+                        AND (pref.paused OR pref.control_version <> coalesce((r.engine_snapshot->>'controlVersion')::bigint, 0)))
                   AND o.offered_rank IS NOT NULL AND o.selected_at > :after AND o.selected_at <= :now
                   AND NOT EXISTS (SELECT 1 FROM recommendation_feedback f WHERE f.recommendation_id = r.id)
                 """ + (recommendation == null ? "" : " AND r.id = :id ")
@@ -193,6 +196,16 @@ public class RecommendationTrackingRepository {
                 .param("after", after.atOffset(ZoneOffset.UTC)).param("now", now.atOffset(ZoneOffset.UTC))
                 .query((rs, row) -> new Pending(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                         rs.getObject(3, UUID.class), instant(rs, "selected_at"))).list();
+    }
+
+    public boolean controlsMatch(UUID customer, UUID recommendation) {
+        return db.sql("""
+                SELECT NOT coalesce(p.paused, false)
+                    AND coalesce(p.control_version, 0) = coalesce((r.engine_snapshot->>'controlVersion')::bigint, 0)
+                FROM recommendation_requests r LEFT JOIN recommendation_preferences p
+                  ON p.customer_id = r.customer_id AND p.pet_id = r.pet_id
+                WHERE r.customer_id = ? AND r.id = ?
+                """).params(customer, recommendation).query(Boolean.class).single();
     }
 
     // Serialize offer and selection decisions without fetching the engine or item snapshots.
@@ -272,18 +285,19 @@ public class RecommendationTrackingRepository {
     }
 
     private static Request requestRow(ResultSet rs, int row) throws SQLException {
+        var snapshot = json(rs, "engine_snapshot");
         var priority = rs.getString("priority");
         var weights = new Weights(rs.getBigDecimal("w_price"), rs.getBigDecimal("w_duration"), rs.getBigDecimal("w_history"));
         var ranking = new Ranking(ModelVersion.fromDbValue(rs.getString("model_version")),
                 RankingMode.valueOf(rs.getString("ranking_mode")), priority == null ? null : Criterion.valueOf(priority),
-                weights, rs.getLong("profile_revision"));
+                weights, rs.getLong("profile_revision"), snapshot.path("controlVersion").asLong(0));
         var candidates = new CandidateSummary(array(rs, "service_ids", UUID[].class), rs.getBigDecimal("budget"),
                 rs.getInt("max_duration_minutes"), rs.getBigDecimal("baseline_price"), rs.getInt("baseline_duration"),
                 rs.getInt("candidate_count"), rs.getBigDecimal("min_price"), rs.getObject("min_duration", Integer.class));
         return new Request(rs.getObject("id", UUID.class), rs.getObject("customer_id", UUID.class),
                 rs.getObject("pet_id", UUID.class), rs.getObject("conversation_id", UUID.class),
                 rs.getString("request_key"), rs.getInt("call_no"), new RequestHash(rs.getBytes("request_hash")),
-                Source.valueOf(rs.getString("source")), ranking, candidates, json(rs, "engine_snapshot"),
+                Source.valueOf(rs.getString("source")), ranking, candidates, snapshot,
                 rs.getString("message"), instant(rs, "generated_at"));
     }
 

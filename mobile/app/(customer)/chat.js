@@ -10,7 +10,7 @@ import { bookingStatusLabel } from '../../src/petPresentation';
 import { useShopCart } from '../../src/ShopCart';
 import { cartWithRecommendation } from '../../../web/src/utils/shop';
 import { speciesLabel } from '../../src/petSpecies';
-import { canRefine, optionKey, planTracking, priorities } from '../../../web/src/components/recommendation';
+import { canRefine, optionKey, planTracking, priorities, serviceScopes } from '../../../web/src/components/recommendation';
 import { RecommendationFeedback, useFeedback } from '../../src/RecommendationFeedback';
 import { chatRequest, createExposureTracker } from '../../src/recommendationTracking';
 
@@ -175,7 +175,7 @@ export default function Chat() {
         {canRefine(reply) && <View style={{ gap: 8 }}>
           <Text style={S.label}>Gợi ý lại theo ưu tiên</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {priorities.map(([label, message]) => <Pressable key={label} accessibilityRole="button"
+            {[...priorities, ...serviceScopes].map(([label, message]) => <Pressable key={label} accessibilityRole="button"
               style={({ pressed }) => [S.chip, pressed && S.chipSelected]} onPress={() => submit('MESSAGE', message)}>
               <Text style={S.label}>{label}</Text>
             </Pressable>)}
