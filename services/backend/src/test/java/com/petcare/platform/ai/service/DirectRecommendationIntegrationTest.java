@@ -324,6 +324,47 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
         assertThat(send(POST, url, user, pause).getStatusCode().value()).isEqualTo(404);
     }
 
+    @Test void operationsCountRequestsOnceAndNeverExposeCustomerData() {
+        var url = "/api/v1/ai/operations";
+        var owner = newUser("OWNER").token();
+        var admin = newUser("ADMIN").token();
+        assertThat(send(GET, url, null, null).getStatusCode().value()).isEqualTo(401);
+        for (var token : List.of(customer.token(), newUser("STAFF").token()))
+            assertThat(send(GET, url, token, null).getStatusCode().value()).isEqualTo(403);
+        assertThat(send(GET, url + "?days=90", owner, null).getStatusCode().value()).isEqualTo(400);
+        assertThat(json(send(GET, url, owner, null)).at("/data/daily")).isEmpty();
+
+        var first = recommend("one");
+        event(first, 0, "DISPLAYED", 200);
+        event(first, 1, "DISPLAYED", 200);
+        event(first, 0, "SELECTED", 200);
+        submit(first, 0, 201, "SHORT_DURATION");
+        recommend("two");
+        recommend("two");
+        var budget = request("no-match");
+        budget.put("budget", 1);
+        post(PATH, customer.token(), budget, 200);
+        for (var token : List.of(admin, owner)) {
+            var response = send(GET, url + "?days=30", token, null);
+            assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
+            assertThat(response.getBody()).doesNotContain(customer.id().toString(), pet.toString(), "customerId",
+                    "serviceIds", "engineSnapshot", "messageText", "requestKey", python.key);
+            var result = json(response).path("data");
+            assertThat(result.path("daily")).hasSize(1);
+            var row = result.at("/daily/0");
+            assertThat(row.path("requests").asInt()).isEqualTo(3);
+            assertThat(row.path("offered").asInt()).isEqualTo(2);
+            for (var field : List.of("selected", "firstSelected", "displayed", "feedback", "noCandidates"))
+                assertThat(row.path(field).asInt()).as(field).isEqualTo(1);
+            assertThat(row.path("adaptive").asInt()).isEqualTo(2);
+            assertThat(result.at("/recommendationEngine/calls").asLong()).isGreaterThanOrEqualTo(3);
+            assertThat(result.at("/backendHttp/calls").isNumber()).isTrue();
+        }
+        jdbc.update("update recommendation_requests set generated_at=now()-interval '10 days' where id=?", id(first));
+        assertThat(json(send(GET, url, owner, null)).at("/data/daily/0/requests").asInt()).isEqualTo(2);
+        assertThat(json(send(GET, url + "?days=30", owner, null)).at("/data/daily")).hasSize(2);
+    }
+
     @Test void realFeedbackReversesRankAndRetriesDoNotLearnAgain() {
         assertThat(AopUtils.isAopProxy(tracking) && AopUtils.isAopProxy(feedback)).isTrue();
         assertThat(manager).isInstanceOf(JpaTransactionManager.class);
@@ -610,6 +651,9 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
     }
 
     @Test void corruptResultOrDatabaseFailureNeverCreatesTracking() {
+        var owner = newUser("OWNER").token();
+        var url = "/api/v1/ai/operations";
+        var before = json(send(GET, url, owner, null)).path("data");
         doThrow(new org.springframework.dao.DataAccessResourceFailureException("unavailable"))
                 .when(profiles).findByCustomerAndPet(customer.id(), pet);
         post(PATH, customer.token(), request("db"), 503);
@@ -619,6 +663,13 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
         doThrow(RecommendationClient.unavailable()).when(engine).recommend(any());
         post(PATH, customer.token(), request("timeout"), 503);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM recommendation_requests", Long.class)).isZero();
+        var after = json(send(GET, url, owner, null)).path("data");
+        assertThat(after.path("daily")).isEmpty();
+        // The database failure happened before calling the engine.
+        for (var field : List.of("/recommendationEngine/calls", "/recommendationEngine/errors"))
+            assertThat(after.at(field).asLong() - before.at(field).asLong()).as(field).isEqualTo(2);
+        assertThat(after.at("/backendHttp/errors").asLong() - before.at("/backendHttp/errors").asLong())
+                .isGreaterThanOrEqualTo(3);
     }
 
     @Test void existingZeroRevisionAndUnrepresentableProfileAreDistinct() {

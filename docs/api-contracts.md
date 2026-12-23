@@ -41,6 +41,8 @@ Bảng tra theo nhóm nghiệp vụ, đối chiếu với OpenAPI khi Core đã 
 
 Xem [bộ lọc, điều khiển sở thích và khảo sát](recommendation-6.1-6.5.md) để biết quy tắc cập nhật và phân quyền.
 
+`GET /api/v1/ai/operations?days=7` dành cho `OWNER` và `ADMIN`. Chấp nhận 7 ngày mặc định hoặc 30 ngày. Phản hồi gồm `daily` theo ngày tạo gợi ý tại Việt Nam, `recommendationEngine` và `backendHttp` từ đầu phiên máy chủ, `monitoringSince` và `measuredAt`. API chỉ trả các số liệu tổng hợp. [Quy tắc đếm và mẫu số](recommendation-phase-2.md).
+
 Trong [OpenAPI cục bộ](http://localhost:8000/api-docs), `BookingChatRequest` và `BookingChatResponse` mô tả hội thoại. `RecommendationRequest` và `RecommendationResponse` mô tả gợi ý trực tiếp. Tên các trường JSON hiện có được giữ nguyên.
 
 Với gợi ý dịch vụ theo ngày, mỗi lựa chọn `PLAN` có thể kèm `availability` với `date`, `earliest`, `staffName` và `staffCount`. Trường này chỉ dùng để hiển thị. Khi chọn, ứng dụng vẫn gửi các mã của phương án như trước. Xem [hợp đồng và trường hợp thiếu giờ](recommendation-phase-1.md).

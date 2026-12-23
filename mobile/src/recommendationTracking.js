@@ -3,6 +3,7 @@ import { displayed, optionKey } from '../../web/src/components/recommendation.js
 // The chat uses a ScrollView. Card coordinates are relative to its content, including the message history.
 export function createExposureTracker(post) {
   let active = false;
+  let covered = false;
   let top = 0;
   let height = 0;
   const cards = new Map();
@@ -12,7 +13,7 @@ export function createExposureTracker(post) {
 
   function visible(key) {
     const box = cards.get(key)?.layout;
-    if (!active || !box || !height || !box.height || !box.width) return false;
+    if (!active || covered || !box || !height || !box.height || !box.width) return false;
     const pixels = Math.min(top + height, box.y + box.height) - Math.max(top, box.y);
     return pixels >= Math.min(height, box.height) / 2;
   }
@@ -56,6 +57,10 @@ export function createExposureTracker(post) {
       if (layout) cards.set(key, { option, layout });
       else cards.delete(key);
       check(key);
+    },
+    cover(value) {
+      covered = value;
+      cards.forEach((_, key) => check(key));
     },
     enable(value) {
       active = value;

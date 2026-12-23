@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { feedbackFailure, feedbackReceived, mergePrompts } from '../../web/src/components/recommendation';
+import { criteria, feedbackFailure, feedbackReceived, learningResult, mergePrompts } from '../../web/src/components/recommendation';
 import api from './api/client';
 import { C, S, dateLabel } from './theme';
 import { Button } from './ui';
@@ -16,6 +16,7 @@ const reasons = [
 export function useFeedback() {
   const [queue, setQueue] = useState([]);
   const [expanded, setExpanded] = useState(false);
+  const [learning, setLearning] = useState(null);
   const [notice, setNotice] = useState('');
   const dismissed = useRef({});
   const pending = useRef(new Map());
@@ -26,6 +27,7 @@ export function useFeedback() {
     const hidden = dismissed.current;
     setQueue(old => mergePrompts(old, reply, hidden, snapshot, now));
     if (reply.feedbackPrompt) {
+      setLearning(null);
       setExpanded(true);
       setNotice('');
     } else if (snapshot) setExpanded(false);
@@ -83,13 +85,14 @@ export function useFeedback() {
       const response = await api.post('/ai/recommendations/' + active.recommendationId + '/feedback',
         { optionId: active.optionId, reasons: active.reasons }, { signal: controller.signal });
       result = feedbackReceived(response, active)
-        ? { notice: 'Đã ghi nhận phản hồi của bạn.' } : feedbackFailure({});
+        ? { notice: 'Đã ghi nhận phản hồi của bạn.', learning: learningResult(response) } : feedbackFailure({});
     } catch (error) {
       result = feedbackFailure(error);
     } finally {
       pending.current.delete(active.key);
     }
     if (controller.signal.aborted) return;
+    setLearning(result.learning || null);
     if (result.clear) {
       setQueue([]);
       setExpanded(false);
@@ -102,14 +105,48 @@ export function useFeedback() {
     setQueue(old => old.length > 1 ? [...old.slice(1), old[0]] : old);
     setNotice('');
   }
-  return { receive, active, expanded, setExpanded, notice, count: queue.length, toggle, submit, skip: () => finish(), next };
+  return { receive, learning, dismiss: () => setLearning(null), active, expanded, setExpanded, notice, count: queue.length, toggle, submit, skip: () => finish(), next };
+}
+
+const number = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function Changes({ summary, dismiss }) {
+  const [open, setOpen] = useState(false);
+  const name = typeof summary.petName === 'string' && summary.petName.trim();
+  const reasons = criteria.filter(([, , id]) => summary.reasons.includes(id)).map(([, , , text]) => text);
+  return <View style={S.card}>
+    <View style={S.row}>
+      <Text style={[S.label, { flex: 1 }]}>Sở thích vừa ghi nhận{name ? ' cho ' + name : ''}</Text>
+      <Pressable accessibilityLabel="Đóng thẻ sở thích" accessibilityRole="button" onPress={dismiss} style={{ padding: 12 }}>
+        <Ionicons name="close" size={20} color={C.navy} />
+      </Pressable>
+    </View>
+    <Text style={S.body}>Bạn chọn {reasons.join(', ')}. PetCare sẽ dùng phản hồi này khi sắp xếp gợi ý tiếp theo.</Text>
+    <Button secondary title={open ? 'Thu gọn thay đổi' : 'Xem thay đổi sở thích'} onPress={() => setOpen(!open)} />
+    {open && <>
+      {criteria.map(([key, label]) => {
+        const { beforePercent, afterPercent, deltaPoints } = summary[key];
+        return <View key={key} style={{ gap: 5 }}>
+          <Text style={S.label}>{label}</Text>
+          <Text style={S.body}>Trước {number.format(beforePercent)}% → Sau {number.format(afterPercent)}%</Text>
+          {[beforePercent, afterPercent].map((value, i) => <View key={i} style={{ borderRadius: 4, backgroundColor: C.ground }}>
+            <View style={{ width: value + '%', height: 7, borderRadius: 4, backgroundColor: i ? C.navy : C.sky }} />
+          </View>)}
+          <Text style={S.label}>{deltaPoints === 0 ? 'Không đổi' : (deltaPoints > 0 ? 'Tăng ' : 'Giảm ') +
+            number.format(Math.abs(deltaPoints)) + ' điểm phần trăm'}</Text>
+        </View>;
+      })}
+      <Text style={S.body}>Tỷ lệ cho biết mức ảnh hưởng của từng tiêu chí. Tổng có thể chênh lệch nhẹ do làm tròn.</Text>
+    </>}
+  </View>;
 }
 
 export function RecommendationFeedback({ feedback }) {
   const { active, expanded, setExpanded, count, notice, toggle, skip, next, submit } = feedback;
-  if (!active && !notice) return null;
+  if (!active && !notice && !feedback.learning) return null;
   return <View style={{ gap: 10 }}>
     {!!notice && <Text accessibilityLiveRegion="polite" style={S.body}>{notice}</Text>}
+    {!!feedback.learning && <Changes key={feedback.learning.optionId} summary={feedback.learning} dismiss={feedback.dismiss} />}
     {active && (!expanded
       ? <Button title={`Phản hồi về gợi ý (${count})`} secondary onPress={() => setExpanded(true)} />
       : <View style={S.card}>

@@ -5,7 +5,8 @@ import { clinicApi, promotionApi } from '../api/clinic';
 import { componentLabel, coveredServiceIds, groupServices, groupSlotTimes, slotGroupKey, toggleService, workConflict, matchesService } from './bookingSelection';
 import { speciesLabel } from '../utils/petSpecies';
 
-export const formatMoney = value => new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(value || 0));
+import { formatMoney } from '../utils/money';
+export { formatMoney };
 export const localDate = (date = new Date()) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(date);
 export const formatTime = value => new Date(value).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
 

@@ -210,16 +210,11 @@ def exercise():
     time.sleep(1)
     find('Gợi ý lại theo ưu tiên')
     hide_keyboard()
-    # Scroll to the end and back, then select the button below the intended title.
-    for _ in range(3):
-        swipe()
-    adb('shell','input','swipe','390','480','390','915','850')
-    time.sleep(1)
-    nodes = tree()
-    labels = [n.get('text','') for n in nodes]
-    pos = labels.index('Combo tắm, tai và móng')
-    shot('fresh')
-    tap_node(nodes[labels.index('Chọn phương án',pos)])
+    # Select the second option by its explicit offered rank in the comparison.
+    tap('So sánh phương án',scroll=True)
+    find('Hạng 1 và 2')
+    shot('comparison')
+    tap('Chọn phương án hạng 2', attempts=10,scroll=True)
     find('Giá phù hợp')
     assert not feedback
     assert len(events)==len(set(event['optionId'] for event in events))
@@ -271,6 +266,13 @@ def learn():
     find(choice['label'])
     assert choice['availability']['staffCount'] == 0
     find('Chưa có giờ phù hợp')
+    tap('Vì sao được gợi ý?', scroll=True)
+    find('Đáp ứng 3/3 nhu cầu')
+    shot('why')
+    tap('Xem cách PetCare đánh giá', scroll=True)
+    find('Mức ảnh hưởng', scroll=True)
+    shot('score')
+    tap('Đóng giải thích')
     select = find('Chọn phương án', scroll=True)
     shot('adaptive')
     # Before scrolling past the first card, no lower-ranked card should be tracked.
@@ -287,6 +289,9 @@ def learn():
     tap('Gửi phản hồi')
     find('Đã ghi nhận')
     assert feedback==[{'optionId':choice['optionId'],'reasons':['LOW_PRICE']}]
+    tap('Xem thay đổi sở thích', scroll=True)
+    find('điểm phần trăm', scroll=True)
+    shot('learning')
     print('Android LOW_PRICE PASS')
 
 

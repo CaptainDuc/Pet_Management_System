@@ -4,7 +4,6 @@ import { SlidersHorizontal, PawPrint, Plus, CalendarDays, ArrowRight, ArrowUpRig
 import { studioPhone, studioPhoneUrl } from '../../utils/studioContact';
 import { clinicApi } from '../../api/clinic';
 import BookingReview from '../../components/BookingReview';
-import Shop from '../../components/shop/Shop';
 import { Avatar, Modal } from '../../design-system/components';
 import BookingWizard, { formatMoney, formatTime, localDate } from '../../components/BookingWizard';
 import { componentLabel, groupServices, rebookingDraft } from '../../components/bookingSelection';
@@ -20,6 +19,8 @@ import { appointmentProgressLabel } from '../../components/appointmentProgress';
 import { appointmentTimeRange, canChangeAppointment, canChangeAppointmentItem, groupAppointments, isOverdueAppointment, showAppointmentPaymentStatus } from './appointmentLifecycle';
 import { canAddProducts } from '../../utils/shop';
 import { PET_SPECIES, speciesLabel, speciesValue } from '../../utils/petSpecies';
+
+const Shop = React.lazy(() => import('../../components/shop/Shop'));
 
 const emptyPet = { name: '', species: '', gender: 'Đực', dateOfBirth: '', weight: '', photoUrl: '', allergies: '', notes: '' };
 

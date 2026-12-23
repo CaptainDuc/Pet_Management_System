@@ -10,7 +10,8 @@ import { bookingStatusLabel } from '../../src/petPresentation';
 import { useShopCart } from '../../src/ShopCart';
 import { cartWithRecommendation } from '../../../web/src/utils/shop';
 import { speciesLabel } from '../../src/petSpecies';
-import { canRefine, optionKey, planAvailability, planTracking, priorities, serviceScopes } from '../../../web/src/components/recommendation';
+import { canRefine, explainablePlans, optionKey, planAvailability, planTracking, priorities, serviceScopes } from '../../../web/src/components/recommendation';
+import RecommendationExplanation from '../../src/RecommendationExplanation';
 import { RecommendationFeedback, useFeedback } from '../../src/RecommendationFeedback';
 import { chatRequest, createExposureTracker } from '../../src/recommendationTracking';
 
@@ -41,7 +42,9 @@ function Plan({ choice, tracking, tracker, children }) {
 
 export default function Chat() {
   const feedback = useFeedback();
+  const [inspection, setInspection] = useState(null);
   const [tracker] = useState(() => createExposureTracker((...args) => api.post(...args)));
+  useEffect(() => tracker.cover(!!inspection), [tracker, inspection]);
   const offset = useRef(0);
   const anchor = useRef(null);
   const [reply, setReply] = useState(null);
@@ -74,6 +77,7 @@ export default function Chat() {
   const apply = (value, snapshot = false) => {
     follow.current = true;
     if (value?.revision !== current.current?.revision || value?.conversationId !== current.current?.conversationId) {
+      setInspection(null);
       anchor.current = null;
     }
     current.current = value;
@@ -135,13 +139,29 @@ export default function Chat() {
   }, [tracker, reload]));
   const reset = () => Alert.alert('Bắt đầu cuộc trò chuyện mới?', 'Bản nháp chưa xác nhận sẽ được bỏ khỏi màn hình. Lịch đã tạo vẫn được giữ trong Lịch hẹn.', [
     { text: 'Giữ lại', style: 'cancel' },
-    { text: 'Trò chuyện mới', onPress: () => { apply(null); setInput(''); setFailure(null); submit('START', ''); } },
+    { text: 'Trò chuyện mới', onPress: () => { feedback.dismiss(); apply(null); setInput(''); setFailure(null); submit('START', ''); } },
   ]);
   const messages = reply?.messages || [];
   const pendingText = sending || (failure?.body?.action === 'MESSAGE' && failure.body.message);
   const draft = failure ? null : reply?.draft;
   const booking = reply?.booking;
   const hasPlans = !busy && !failure && reply?.choices?.some(choice => choice.action === 'PLAN');
+  const eligible = hasPlans ? explainablePlans(reply) : [];
+  function choosePlan(choice) {
+    const tracking = planTracking(choice, reply.choices);
+    if (!tracking || current.current !== reply || pending.current || adding) return;
+    setInspection(null);
+    submit('PLAN', 'Chọn dịch vụ trong ' + choice.label, choice.id, undefined, undefined, tracking);
+  }
+  // Android can report the header layout before ScrollView has committed its new
+  // content bounds. Re-apply once on the next frame, unless a user started scrolling.
+  useEffect(() => {
+    if (!hasPlans) return;
+    const frame = requestAnimationFrame(() => {
+      if (follow.current && anchor.current != null) list.current?.scrollTo({ y: anchor.current, animated: false });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hasPlans, reply?.revision, reply?.conversationId]);
   const scrollToEnd = () => {
     if (!follow.current) return;
     // Wait for the plan header layout. Jumping to the end first can expose the last card.
@@ -153,6 +173,9 @@ export default function Chat() {
   };
   const followAfterGesture = ({ nativeEvent: e }) => { follow.current = !hasPlans && e.contentSize.height - e.layoutMeasurement.height - e.contentOffset.y < 100; };
   return <KeyboardAvoidingView style={S.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={64 + insets.top}>
+    {!!inspection && hasPlans && <RecommendationExplanation inspection={inspection}
+      choices={eligible.filter(c => c.recommendationId === inspection.recommendationId)}
+      onClose={() => setInspection(null)} onChoose={choosePlan} />}
     <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10, borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.white }}>
       <View style={S.row}>
         <Pressable accessibilityRole="button" accessibilityLabel="Về tổng quan" onPress={() => router.navigate('/(customer)/dashboard')} style={({ pressed }) => ({ minWidth: 48, minHeight: 48, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? C.selected : C.ground })}><Ionicons name="arrow-back" size={22} color={C.navy} /></Pressable>
@@ -165,7 +188,7 @@ export default function Chat() {
       onLayout={e => { tracker.viewport(offset.current, e.nativeEvent.layout.height); scrollToEnd(); }}
       onScroll={e => { offset.current = e.nativeEvent.contentOffset.y; tracker.viewport(offset.current, e.nativeEvent.layoutMeasurement.height); }}
       scrollEventThrottle={32} onScrollBeginDrag={() => { follow.current = false; }}
-      onScrollEndDrag={followAfterGesture} onMomentumScrollEnd={followAfterGesture}>
+      onScrollEndDrag={followAfterGesture} onMomentumScrollEnd={hasPlans ? undefined : followAfterGesture}>
       {(pendingText ? [...messages, { role: 'user', text: pendingText }] : messages).map((item, index) => {
         const mine = item.role === 'user';
         return <View key={`${index}-${item.role}`} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '94%', gap: 6 }}>
@@ -194,11 +217,20 @@ export default function Chat() {
         if (['PRODUCT','PLAN'].includes(choice.action)) {
           const tracking = planTracking(choice, reply.choices);
           return <Plan key={tracking?.optionId || choice.id} choice={choice} tracking={tracking} tracker={tracker}>
+            {eligible.includes(choice) && <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 }}>
+              <Pressable accessibilityRole="button" onPress={() => setInspection(tracking)}
+                style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Text style={S.label}>Vì sao được gợi ý?</Text>
+              </Pressable>
+              {choice.rank === 1 && eligible.some(other => other.recommendationId === tracking.recommendationId && other.rank === 2) &&
+                <Pressable accessibilityRole="button" onPress={() => setInspection({ recommendationId: tracking.recommendationId })}
+                  style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <Text style={S.label}>So sánh phương án</Text>
+                </Pressable>}
+            </View>}
             {!!choice.variantIds?.length && <Button title="Thêm vào giỏ" secondary disabled={!cart || adding} onPress={() => addProducts(choice)} />}
             {choice.action === 'PLAN' && (tracking
-              ? <Button title="Chọn phương án" disabled={adding} onPress={() => {
-                if (current.current === reply) submit('PLAN', 'Chọn dịch vụ trong ' + choice.label, choice.id, undefined, undefined, tracking);
-              }} />
+              ? <Button title="Chọn phương án" disabled={adding} onPress={() => choosePlan(choice)} />
               : <Button secondary title="Tải lại gợi ý" onPress={() => reload(new AbortController().signal)} />)}
           </Plan>;
         }

@@ -76,6 +76,12 @@ Trong [Trợ lý PetCare](http://localhost:3000/dashboard?tab=ai-chat), thử �
 
 [Hướng dẫn và giới hạn của đợt 1 · 6.3, 6.4, 6.6](docs/recommendation-phase-1.md)
 
+### Giải thích trên Mobile và theo dõi hoạt động
+
+Khách dùng Expo có thể mở **Vì sao được gợi ý?**, so sánh từng cặp và xem thay đổi sau khi gửi phản hồi. Chủ studio và quản trị viên mở [Gợi ý AI & hệ thống](http://localhost:3000/dashboard?tab=ai-operations) để xem số liệu 7 hoặc 30 ngày và hoạt động của máy chủ hiện tại.
+
+[Hiệu năng, cách đọc số liệu và kiểm tra lại đợt 2 · 6.7, 6.8, 6.9](docs/recommendation-phase-2.md)
+
 ## Phát triển Web và Mobile
 
 Giữ các dịch vụ Docker đang chạy. Dùng Node.js 24.14.1 như môi trường nghiệm thu. Mở cửa sổ PowerShell riêng tại gốc dự án cho từng ứng dụng.

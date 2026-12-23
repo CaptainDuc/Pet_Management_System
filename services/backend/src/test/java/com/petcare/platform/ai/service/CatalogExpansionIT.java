@@ -29,6 +29,7 @@ class CatalogExpansionIT extends IntegrationTestBase {
     private static LocalRecommendationEngine engine;
     @Autowired RecommendationService service;
     @Autowired TransactionTemplate transactions;
+    @Autowired jakarta.persistence.EntityManagerFactory entityManagerFactory;
     @LocalServerPort int port;
 
     @DynamicPropertySource
@@ -233,7 +234,20 @@ class CatalogExpansionIT extends IntegrationTestBase {
         var late = chat(token,null,query);
         assertThat(late.at("/choices/0/label").asText()).as(late.path("answer").asText()).contains("Combo tắm, tai và móng");
         assertThat(late.at("/choices/0/availability/staffCount").asInt(-1)).isZero();
-        var early = chat(token,late,"Đổi sang sáng mai, ưu tiên nhanh nhất");
+        var stats = entityManagerFactory.unwrap(org.hibernate.SessionFactory.class).getStatistics();
+        boolean previous = stats.isStatisticsEnabled();
+        stats.setStatisticsEnabled(true);
+        stats.clear();
+        com.fasterxml.jackson.databind.JsonNode early;
+        try {
+            early = chat(token,late,"Đổi sang sáng mai, ưu tiên nhanh nhất");
+            System.out.printf("Preview SQL statements: %d, queries: %d%n",
+                    stats.getPrepareStatementCount(), stats.getQueryExecutionCount());
+            assertThat(early.path("choices")).hasSize(3);
+            assertThat(stats.getPrepareStatementCount()).as("three plans with one schedule lookup").isLessThan(25);
+        } finally {
+            stats.setStatisticsEnabled(previous);
+        }
         var preview = early.at("/choices/0/availability");
         assertThat(preview.path("staffCount").asInt()).as(early.path("answer").asText()).isOne();
         assertThat(preview.path("staffName").asText()).isNotBlank();

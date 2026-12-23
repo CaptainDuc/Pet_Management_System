@@ -2,9 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { studioPhone, studioPhoneUrl } from './utils/studioContact';
 import { clinicApi } from './api/clinic';
 import { componentLabel, groupServices } from './components/bookingSelection';
-import { formatMoney } from './components/BookingWizard';
-import AdminConsole from './AdminConsole';
-import StaffPortal from './StaffPortal';
+import { formatMoney } from './utils/money';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { getLoginPath } from './utils/roles';
 import {
@@ -25,6 +23,9 @@ import {
   X,
 } from 'lucide-react';
 
+
+const AdminConsole = React.lazy(() => import('./AdminConsole'));
+const StaffPortal = React.lazy(() => import('./StaffPortal'));
 
 const ADDRESS = '73 Đường Số 49, P. Tân Thuận, TP.HCM';
 

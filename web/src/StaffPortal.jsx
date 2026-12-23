@@ -2,18 +2,21 @@ import React, { useEffect, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { getAssignedRoles, getLoginPath } from './utils/roles';
-import LoginPage from './pages/auth/LoginPage';
-import RegisterPage from './pages/auth/RegisterPage';
-import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
-import CustomerDashboard from './pages/dashboard/CustomerDashboard';
-import AdminDashboard from './pages/dashboard/AdminDashboard';
-import CareDashboard from './pages/dashboard/CareDashboard';
-import StaffDashboard from './pages/dashboard/StaffDashboard';
-import OwnerDashboard from './pages/dashboard/OwnerDashboard';
-import ProfileTab from './pages/dashboard/ProfileTab';
-import Shop from './components/shop/Shop';
 import CustomerPortal from './components/CustomerPortal';
-import WorkPortal from './components/WorkPortal';
+
+const LoginPage = React.lazy(() => import('./pages/auth/LoginPage'));
+const RegisterPage = React.lazy(() => import('./pages/auth/RegisterPage'));
+const ForgotPasswordPage = React.lazy(() => import('./pages/auth/ForgotPasswordPage'));
+const CustomerDashboard = React.lazy(() => import('./pages/dashboard/CustomerDashboard'));
+const AdminDashboard = React.lazy(() => import('./pages/dashboard/AdminDashboard'));
+const CareDashboard = React.lazy(() => import('./pages/dashboard/CareDashboard'));
+const StaffDashboard = React.lazy(() => import('./pages/dashboard/StaffDashboard'));
+const OwnerDashboard = React.lazy(() => import('./pages/dashboard/OwnerDashboard'));
+const ProfileTab = React.lazy(() => import('./pages/dashboard/ProfileTab'));
+const Shop = React.lazy(() => import('./components/shop/Shop'));
+const WorkPortal = React.lazy(() => import('./components/WorkPortal'));
+
+const AiOperations = React.lazy(() => import('./pages/dashboard/AiOperations'));
 
 const ROLE_CONFIGS = {
   CUSTOMER: {
@@ -78,6 +81,7 @@ const ROLE_CONFIGS = {
       { id: 'promotions', label: 'Khuyến mãi' },
       { id: 'staff-mgmt', label: 'Nhân sự' },
       { id: 'services', label: 'Dịch vụ & bảng giá' },
+      { id: 'ai-operations', label: 'Gợi ý AI & hệ thống' },
       { id: 'audit', label: 'Nhật ký giám sát' },
       { id: 'profile', label: 'Hồ sơ Chủ studio' }
     ]
@@ -95,6 +99,7 @@ const ROLE_CONFIGS = {
       { id: 'services', label: 'Dịch vụ & bảng giá' },
       { id: 'promotions', label: 'Khuyến mãi' },
       { id: 'rbac', label: 'Vai trò & quyền' },
+      { id: 'ai-operations', label: 'Gợi ý AI & hệ thống' },
       { id: 'audit', label: 'Nhật ký kiểm toán' },
       { id: 'profile', label: 'Hồ sơ Quản trị' }
     ]
@@ -142,8 +147,11 @@ function AppContent({ initialScreen = 'login' }) {
       if (window.location.pathname !== '/dashboard') window.history.replaceState(null, '', '/dashboard');
       setActiveRole(userRoles[0]);
       const tab = params.get('tab') || (next === 'ai-chat' ? 'ai-chat' : null);
-      setActiveTab(role === 'CUSTOMER' && ['bookings', 'services', 'pets', 'ai-chat', 'shop'].includes(tab)
-        ? tab : ROLE_CONFIGS[userRoles[0]].defaultTab);
+      const initialRole = userRoles[0];
+      const canOpen = initialRole === 'CUSTOMER'
+        ? ['bookings', 'services', 'pets', 'ai-chat', 'shop'].includes(tab)
+        : tab === 'ai-operations' && ROLE_CONFIGS[initialRole].tabs.some(t => t.id === tab);
+      setActiveTab(canOpen ? tab : ROLE_CONFIGS[initialRole].defaultTab);
       const appointmentId = params.get('appointmentId');
       if (role === 'CUSTOMER' && appointmentId) {
         setCustomerTarget({ tab: 'bookings', bookingId: appointmentId }); setActiveTab('bookings');
@@ -167,8 +175,12 @@ function AppContent({ initialScreen = 'login' }) {
   if (screen !== 'dashboard') return loading;
 
   const Dashboard = role === 'ADMIN' && ['services', 'staff-mgmt'].includes(activeTab) ? OwnerDashboard : dashboards[role];
-  const content = activeTab === 'shop' && ['STAFF','OWNER'].includes(role)
+  const panel = activeTab === 'ai-operations' && ['ADMIN', 'OWNER'].includes(role)
+    ? <AiOperations key={user.id} token={token} /> : activeTab === 'shop'  && ['STAFF','OWNER'].includes(role)
     ? <Shop key={role} token={token} staff owner={role==='OWNER'} bookingFilter={shopFilter} /> : activeTab === 'profile' ? <ProfileTab user={user} token={token} /> : <Dashboard onShop={id => { setShopFilter(id); setActiveTab('shop'); }} user={user} token={token} activeTab={activeTab} setActiveTab={setActiveTab} onDataChange={role === 'CUSTOMER' ? setCustomerData : undefined} target={customerTarget} />;
+  const content = <React.Suspense fallback={<p role="status" className="p-4">Đang tải nội dung…</p>}>
+    {panel}
+  </React.Suspense>;
   if (role === 'CUSTOMER' && userRoles.length === 1) return <CustomerPortal user={user} token={token} activeTab={activeTab} setActiveTab={setActiveTab} data={customerData} onSearchSelect={target => { setCustomerTarget(target); setActiveTab(target.tab); }} onLogout={async () => { await logout(); window.location.assign('/'); }}>
     {activeTab === 'profile' ? <><div className="pc-heading"><div><h1>Hồ sơ cá nhân</h1><p>Thông tin của bạn, luôn được cập nhật.</p></div></div>{content}</> : content}
   </CustomerPortal>;

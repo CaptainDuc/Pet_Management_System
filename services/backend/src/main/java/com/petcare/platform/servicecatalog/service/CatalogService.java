@@ -25,6 +25,7 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -40,6 +41,24 @@ public class CatalogService {
         var selected = ids.stream().map(this::findActive).toList();
         validateSelection(selected);
         return selected;
+    }
+
+    /** Load alternative plans together, validating each independently and retaining step order. */
+    @Transactional(readOnly = true)
+    public List<List<Integer>> planDurations(List<List<UUID>> plans) {
+        var ids = plans.stream().flatMap(List::stream).collect(Collectors.toSet());
+        var active = serviceRepository.activeWithComponents(ids).stream()
+                .collect(Collectors.toMap(CareService::getId, item -> item));
+        return plans.stream().map(plan -> {
+            if (plan.isEmpty()) throw new BusinessException("Vui lòng chọn ít nhất một dịch vụ.");
+            var selected = plan.stream().map(id -> {
+                var item = active.get(id);
+                if (item == null) throw new ResourceNotFoundException("Service", id);
+                return item;
+            }).toList();
+            validateSelection(selected);
+            return selected.stream().map(CareService::getDurationMinutes).toList();
+        }).toList();
     }
 
     public static void validateSelection(List<CareService> selected) {

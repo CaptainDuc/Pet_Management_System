@@ -3,7 +3,7 @@ import RecommendationCard, { RecommendationPriority } from './RecommendationCard
 import RecommendationFeedback from './RecommendationFeedback';
 import useRecommendationFeedback from './useRecommendationFeedback';
 import useRecommendationExposure from './useRecommendationExposure';
-import { canRefine, planTracking } from './recommendation';
+import { canRefine, explainablePlans, planTracking } from './recommendation';
 import RecommendationExplanation from './RecommendationExplanation';
 import ChatSources from './ChatSources';
 import React, { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -169,10 +169,7 @@ export default function BookingChat({ onCart, onPetsLoaded, user, token }) {
     if (!busy && !event.repeat) send();
   }
   const draft = failure ? null : reply?.draft, booking = reply?.booking;
-  const eligible = showChoices && !reply.tools?.includes('recommend_products')
-    ? reply.choices.filter(c => !c.variantIds?.length && c.productTotal == null &&
-        ['adaptive-v2', 'knowledge-based-v1'].includes(c.modelVersion) && planTracking(c, reply.choices)?.optionId)
-    : [];
+  const eligible = showChoices ? explainablePlans(reply) : [];
   const groups = eligible.filter(c => c.rank === 1 && eligible.some(other =>
     other.recommendationId === c.recommendationId && other.rank === 2));
   const messages = reply?.messages || [];

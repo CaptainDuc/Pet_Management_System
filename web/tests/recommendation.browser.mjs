@@ -734,3 +734,48 @@ test('Owner sees aggregate survey responses on demand including the empty state'
   assert.doesNotMatch(await page.locator('body').innerText(), /NaN|undefined/);
   await page.screenshot({path:'../services/backend/target/study-owner.png'});
 });
+
+test('Operations shows request denominators, empty days, reload failure and recovery', async t => {
+  const account = { ...user, role: 'OWNER', roles:['OWNER'] };
+  const daily = [{date:'2026-12-21',requests:30,offered:27,displayed:24,selected:18,firstSelected:12,
+    feedback:9,noCandidates:3,adaptive:7,explicitPriority:2,invalidProfile:0},
+    {date:'2026-12-22',requests:10,offered:9,displayed:8,selected:6,firstSelected:4,
+      feedback:3,noCandidates:1,adaptive:2,explicitPriority:1,invalidProfile:0}];
+  const traffic = {calls:0,errors:0,meanMillis:null};
+  let broken = false;
+  const {page, calls} = await open(t, {user:account, accessToken:'fixture'}, async (route,path) => {
+    if (path === '/users/me') return ok(route, account);
+    if (path === '/analytics/dashboard') return ok(route, {month:'2026-12',totalRevenue:0,paidBookings:0,
+      totalBookings:0, completedBookings:0,services:[],ratings:{count:0}});
+    if (path !== '/ai/operations') return ok(route, []);
+    if (broken) return fail(route,503,'offline');
+    const days = new URL(route.request().url()).searchParams.get('days');
+    return ok(route, {measuredAt:'2026-12-22T09:30:00Z',monitoringSince:'2026-12-21T03:15:00Z',
+      daily:days === '7' ? daily : [], recommendationEngine:days === '7' ? {calls:42,errors:1,meanMillis:31.2} : traffic,
+      backendHttp:{calls:1223,errors:0,meanMillis:12.5}});
+  });
+  await page.goto(server.resolvedUrls.local[0]+'dashboard?tab=ai-operations');
+  await page.getByText('40 lượt gợi ý').waitFor();
+  const measures = page.locator('.ops-measure');
+  assert.deepEqual(await measures.locator('strong').allTextContents(), ['90%', '88,9%', '66,7%', '66,7%', '50%']);
+  await page.screenshot({path:'../services/backend/target/ops-wide.png',fullPage:true});
+  await page.locator('.pc-ops summary').click();
+  assert.equal(await page.locator('.pc-ops tbody tr').count(),2);
+  for (const width of [1024,768,390,360]) {
+    await page.setViewportSize({width,height:844});
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+      document.querySelector('.pc-ops').getBoundingClientRect().right <= innerWidth),true);
+  }
+  await page.screenshot({path:'../services/backend/target/ops-360.png',fullPage:true});
+  await button(page,'30 ngày').click();
+  await page.getByText('Chưa có lượt gợi ý dịch vụ').waitFor();
+  await page.getByText('Chưa ghi nhận yêu cầu.').waitFor();
+  assert.doesNotMatch(await page.locator('.pc-ops').innerText(), /NaN|undefined|40 lượt/);
+  broken = true;
+  await button(page,'Làm mới').click();
+  await page.getByRole('alert').filter({hasText:'Chưa tải'}).waitFor();
+  broken = false;
+  await button(page,'Thử lại').click();
+  await button(page,'Làm mới').waitFor();
+  assert.ok(calls.every(c => c.method === 'GET'));
+});

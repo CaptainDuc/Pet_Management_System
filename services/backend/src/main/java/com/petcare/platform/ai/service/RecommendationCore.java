@@ -6,6 +6,9 @@ import com.petcare.platform.ai.domain.RecommendationTracking;
 import com.petcare.platform.ai.domain.RecommendationTracking.Ranking;
 import com.petcare.platform.ai.dto.Recommendation.*;
 import com.petcare.platform.ai.service.RecommendationTrackingService.Generation;
+import com.petcare.platform.ai.service.RecommendationTrackingService.Plan;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +25,7 @@ class RecommendationCore {
     private final RecommendationClient engine;
     private final RecommendationRouting routing;
     private final ObjectMapper json;
+    private final MeterRegistry meters;
 
     record Prepared(RecommendationRequestIdentity identity, RecommendationService.Catalog catalog, Ranking ranking) {}
 
@@ -41,8 +45,17 @@ class RecommendationCore {
         var payload = new EngineRequest(input.serviceIds(), prepared.catalog.services(), history,
                 input.budget(), input.maxDurationMinutes(), ranking.modelVersion().dbValue(), true,
                 RecommendationRouting.weights(ranking));
-        var result = engine.recommend(payload);
-        var plans = RecommendationValidator.validate(payload, ranking.weights(), result);
+        var timer = Timer.start(meters);
+        EngineResponse result;
+        List<Plan> plans;
+        boolean success = false;
+        try {
+            result = engine.recommend(payload);
+            plans = RecommendationValidator.validate(payload, ranking.weights(), result);
+            success = true;
+        } finally {
+            timer.stop(meters.timer(RecommendationMonitoring.ENGINE_TIMER, "result", success ? "ok" : "error"));
+        }
         String message = result.message();
         if (paused) message += " Đang tạm dừng cá nhân hóa gợi ý dịch vụ cho bé.";
         if (ranking.rankingMode() == EXPLICIT_PRIORITY) {

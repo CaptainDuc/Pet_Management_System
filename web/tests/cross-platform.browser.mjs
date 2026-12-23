@@ -116,10 +116,30 @@ async function learnOnExpoWeb() {
   assert.equal((await visible).status(),200);
   assert.equal(events[0].optionId,top.optionId);
   await shot(expo,'02-expo-web-plan');
+  const writes = [];
+  const trackWrites = req => {
+    if (req.method() === 'POST' && /\/(booking-chat|feedback)$/.test(req.url())) writes.push(req.url());
+  };
+  expo.on('request', trackWrites);
+  await expo.route('**/explanation', r => r.fulfill({status:503, json:{message:'offline'}}), {times:1});
+  await button(expo,'Vì sao được gợi ý?').first().click();
+  await button(expo,'Thử lại').click();
+  await button(expo,'Xem cách PetCare đánh giá').click();
+  await expo.getByText(/Điểm dùng để xếp hạng/).waitFor();
+  await shot(expo,'p2-why');
+  await button(expo,'Đóng giải thích').click();
+  await button(expo,'So sánh phương án').first().click();
+  await button(expo,'Hạng 2 và 3').click();
+  await button(expo,'Xem chênh lệch điểm').click();
+  await expo.getByText(/Tổng điểm hiển thị/).waitFor();
+  await shot(expo,'p2-compare');
+  await button(expo,'Hạng 1 và 2').click();
+  expo.off('request',trackWrites);
+  assert.deepEqual(writes, []);
   // Exercise reload and lost-response retry against the real conversation.
   await expo.route('**/ai/booking-chat',route=>route.fulfill({status:409,json:{message:'CHAT_CHANGED'}}),{times:1});
   const latest = expo.waitForResponse(r=>r.url().includes('/ai/booking-chat/') && r.request().method()==='GET');
-  await button(expo,'Chọn phương án').first().click();
+  await button(expo,'Chọn phương án hạng 1').click();
   assert.equal((await latest).status(),200);
   let original;
   await expo.route('**/ai/booking-chat',route=>{
@@ -160,6 +180,11 @@ async function learnOnExpoWeb() {
   assert.equal((await second).request().postData(),failed);
   assert.equal((await second).status(),201);
   await expo.getByText('Đã ghi nhận phản hồi của bạn.').waitFor();
+  await button(expo,'Xem thay đổi sở thích').click();
+  await expo.getByText(/điểm phần trăm/).first().waitFor();
+  await expo.getByText(/Trước 52,50%.*Sau 57,25%/).waitFor();
+  await shot(expo,'p2-learning');
+  await button(expo,'Đóng thẻ sở thích').click();
   console.log('Expo Web LOW_PRICE 201',events.length,'impressions');
   return expo;
 }
@@ -223,6 +248,14 @@ async function catalogAndAdmin(expo) {
   assert.equal((await (await opened).json()).data.pendingFeedback,undefined);
   assert.equal(await expo.getByText(/Đã ghi nhận|Phản hồi về gợi ý|Mimi/).count(),0);
   const admin = await client(process.env.CATALOG_ADMIN);
+  const overview = admin.waitForResponse(r => new URL(r.url()).pathname.endsWith('/ai/operations') && r.request().method() === 'GET');
+  await button(admin,'Gợi ý AI & hệ thống').click();
+  const metrics = (await (await overview).json()).data;
+  assert.ok(metrics.daily.reduce((n,r) => n + r.feedback, 0) >= 3);
+  assert.ok(metrics.recommendationEngine.calls >= 4);
+  await admin.getByRole('heading',{name:'Từ gợi ý đến phản hồi'}).waitFor();
+  await admin.locator('.pc-ops summary').click();
+  await shot(admin,'p2-ops-live');
   await admin.getByText('Nhân sự',{exact:true}).first().click();
   await admin.getByRole('heading',{name:'Ca làm việc',exact:true}).waitFor();
   await button(admin,'Dịch vụ phụ trách').first().click();

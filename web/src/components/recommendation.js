@@ -71,6 +71,13 @@ export const criteria = [
   ['history', 'Dịch vụ quen thuộc', 'FAMILIAR_SERVICE', 'dịch vụ quen thuộc'],
 ];
 
+export function explainablePlans(reply) {
+  const choices = reply?.choices || [];
+  if (reply?.tools?.includes('recommend_products')) return [];
+  return choices.filter(c => !c.variantIds?.length && c.productTotal == null &&
+    ['adaptive-v2', 'knowledge-based-v1'].includes(c.modelVersion) && planTracking(c, choices)?.optionId);
+}
+
 // A restored chat can contain several agent calls. Bind every row to the visible offer.
 export function matchesOffer(data, recommendationId, choices) {
   const texts = values => Array.isArray(values) && values.every(v => typeof v === 'string' && v.trim());

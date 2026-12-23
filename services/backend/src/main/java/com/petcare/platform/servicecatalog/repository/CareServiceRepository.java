@@ -23,5 +23,8 @@ public interface CareServiceRepository
     boolean existsByActiveTrueAndIncludedServiceIdsContaining(UUID serviceId);
     boolean existsByActiveTrueAndRequiresVeterinarianFalseAndIncludedServiceIdsContaining(UUID serviceId);
 
+    @Query("select s from CareService s left join fetch s.includedServiceIds where s.active = true and s.id in :ids")
+    List<CareService> activeWithComponents(@Param("ids") Collection<UUID> ids);
+
     Optional<CareService> findByIdAndActiveTrue(UUID id);
 }

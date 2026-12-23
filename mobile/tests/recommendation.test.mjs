@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { chatRequest, createExposureTracker } from '../src/recommendationTracking.js';
-import { planTracking, feedbackFailure, mergePrompts, feedbackReceived, canRefine, priorities, planAvailability } from '../../web/src/components/recommendation.js';
+import { planTracking, explainablePlans, matchesOffer, learningResult, feedbackFailure, mergePrompts, feedbackReceived, canRefine, priorities, planAvailability } from '../../web/src/components/recommendation.js';
 
 const option = { recommendationId:randomUUID(), optionId:randomUUID() };
 const box = { y:100, height:500, width:300 };
@@ -109,4 +109,44 @@ test('Availability uses the studio clock and accepts older offers without a prev
   const preview = planAvailability({date,staffCount:1,staffName:'An',earliest:date+'T01:15:00Z'});
   assert.equal(preview.title, 'Sớm nhất 08:15 · 02/01/2027');
   assert.equal(preview.detail,'An · Chưa giữ chỗ');
+});
+
+test('Explanation is bound to service offers and hides behind products and legacy replies', () => {
+  const choices = [card];
+  assert.deepEqual(explainablePlans({ choices }), choices);
+  for (const item of [{ ...card, variantIds: [randomUUID()] }, { ...card, modelVersion: undefined },
+      { ...card, rank: 0 }, { ...card, productTotal: 0 }, { action:'PLAN', id:randomUUID() }])
+    assert.deepEqual(explainablePlans({ choices:[item] }), []);
+  assert.deepEqual(explainablePlans({choices, tools:['recommend_products']}), []);
+  const plan = {...card, name:'Combo', score:90, totalPrice:0, durationMinutes:60, components:[], extras:[]};
+  const data = {...option, modelVersion:card.modelVersion, basis:'Mặc định', needs:[], options:[plan], comparisons:[]};
+  assert.equal(matchesOffer(data, option.recommendationId, choices), true);
+  assert.equal(matchesOffer(data, randomUUID(), choices), false);
+  assert.equal(matchesOffer({...data, options:[{...plan, rank:2}]}, option.recommendationId, choices), false);
+});
+
+test('Reading a comparison cannot expose a card under the modal', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const seen = [];
+  const tracker = createExposureTracker(async url => { seen.push(url); return ack; });
+  tracker.enable(true);
+  tracker.viewport(100, 180);
+  tracker.layout(option, box);
+  tracker.cover(true);
+  t.mock.timers.tick(1000);
+  assert.equal(seen.length, 0);
+  tracker.cover(false);
+  t.mock.timers.tick(400);
+  await flush();
+  assert.equal(seen.length, 1);
+  tracker.stop();
+});
+
+test('Only a newly applied feedback revision shows changes', () => {
+  const change = {beforePercent:25, afterPercent:32.5, deltaPoints:7.5};
+  const response = {...option, preferenceUpdated:true, feedbackCount:1, reasons:['SHORT_DURATION'],
+    learningSummary:{previousRevision:0, currentRevision:1, price:change, duration:change, history:change}};
+  assert.equal(learningResult(response).duration.deltaPoints, 7.5);
+  assert.equal(learningResult({...response, duplicate:true}), null);
+  assert.equal(learningResult({...response, feedbackCount:2}), null);
 });

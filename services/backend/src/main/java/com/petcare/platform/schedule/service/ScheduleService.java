@@ -16,7 +16,6 @@ import com.petcare.platform.schedule.repository.ScheduleRepository;
 import com.petcare.platform.schedule.repository.TimeSlotRepository;
 import com.petcare.platform.pet.service.PetService;
 import com.petcare.platform.servicecatalog.domain.CareService;
-import com.petcare.platform.staff.domain.Staff;
 import com.petcare.platform.staff.repository.StaffRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -220,53 +219,62 @@ public class ScheduleService {
 
     private AvailableSlotsResponse availableSlotsForServices(LocalDate date, UUID staffId, List<UUID> requestedServices,
             boolean includeBooked, Integer neededMinutes, Set<UUID> alreadyHeld, List<Integer> durations, List<TimeSlot> petSlots) {
-        AvailableSlotsResponse empty = new AvailableSlotsResponse(date, ZONE.getId(), List.of());
+        var day = loadDay(date, staffId, List.of(requestedServices));
+        return matchingSlots(day, requestedServices, includeBooked, neededMinutes, alreadyHeld, durations, petSlots);
+    }
 
-        List<Schedule> schedules = scheduleRepository.findByWorkDateAndAvailableTrue(date).stream()
-                .filter(s -> staffId == null || s.getStaffId().equals(staffId))
-                .toList();
-        if (schedules.isEmpty()) {
-            return empty;
+    /** One read per data set for this turn only. Booking and confirmation always read again. */
+    @Transactional(readOnly = true)
+    public List<AvailableSlotsResponse> availableForPlans(LocalDate date, List<List<UUID>> plans, UUID petId) {
+        if (plans.isEmpty()) return List.of();
+        var petSlots = visiblePetSlots(date, petId);
+        var durations = catalogService.planDurations(plans);
+        var day = loadDay(date, null, plans);
+        var results = new ArrayList<AvailableSlotsResponse>();
+        for (int i = 0; i < plans.size(); i++) {
+            var steps = durations.get(i);
+            results.add(matchingSlots(day, plans.get(i), false, steps.stream().mapToInt(Integer::intValue).sum(),
+                    Set.of(), steps, petSlots));
         }
+        return results;
+    }
 
-        Map<UUID, Staff> staffById = staffRepository
-                .findByIdInAndActiveTrue(schedules.stream().map(Schedule::getStaffId).distinct().toList())
-                .stream()
-                .collect(Collectors.toMap(Staff::getId, st -> st));
-        if (staffById.isEmpty()) {
-            return empty;
-        }
+    private record Day(LocalDate date, List<Schedule> schedules, Map<UUID, StaffRepository.DirectoryEntry> directory,
+                       Map<UUID, Set<UUID>> skills, Map<UUID, List<TimeSlot>> slots) {}
 
-        Map<UUID, Set<UUID>> servicesByStaff = new HashMap<>();
-        staffRepository.availableServices(staffById.keySet()).forEach(skill ->
-                servicesByStaff.computeIfAbsent(skill.getStaffId(), k -> new HashSet<>())
-                        .add(skill.getServiceId()));
-
-        List<Schedule> usable = schedules.stream()
-                .filter(s -> staffById.containsKey(s.getStaffId()))
-                .filter(s -> servicesByStaff.getOrDefault(s.getStaffId(), Set.of()).containsAll(requestedServices))
-                .toList();
-        if (usable.isEmpty()) {
-            return empty;
-        }
-
-        Map<UUID, List<TimeSlot>> slotsBySchedule = timeSlotRepository
-                .findByScheduleIdInOrderByStartTimeAsc(usable.stream().map(s -> s.getId()).toList())
-                .stream()
-                .collect(Collectors.groupingBy(TimeSlot::getScheduleId));
-
-        var directory = staffRepository.directoryById(staffById.keySet()).stream()
+    private Day loadDay(LocalDate date, UUID staffId, List<List<UUID>> plans) {
+        var schedules = scheduleRepository.findByWorkDateAndAvailableTrue(date).stream()
+                .filter(s -> staffId == null || s.getStaffId().equals(staffId)).toList();
+        var empty = new Day(date, List.of(), Map.of(), Map.of(), Map.of());
+        if (schedules.isEmpty()) return empty;
+        var staffIds = schedules.stream().map(Schedule::getStaffId).distinct().toList();
+        var directory = staffRepository.directoryById(staffIds).stream()
                 .filter(StaffRepository.DirectoryEntry::getActive)
                 .collect(Collectors.toMap(StaffRepository.DirectoryEntry::getId, entry -> entry));
+        if (directory.isEmpty()) return empty;
+        Map<UUID, Set<UUID>> skills = new HashMap<>();
+        staffRepository.availableServices(directory.keySet()).forEach(skill ->
+                skills.computeIfAbsent(skill.getStaffId(), k -> new HashSet<>()).add(skill.getServiceId()));
+        var usable = schedules.stream()
+                .filter(s -> directory.containsKey(s.getStaffId()))
+                .filter(s -> plans.stream().anyMatch(skills.getOrDefault(s.getStaffId(), Set.of())::containsAll))
+                .toList();
+        if (usable.isEmpty()) return empty;
+        var slots = timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(usable.stream().map(Schedule::getId).toList())
+                .stream().collect(Collectors.groupingBy(TimeSlot::getScheduleId));
+        return new Day(date, usable, directory, skills, slots);
+    }
+
+    private AvailableSlotsResponse matchingSlots(Day day, List<UUID> requestedServices,
+            boolean includeBooked, Integer neededMinutes, Set<UUID> alreadyHeld, List<Integer> durations, List<TimeSlot> petSlots) {
         Instant now = Instant.now();
         List<StaffSlots> result = new ArrayList<>();
-        for (Schedule schedule : usable) {
-            var worker = directory.get(schedule.getStaffId());
-            if (worker == null) continue;
-            List<UUID> serviceIds = List.copyOf(
-                    servicesByStaff.getOrDefault(schedule.getStaffId(), Set.of()));
-
-            List<TimeSlot> ordered = slotsBySchedule.getOrDefault(schedule.getId(), List.of());
+        for (Schedule schedule : day.schedules()) {
+            var skills = day.skills().getOrDefault(schedule.getStaffId(), Set.of());
+            if (!skills.containsAll(requestedServices)) continue;
+            var worker = day.directory().get(schedule.getStaffId());
+            List<UUID> serviceIds = List.copyOf(skills);
+            List<TimeSlot> ordered = day.slots().getOrDefault(schedule.getId(), List.of());
             List<SlotView> views = new ArrayList<>();
             for (TimeSlot first : ordered) {
                 if (!first.getStartTime().isAfter(now)) continue;
@@ -288,7 +296,7 @@ public class ScheduleService {
                         schedule.getStartTime(), schedule.getEndTime(), views));
             }
         }
-        return new AvailableSlotsResponse(date, ZONE.getId(), result);
+        return new AvailableSlotsResponse(day.date(), ZONE.getId(), result);
     }
 
     /**

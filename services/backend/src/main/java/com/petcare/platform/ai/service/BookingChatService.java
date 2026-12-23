@@ -125,7 +125,11 @@ public class BookingChatService {
     }
 
     private List<Slot> available(LocalDate date, List<UUID> ids, UUID petId) {
-        return schedules.availableSlots(date,null,ids,false,petId).staff().stream()
+        return orderedSlots(schedules.availableSlots(date,null,ids,false,petId));
+    }
+
+    private List<Slot> orderedSlots(com.petcare.platform.schedule.dto.AvailableSlotsResponse response) {
+        return response.staff().stream()
                 .flatMap(staff->staff.slots().stream().filter(slot->slot.available() && slot.startTime().toInstant().isAfter(Instant.now()))
                         .map(slot->new Slot(slot.slotId(),staff.staffId(),staff.staffName(),slot.startTime(),slot.endTime())))
                 .sorted(Comparator.comparing(Slot::startTime).thenComparing(Slot::staffName,Comparator.nullsLast(String::compareTo)))
@@ -900,10 +904,13 @@ public class BookingChatService {
 
     private List<Choice> previewSlots(State state, PlanWindow window, List<Choice> cards, List<String> tools) {
         tools.add("find_available_slots");
-        return cards.stream().map(card -> {
-            var plan = state.recommendations.recommendations().stream()
-                    .filter(o -> o.optionId().equals(card.optionId())).findFirst().orElseThrow(ChatPlan::changed);
-            var options = available(window.date(), plan.serviceIds(), state.petId).stream()
+        var plans = cards.stream().map(card -> state.recommendations.recommendations().stream()
+                .filter(o -> o.optionId().equals(card.optionId())).findFirst().orElseThrow(ChatPlan::changed)
+                .serviceIds()).toList();
+        var results = schedules.availableForPlans(window.date(), plans, state.petId);
+        return java.util.stream.IntStream.range(0, cards.size()).mapToObj(i -> {
+            var card = cards.get(i);
+            var options = orderedSlots(results.get(i)).stream()
                     .filter(o -> inPeriod(window.period(), window.minute(), window.untilMinute(),
                             o.startTime().toLocalTime())).toList();
             if (options.isEmpty()) return card.withAvailability(new Availability(window.date(), null, null, 0));
