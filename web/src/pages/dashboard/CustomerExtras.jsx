@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Award, CheckCircle2, RefreshCw, Gift } from 'lucide-react';
 
-import BookingChat from '../../components/BookingChat';
+const BookingChat = React.lazy(() => import('../../components/BookingChat'));
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 

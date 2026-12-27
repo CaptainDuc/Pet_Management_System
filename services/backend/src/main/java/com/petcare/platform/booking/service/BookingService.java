@@ -103,6 +103,30 @@ public class BookingService {
 
     private record PlannedItem(CareService service, UUID slotId, List<UUID> reservedSlots, UUID staffId, UUID preference, String notes) {}
 
+    public record Quote(BigDecimal subtotal, BigDecimal total, int durationMinutes, int memberPercent) {}
+
+    @Transactional(readOnly = true)
+    public Quote quote(UUID customer, UUID petId, List<UUID> ids, String code) {
+        petRepository.findByIdAndActiveTrue(petId).filter(pet -> customer.equals(pet.getOwnerId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Pet", petId));
+        var services = catalogService.selection(ids);
+        var subtotal = services.stream().map(CareService::getBasePrice).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var amount = subtotal;
+        if (code != null && !code.isBlank()) {
+            var promotion = promotionService.validate(code, subtotal, customer);
+            if (!promotion.valid()) throw new BusinessException(promotion.message());
+            amount = promotion.finalAmount();
+        }
+        int percent = loyaltyService.previewDiscountPercent(customer);
+        return new Quote(subtotal, amount.subtract(memberDiscount(amount, percent)),
+                services.stream().mapToInt(CareService::getDurationMinutes).sum(), percent);
+    }
+
+    private static BigDecimal memberDiscount(BigDecimal amount, int percent) {
+        return amount.multiply(BigDecimal.valueOf(percent))
+                .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
+    }
+
     // ─── Đặt lịch ──────────────────────────────────────────────────────────
 
     @Transactional
@@ -158,9 +182,7 @@ public class BookingService {
         int memberPercent = loyaltyService.getDiscountPercent(
                 loyaltyService.getOrCreateAccount(customerId).getTier());
         if (memberPercent > 0) {
-            BigDecimal memberDiscount = booking.getTotalAmount()
-                    .multiply(BigDecimal.valueOf(memberPercent))
-                    .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
+            BigDecimal memberDiscount = memberDiscount(booking.getTotalAmount(), memberPercent);
             booking.setDiscountAmount(booking.getDiscountAmount().add(memberDiscount));
             booking.setTotalAmount(booking.getTotalAmount().subtract(memberDiscount));
             booking = bookingRepository.save(booking);

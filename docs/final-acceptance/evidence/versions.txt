@@ -1,0 +1,7 @@
+Windows 11 amd64 · 19/12/2026 · Asia/Ho_Chi_Minh (UTC+7)
+Docker Desktop desktop-linux · Compose v5.7.1 · Testcontainers 1.20.1 · pgvector/pgvector:pg16 · PostgreSQL 16.15 · RabbitMQ 3.13
+JDK 21.0.12.1 Oracle · Apache Maven 3.9.9 · Spring Boot backend 3.3.4 · Flyway V47
+Python 3.11.9 · FastAPI 0.165.1 · Pydantic 2.14.4 · Starlette 1.10.0 · httpx 0.29.0 · uvicorn 0.55.0 · psycopg 3.3.9
+Node 24.14.1 · Vite 5.4.21 · React Web 18.3.1 · playwright-core 1.66.0
+Expo 58.1.3 · React Native 0.88.2 · React Mobile 19.3.0 · Expo Go SDK 58 · AVD PetCare43 API 37 720 × 1600
+Kết xuất báo cáo · marked 18.2.0 · Mermaid 11.12.2 · Playwright Chromium

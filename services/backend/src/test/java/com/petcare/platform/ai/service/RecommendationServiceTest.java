@@ -43,9 +43,10 @@ class RecommendationServiceTest {
         s.setBasePrice(BigDecimal.valueOf(price)); s.setDurationMinutes(minutes); return s;
     }
     private EngineResponse response(BigDecimal price, List<UUID> ids) {
-        var option = new Option(ids, List.of(new Item(UUID.randomUUID(), "Untrusted item", BigDecimal.ONE, 1)),
-                price, 60, BigDecimal.ZERO, 90, new Scores(40, 35, 15, 0), List.of("Đáp ứng đủ nhu cầu."), List.of());
-        return new EngineResponse("knowledge-based-v1", BigDecimal.valueOf(200000), 60, 1, List.of(option), "Gợi ý");
+        var option = new EngineOption(ids, List.of(new Item(UUID.randomUUID(), "Untrusted item", BigDecimal.ONE, 1)),
+                price, 60, BigDecimal.ZERO, BigDecimal.valueOf(90), new Scores(40, 35, 15, 0),
+                List.of("Đáp ứng đủ nhu cầu."), List.of(), null, null);
+        return new EngineResponse("knowledge-based-v1", BigDecimal.valueOf(200000), 60, 1, List.of(option), "Gợi ý", null);
     }
 
     @Test void callsRemoteEngineWithOnlyCatalogueFeaturesAndKeepsCanonicalPricesAndNames() throws Exception {

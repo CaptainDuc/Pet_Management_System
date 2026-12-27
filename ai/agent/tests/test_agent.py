@@ -211,6 +211,27 @@ class AgentTest(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValidationError):
                 main.BookingArguments.model_validate(bad)
 
+    def test_service_priority_is_optional_and_learning_tools_are_absent(self):
+        tools = {t["function"]["name"]: t["function"]["parameters"] for t in main.TOOLS}
+        schema = tools["recommend_services"]
+        self.assertNotIn("priority", schema["required"])
+        self.assertEqual(set(schema["properties"]), {"petId", "serviceIds", "budget", "maxDurationMinutes", "priority"})
+        self.assertTrue(set(tools).isdisjoint({"submit_feedback", "update_preference", "change_weights",
+                                                "learn_preference", "confirm_recommendation_feedback"}))
+        for priority in (None, "LOW_PRICE", "SHORT_DURATION", "FAMILIAR_SERVICE"):
+            args = {"serviceIds": ["aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"], "priority": priority}
+            self.assertEqual(main.RecommendArguments.model_validate(args).priority, priority)
+            self.assertNotIn("priority", tools["recommend_products"]["properties"])
+
+    def test_service_call_rejects_protected_fields_before_forwarding_to_backend(self):
+        for field in ("weights", "alpha", "profileRevision", "rankingMode", "modelVersion", "customerId",
+                      "optionId", "recommendationId", "timestamp", "feedback", "priority"):
+            args = {"serviceIds": ["s1"], field: "invented"}
+            call = {"id": "c", "function": {"name": "recommend_services", "arguments": json.dumps(args)}}
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                main.parse_assistant({"choices": [{"message": {"tool_calls": [call]}}]},
+                                     {"recommend_services"}, self.request(), "groq")
+
 
 if __name__ == "__main__":
     unittest.main()

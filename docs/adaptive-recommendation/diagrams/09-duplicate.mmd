@@ -1,0 +1,22 @@
+sequenceDiagram
+    participant A as Giao dịch A
+    participant D as PostgreSQL
+    participant B as Giao dịch B
+    Note over A,B: Cùng khách, thú cưng hoạt động và cùng mã gợi ý
+    A->>D: Khóa chia sẻ thú cưng và khóa ghi yêu cầu
+    B->>D: Khóa chia sẻ thú cưng
+    B->>D: FOR UPDATE cùng yêu cầu
+    Note over D,B: B chờ khóa của A
+    A->>D: Kiểm tra điều kiện và khóa hồ sơ
+    A->>D: Ghi phản hồi và cập nhật một lần
+    A->>D: COMMIT
+    D-->>B: B lấy được khóa yêu cầu
+    B->>D: Tìm phản hồi theo khách và mã gợi ý
+    D-->>B: Bản ghi đã được A ghi nhận
+    alt Cùng phương án và tập lý do chuẩn
+        B->>D: COMMIT, giữ nguyên hồ sơ
+        Note over B: HTTP 200, duplicate = true
+    else Khác phương án hoặc tập lý do
+        B->>D: ROLLBACK
+        Note over B: HTTP 409, FEEDBACK_CONFLICT
+    end

@@ -91,4 +91,4 @@ Tám tài khoản có địa chỉ từ `ai.demo.01@petcare.invalid` đến `ai.
 
 Mười hai lượt hoàn tất mang nhãn `[DEMO AI]`, có ngày trước tháng hiện tại, giảm trọn giá trị, không giữ ô giờ, không tạo hóa đơn hay trả tiền. Hồ sơ và các lượt này vẫn xuất hiện trong danh sách dữ liệu cục bộ, làm tăng số thú cưng đang hoạt động. Lệnh kiểm tra đăng nhập từng tài khoản, đối chiếu lịch sử, câu trả lời của trợ lý, điểm lịch sử và ngân sách sản phẩm rồi đăng xuất. Khi tự thêm lịch sử hoặc đổi thông tin mẫu, kết quả có thể khác kỳ vọng ban đầu.
 
-[Thuật toán gợi ý](recommendations.md) đọc các dịch vụ đã hoàn tất của từng bé khi nhận yêu cầu. Hệ thống chưa tự huấn luyện mô hình từ tài khoản, chưa thu nhãn phản hồi của khách và không tự nạp hồ sơ vào kho RAG.
+[Thuật toán gợi ý](recommendations.md) đọc các dịch vụ đã hoàn tất của từng bé khi nhận yêu cầu. V2 cập nhật trọng số riêng của bé theo phản hồi chủ động. Khảo sát tách biệt với phản hồi học sở thích và kho RAG. Xem [kiểm thử 6.1–6.5](recommendation-6.1-6.5.md).

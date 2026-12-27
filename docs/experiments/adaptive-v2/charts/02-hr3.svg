@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" font-family="Arial, sans-serif" role="img">
+<title>Tỷ lệ tìm thấy mục tiêu trong ba hạng đầu</title>
+<rect x="0" y="0" width="1200" height="680" fill="white"/>
+<rect x="48" y="34" width="6" height="71" fill="#007561"/>
+<text x="74" y="62" text-anchor="start" fill="#102d42" font-size="34" font-weight="700">Tỷ lệ tìm thấy mục tiêu trong ba hạng đầu</text>
+<text x="75" y="100" text-anchor="start" fill="#455f70" font-size="21" font-weight="400">90 tình huống tại mỗi mốc   ·   α = 0,10   ·   Phản hồi nhất quán</text>
+<rect x="935" y="136" width="20" height="16" fill="#3156a1"/>
+<text x="965" y="151" text-anchor="start" fill="#102d42" font-size="20" font-weight="700">V1</text>
+<rect x="1040" y="136" width="20" height="16" fill="#007561"/>
+<text x="1070" y="151" text-anchor="start" fill="#102d42" font-size="20" font-weight="700">V2</text>
+<text x="48" y="151" text-anchor="start" fill="#455f70" font-size="20" font-weight="400">HR@3 (%)</text>
+<line x1="112" y1="530" x2="1150" y2="530" stroke="#455f70" stroke-width="1" stroke-dasharray="none"/>
+<text x="94" y="537" text-anchor="end" fill="#455f70" font-size="19" font-weight="400">0</text>
+<line x1="112" y1="465" x2="1150" y2="465" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="94" y="472" text-anchor="end" fill="#455f70" font-size="19" font-weight="400">20</text>
+<line x1="112" y1="400" x2="1150" y2="400" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="94" y="407" text-anchor="end" fill="#455f70" font-size="19" font-weight="400">40</text>
+<line x1="112" y1="335" x2="1150" y2="335" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="94" y="342" text-anchor="end" fill="#455f70" font-size="19" font-weight="400">60</text>
+<line x1="112" y1="270" x2="1150" y2="270" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="94" y="277" text-anchor="end" fill="#455f70" font-size="19" font-weight="400">80</text>
+<line x1="112" y1="205" x2="1150" y2="205" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="94" y="212" text-anchor="end" fill="#455f70" font-size="19" font-weight="400">100</text>
+<rect x="137.3" y="233.889" width="74" height="296.111" fill="#3156a1"/>
+<text x="174.3" y="220.889" text-anchor="middle" fill="#3156a1" font-size="20" font-weight="700">91,1</text>
+<rect x="220.3" y="233.889" width="74" height="296.111" fill="#007561"/>
+<text x="257.3" y="220.889" text-anchor="middle" fill="#007561" font-size="20" font-weight="700">91,1</text>
+<text x="215.8" y="563" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">0</text>
+<rect x="344.9" y="233.889" width="74" height="296.111" fill="#3156a1"/>
+<text x="381.9" y="220.889" text-anchor="middle" fill="#3156a1" font-size="20" font-weight="700">91,1</text>
+<rect x="427.9" y="219.444" width="74" height="310.556" fill="#007561"/>
+<text x="464.9" y="206.444" text-anchor="middle" fill="#007561" font-size="20" font-weight="700">95,6</text>
+<text x="423.4" y="563" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">1</text>
+<rect x="552.5" y="233.889" width="74" height="296.111" fill="#3156a1"/>
+<text x="589.5" y="220.889" text-anchor="middle" fill="#3156a1" font-size="20" font-weight="700">91,1</text>
+<rect x="635.5" y="212.222" width="74" height="317.778" fill="#007561"/>
+<text x="672.5" y="199.222" text-anchor="middle" fill="#007561" font-size="20" font-weight="700">97,8</text>
+<text x="631" y="563" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">3</text>
+<rect x="760.1" y="233.889" width="74" height="296.111" fill="#3156a1"/>
+<text x="797.1" y="220.889" text-anchor="middle" fill="#3156a1" font-size="20" font-weight="700">91,1</text>
+<rect x="843.1" y="208.611" width="74" height="321.389" fill="#007561"/>
+<text x="880.1" y="195.611" text-anchor="middle" fill="#007561" font-size="20" font-weight="700">98,9</text>
+<text x="838.6" y="563" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">5</text>
+<rect x="967.7" y="233.889" width="74" height="296.111" fill="#3156a1"/>
+<text x="1004.7" y="220.889" text-anchor="middle" fill="#3156a1" font-size="20" font-weight="700">91,1</text>
+<rect x="1050.7" y="205" width="74" height="325" fill="#007561"/>
+<text x="1087.7" y="192" text-anchor="middle" fill="#007561" font-size="20" font-weight="700">100,0</text>
+<text x="1046.2" y="563" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">10</text>
+<text x="630" y="603" text-anchor="middle" fill="#455f70" font-size="20" font-weight="400">Số phản hồi đã học</text>
+<line x1="48" y1="623" x2="1152" y2="623" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="48" y="656" text-anchor="start" fill="#455f70" font-size="17" font-weight="400">PETCARE    /    3.0     •     Mô phỏng ngoại tuyến     /     Hình 02</text>
+<text x="1152" y="656" text-anchor="end" fill="#455f70" font-size="17" font-weight="400">metrics_by_feedback.csv</text>
+</svg>

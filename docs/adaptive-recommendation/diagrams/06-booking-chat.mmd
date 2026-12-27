@@ -1,0 +1,35 @@
+sequenceDiagram
+    actor U as Khách hàng
+    participant B as BookingChatService
+    participant T as Turn và lõi gợi ý
+    participant E as FastAPI
+    participant DB as PostgreSQL
+    U->>B: MESSAGE có đủ thông tin
+    Note over B,DB: Giao dịch của lượt hội thoại
+    B->>DB: Mở hoặc khóa phiên FOR UPDATE
+    B->>B: Kiểm tra thời hạn, requestId, hash và revision
+    alt Gửi lại đúng lượt cuối
+        Note over B,DB: Làm mới quyền phản hồi và kết thúc giao dịch
+        B-->>U: Phát lại sau làm mới thông tin phản hồi
+    else Lượt mới theo luật
+        B->>T: recommend với CHAT_RULE
+        T->>DB: Kiểm tra thú cưng, đọc dữ liệu cần thiết
+        T->>E: POST /recommend
+        E-->>T: Kết quả
+        T->>T: Kiểm chứng, cấp mã trong bộ nhớ
+        T-->>B: Phương án
+        B->>T: finish với danh sách thẻ cuối cùng
+        T->>DB: Khóa thú cưng, lưu kết quả, ghi OFFERED cho thẻ PLAN
+        B->>DB: Lưu trạng thái, phản hồi cuối và tăng revision
+        Note over B,DB: COMMIT
+        B-->>U: Thẻ PLAN
+    end
+    opt Lượt mới chọn một thẻ có theo dõi
+        U->>B: PLAN, choiceId và revision
+        B->>DB: Khóa lại phiên trong giao dịch mới
+        B->>T: select kiểm tra thẻ cuối, phạm vi và danh mục
+        T->>DB: Ghi SELECTED
+        B->>DB: Lưu trạng thái tiếp tục đặt lịch
+        Note over B,DB: COMMIT, chưa học EMA
+        B-->>U: Hỏi thêm, đề xuất giờ hoặc bản nháp
+    end

@@ -26,7 +26,7 @@ erDiagram
 
 Lịch dùng `schedules`, `time_slots` và `booking_item_slots`. Xem [vòng đời lịch](appointment-lifecycle.md). Hệ thống dùng `loyalty_accounts` để tính điểm và `booking_chat_sessions` để lưu phiên đặt lịch. Kho tài liệu `pet_rag` tách riêng, xem [lược đồ pgvector](../ai/rag/pgvector_bundle/pgvector_schema.sql).
 
-## Nghiệp vụ chính · [Flyway V46](../services/backend/src/main/resources/db/migration/)
+## Nghiệp vụ chính · [Flyway V49](../services/backend/src/main/resources/db/migration/)
 
 | Bảng | Cột và kiểu dữ liệu | Tham chiếu |
 |---|---|---|
@@ -83,6 +83,16 @@ Lịch dùng `schedules`, `time_slots` và `booking_item_slots`. Xem [vòng đ�
 | `vaccinations` | `id* uuid`, `pet_id uuid`, `vaccine_name varchar(255)`, `administered_date date`, `next_due_date date?`, `vet_name varchar(255)?`, `batch_number varchar(100)?`, `created_at timestamptz`, `updated_at timestamptz`, `version bigint` | `pet_id → pets.id` |
 | `veterinarian_schedules` | `id* uuid`, `veterinarian_id uuid`, `work_date date`, `start_time time without time zone`, `end_time time without time zone`, `is_available boolean`, `created_at timestamptz`, `updated_at timestamptz`, `version bigint` | `veterinarian_id → veterinarians.id` |
 | `veterinarians` | `id* uuid`, `user_id uuid`, `license_number varchar(100)`, `specialization varchar(255)?`, `years_experience integer?`, `bio text?`, `consultation_fee numeric(12,2)?`, `is_active boolean`, `created_at timestamptz`, `updated_at timestamptz`, `version bigint` | `user_id → users.id` |
+
+### Gợi ý dịch vụ và khảo sát · V47 đến V49
+
+| Bảng | Dữ liệu chính | Quan hệ |
+|---|---|---|
+| `recommendation_requests` | Yêu cầu, mô hình, chế độ xếp hạng và bản chụp đầu vào | Khách hàng, thú cưng và hội thoại nếu có |
+| `recommendation_options` | Phương án, điểm, trạng thái và thứ hạng | Thuộc một lượt gợi ý |
+| `recommendation_preferences` | Trọng số, số phản hồi, `paused`, `reset_revision`, `control_version` | Một dòng cho mỗi cặp khách và thú cưng có hồ sơ |
+| `recommendation_feedback` | Lý do, phiên bản và trọng số trước và sau | Liên kết yêu cầu, phương án và hồ sơ |
+| `recommendation_study` | Phiên bản khảo sát, cách trình bày, hai câu trả lời, thời điểm gửi | Khóa chính `customer_id → users.id`. Xóa khi khách rút câu trả lời hoặc tài khoản bị xóa |
 
 ## Thanh toán · [Flyway V5](../services/payment-service/src/main/resources/db/migration/)
 

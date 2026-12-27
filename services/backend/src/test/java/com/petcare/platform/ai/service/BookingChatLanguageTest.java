@@ -43,6 +43,15 @@ class BookingChatLanguageTest {
         assertThat(parse("giờ nào cũng được",today).period()).isEqualTo("ANY");
         assertThat(parse("3 giờ rưỡi chiều",today).minute()).isEqualTo(930);
     }
+    @Test void aTimeRangeCannotOverrideAnInvalidDateOrNormalizeInvalidMinutes() {
+        for (String day : new String[]{"31/02/2026", "03/12/2026", "18/12/2026", "cuối tuần"})
+            assertThat(parse(day + " từ 14h đến 16h", today).error()).as(day)
+                    .isNotNull().isEqualTo(parse(day, today).error());
+        assertThat(parse("Ngày mai từ 14:60 đến 16:00", today).error()).isNotNull();
+        assertThat(parse("Ngày mai từ 14:30 đến 16:90", today).error()).isNotNull();
+        assertThat(parse("17/12/2026 từ 14:30 đến 16:59", today).error()).isNull();
+    }
+
     @Test void asksAgainForAmbiguousInvalidOrOutOfRangeInput() {
         assertThat(parse("cuối tuần",today).date()).isNull();
         assertThat(parse("cuối tuần",today).error()).isNotNull();

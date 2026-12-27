@@ -1,0 +1,12 @@
+{
+  "branch": "develop",
+  "head": "8c6651a005f3d926f74854f761d829b809ab0196",
+  "production": {
+    "files": 543,
+    "sha256": "8ff38a16244180adeac9d6612d7e7e0de33c5b704fc66c3de61e9dbaabd1aeb2"
+  },
+  "tests_scripts_and_production": {
+    "files": 675,
+    "sha256": "ea476c58414ea60124b2ab8a50ce40d33f84ae16505d1a8131138dd02af73fb6"
+  }
+}

@@ -7,6 +7,7 @@ import api, { rows } from '../../src/api/client';
 import { C, S } from '../../src/theme';
 import { Badge, Button, Choice, Field, Message, Page, PetCard } from '../../src/ui';
 import { PET_SPECIES, speciesLabel, speciesValue } from '../../src/petSpecies';
+import PetPreferences from '../../src/PetPreferences';
 import { petAge, petGender } from '../../src/petPresentation';
 
 export default function Pets() {
@@ -148,6 +149,7 @@ export default function Pets() {
         {selected.notes ? <Text style={S.body}>{selected.notes}</Text> : null}
         <Button title="Chỉnh sửa hồ sơ" secondary icon="create-outline" onPress={() => setForm({ ...selected, species: speciesValue(selected.species), weight: selected.weight ? String(selected.weight) : '' })} />
       </View>
+      <PetPreferences key={selected.id} petId={selected.id} />
       <Text style={S.heading}>{archive ? 'Hồ sơ y tế đã lưu' : 'Lịch sử chăm sóc'}</Text>
       {healthLoading || healthError ? <Message loading={healthLoading} error={healthError} retry={() => setSelected({ ...selected })} /> : !archive ? (
         visits.length ? <View style={S.card}>{visits.map(visit => <View key={visit.itemId} style={{ gap: 6 }}>

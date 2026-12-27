@@ -4,6 +4,7 @@ build/
 out/
 *.class
 *.jar
+!/services/*/.mvn/wrapper/maven-wrapper.jar
 *.war
 
 # ─── Dependencies ───────────────────────────────────────────────────────────────
@@ -12,12 +13,22 @@ node_modules/
 .venv/
 __pycache__/
 *.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
 # ─── Environment & secrets ──────────────────────────────────────────────────────
 .env
-.env.local
+.env.*
+!.env.example
+!.env.*.example
 *.pem
 *.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+/secrets/
 
 # ─── IDE / Editor ───────────────────────────────────────────────────────────────
 .idea/
@@ -30,14 +41,19 @@ __pycache__/
 # ─── OS ─────────────────────────────────────────────────────────────────────────
 .DS_Store
 Thumbs.db
+*.tmp
+*.swp
+*~
+/.github/*.bak
 
 # ─── Logs & local runtime ───────────────────────────────────────────────────────
 *.log
-logs/
-
-/.github
-
-web/dist/
+/logs/
+/web/coverage/
+/web/playwright-report/
+/web/test-results/
+/mobile/coverage/
+/web/dist/
 .vite/
 /mobile/android/
 /mobile/.expo-export/
@@ -53,4 +69,60 @@ web/dist/
 # Local test login credentials
 /TAI_KHOAN_KIEM_THU*.local.txt
 /.local-backups/
+/*.dump
+/*.backup
+/*.sql.gz
+/backup-*.sql
+/dump-*.sql
+/infrastructure/postgres/backups/
 /ai/rag/pgvector_ingest_report.json
+
+# Local handoff packages
+/docs/petcare-catalog-design.zip
+/docs/petcare-catalog-implementation.zip
+/docs/petcare-cross-platform.zip
+/docs/petcare-final-acceptance.zip
+/docs/petcare-final-acceptance.zip.sha256
+
+# 4.4 replay copies identical to docs/experiments/adaptive-v2 and the tie analysis
+/docs/final-acceptance/evidence/benchmark/adaptation_results.csv
+/docs/final-acceptance/evidence/benchmark/adaptation_summary.csv
+/docs/final-acceptance/evidence/benchmark/alpha_raw.csv
+/docs/final-acceptance/evidence/benchmark/candidates.csv
+/docs/final-acceptance/evidence/benchmark/constraint_violations.csv
+/docs/final-acceptance/evidence/benchmark/edge_cases.csv
+/docs/final-acceptance/evidence/benchmark/environment.json
+/docs/final-acceptance/evidence/benchmark/experiment_protocol.md
+/docs/final-acceptance/evidence/benchmark/metrics_by_alpha.csv
+/docs/final-acceptance/evidence/benchmark/metrics_by_feedback.csv
+/docs/final-acceptance/evidence/benchmark/metrics_by_profile.csv
+/docs/final-acceptance/evidence/benchmark/noise_raw.csv
+/docs/final-acceptance/evidence/benchmark/noise_runs.csv
+/docs/final-acceptance/evidence/benchmark/preregistration.json
+/docs/final-acceptance/evidence/benchmark/raw_results.csv
+/docs/final-acceptance/evidence/benchmark/robustness_results.csv
+/docs/final-acceptance/evidence/benchmark/scenarios.csv
+/docs/final-acceptance/evidence/benchmark/stress_raw.csv
+/docs/final-acceptance/evidence/benchmark/stress_results.csv
+/docs/final-acceptance/evidence/benchmark/tie_sensitivity.csv
+/docs/final-acceptance/evidence/benchmark/tie_sensitivity.svg
+/docs/final-acceptance/evidence/benchmark/weights.csv
+
+# 4.4 diagrams embedded in petcare-4.4.md (Mermaid) and index.html (SVG)
+/docs/final-acceptance/figures/conflicts.mmd
+/docs/final-acceptance/figures/conflicts.svg
+/docs/final-acceptance/figures/ema.mmd
+/docs/final-acceptance/figures/ema.svg
+/docs/final-acceptance/figures/generation.mmd
+/docs/final-acceptance/figures/generation.svg
+/docs/final-acceptance/figures/sequence.mmd
+/docs/final-acceptance/figures/sequence.svg
+/docs/final-acceptance/figures/shared.mmd
+/docs/final-acceptance/figures/shared.svg
+
+# Extra screenshots unused by the acceptance matrix and demo
+/docs/final-acceptance/figures/07-expo-web-conflict.png
+/docs/final-acceptance/figures/09-admin-validation.png
+/docs/final-acceptance/figures/android-confirmed.png
+/docs/final-acceptance/figures/android-draft.png
+/docs/final-acceptance/figures/android-feedback.png

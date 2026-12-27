@@ -125,6 +125,7 @@ def browser():
 
 def clients():
     run("web", ["node", "--test", *map(str, sorted((ROOT / "web/src").rglob("*.test.js")))])
+    run("mobile-recommendation", ["node", "--test", "mobile/tests/recommendation.test.mjs"])
     for name in ("mobile-appointments", "mobile-presentation", "remember-login", "pet-species"):
         run(name, ["node", f"scripts/check-{name}.mjs"])
     run("vite", ["npm.cmd" if WIN else "npm", "run", "build"], cwd=ROOT / "web")

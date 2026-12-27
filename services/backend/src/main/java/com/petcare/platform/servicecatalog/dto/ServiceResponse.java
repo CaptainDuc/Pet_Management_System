@@ -14,5 +14,6 @@ public record ServiceResponse(
         boolean isActive,
         Set<UUID> includedServiceIds,
         boolean requiresVeterinarian,
-        Set<UUID> coveredServiceIds
+        Set<UUID> coveredServiceIds,
+        Set<UUID> conflictingServiceIds
 ) {}

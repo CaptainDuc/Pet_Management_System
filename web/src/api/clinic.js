@@ -1,7 +1,7 @@
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 import { refreshAccessToken } from './session';
 
-async function request(endpoint, { method = "GET", token, body } = {}) {
+async function request(endpoint, { method = "GET", token, body, accept, signal } = {}) {
   const headers = {};
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
@@ -14,6 +14,7 @@ async function request(endpoint, { method = "GET", token, body } = {}) {
   try {
     response = await fetch(`${API_BASE}${endpoint}`, {
       method,
+      signal,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -21,6 +22,7 @@ async function request(endpoint, { method = "GET", token, body } = {}) {
       const freshToken = await refreshAccessToken(token);
       response = await fetch(`${API_BASE}${endpoint}`, {
         method,
+        signal,
         headers: { ...headers, Authorization: `Bearer ${freshToken}` },
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
@@ -49,6 +51,9 @@ async function request(endpoint, { method = "GET", token, body } = {}) {
     throw error;
   }
 
+  if (accept && (!payload?.success || !accept(response.status, payload.data))) {
+    throw new Error('Chưa xác nhận được kết quả từ máy chủ.');
+  }
   return payload?.data;
 }
 
@@ -83,9 +88,29 @@ export const clinicApi = {
   changeShopOrder: (id, action, token) => request(`/shop/orders/${id}/${action}`, { method: 'POST', token }),
   saveShopItem: (type, body, token) => request(`/shop/${type}${body.id ? '/' + body.id : ''}`,
     { method: body.id ? 'PUT' : 'POST', body, token }),
+  aiOperations: (token, days, signal) => request('/ai/operations' + query({ days }), { token, signal }),
+  studyStatus: (token, signal) => request('/ai/recommendations/study', { token, signal }),
+  submitStudy: (token, body, signal) => request('/ai/recommendations/study', { token, method: 'POST', body, signal }),
+  withdrawStudy: (token, signal) => request('/ai/recommendations/study', { token, method: 'DELETE', signal }),
+  studySummary: (token, signal) => request('/ai/recommendations/study/summary', { token, signal }),
+  petPreferences: (token, petId, before, signal) =>
+    request('/ai/recommendations/preferences/' + petId + query({ before }), { token, signal }),
+  updatePetPreferences: (token, petId, body, signal) =>
+    request('/ai/recommendations/preferences/' + petId, { token, method: 'POST', body, signal }),
   recommendProducts: (body, token) => request('/ai/recommendations/products', { method: 'POST', body, token }),
   recommendationOptions: token => request('/ai/recommendations/options', { token }),
   recommendServices: (token, body) => request('/ai/recommendations', { token, method: 'POST', body }),
+  recommendationExplanation: (token, recommendationId, signal) =>
+    request(`/ai/recommendations/${recommendationId}/explanation`, { token, signal }),
+  displayRecommendation: (token, { recommendationId, optionId }) =>
+    request(`/ai/recommendations/${recommendationId}/events`, {
+      token, method: 'POST', body: { optionId, eventType: 'DISPLAYED' }, accept: status => status === 200,
+    }),
+  submitRecommendationFeedback: (token, { recommendationId, optionId, reasons }) =>
+    request(`/ai/recommendations/${recommendationId}/feedback`, {
+      token, method: 'POST', body: { optionId, reasons }, signal: AbortSignal.timeout?.(15000),
+      accept: (status, data) => status === (data?.duplicate ? 200 : 201),
+    }),
   auditPage: (page, dateTo, token) => request('/audit' + query({ page, size: 30, dateTo }), { token }),
   bookingChat: (token, body) => request('/ai/booking-chat', { token, method: 'POST', body }),
   getBookingChat: (id, token) => request(`/ai/booking-chat/${id}`, { token }),

@@ -1,0 +1,23 @@
+flowchart TB
+    W["Web React · Nginx"] --> G["API Gateway · 8000"]
+    M["Mobile · Expo / React Native"] --> G
+    G --> P["Thanh toán · 8082"]
+    G --> B["Backend Spring Boot · 8080<br/>Thú cưng, dịch vụ, đặt lịch, cửa hàng, AI"]
+    G --> N["Thông báo · 8083"]
+    P --> DP[("PostgreSQL<br/>thanh toán")]
+    N --> DN[("PostgreSQL<br/>thông báo")]
+    P --> Q["RabbitMQ"]
+    B <--> Q
+    Q --> N
+    B --> D[("PostgreSQL<br/>nghiệp vụ")]
+    B --> C[("Redis")]
+    B --> A["AI Agent · 8001<br/>/step"]
+    B --> E["Gợi ý · 8004<br/>/recommend<br/>/recommend-products"]
+    B --> R["RAG · 8002<br/>/query"]
+    R --> V[("pet_rag<br/>pgvector")]
+    A -.-> L["Nhà cung cấp mô hình"]
+    R -.-> L
+    classDef core fill:#e3f2f5,stroke:#126474,color:#123b47
+    classDef rec fill:#e3f4e6,stroke:#32794c,color:#174122
+    class B,G core
+    class E rec

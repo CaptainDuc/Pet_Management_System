@@ -44,6 +44,12 @@ public class ServiceCatalogController {
                 PageResponse.from(catalogService.listServices(categoryId, search, pageable))));
     }
 
+    @GetMapping("/management")
+    @PreAuthorize("hasAuthority('service:write')")
+    public ResponseEntity<ApiResponse<List<ServiceResponse>>> managementList() {
+        return ResponseEntity.ok(ApiResponse.ok(catalogService.managementList()));
+    }
+
     @GetMapping("/categories")
     public ResponseEntity<ApiResponse<List<CategoryResponse>>> categories() {
         return ResponseEntity.ok(ApiResponse.ok(catalogService.listCategories()));

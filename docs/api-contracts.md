@@ -18,7 +18,7 @@ $api = 'http://localhost:8000/api/v1'
 
 ## Core
 
-Bảng tra theo nhóm nghiệp vụ, đối chiếu với OpenAPI khi Core đã áp dụng Flyway V46. Các tên như `CreateBookingRequest` dẫn tới cấu trúc dữ liệu trong phần `Schemas` của Swagger UI. Các đường dẫn `internal` dành cho giao tiếp giữa các dịch vụ và cần khóa nội bộ.
+Bảng tra theo nhóm nghiệp vụ, đối chiếu với OpenAPI khi Core đã áp dụng Flyway V49. Các tên như `CreateBookingRequest` dẫn tới cấu trúc dữ liệu trong phần `Schemas` của Swagger UI. Các đường dẫn `internal` dành cho giao tiếp giữa các dịch vụ và cần khóa nội bộ.
 
 ### Trợ lý và gợi ý
 
@@ -29,7 +29,23 @@ Bảng tra theo nhóm nghiệp vụ, đối chiếu với OpenAPI khi Core đã 
 | `/ai/recommendations` | POST | `Request` |
 | `/ai/recommendations/options` | GET | — |
 | `/ai/recommendations/products` | POST | `Request` |
+| `/ai/recommendations/{recommendationId}/events` | POST | `EventRequest` |
+| `/ai/recommendations/{recommendationId}/feedback` | POST | `FeedbackRequest` |
+| `/ai/recommendations/{recommendationId}/explanation` | GET | — |
+| `/ai/recommendations/preferences/{petId}` | GET | Tham số `before` tùy chọn |
+| `/ai/recommendations/preferences/{petId}` | POST | `PreferenceUpdate` |
+| `/ai/recommendations/study` | GET, DELETE | — |
+| `/ai/recommendations/study` | POST | `StudyResponse` |
+| `/ai/recommendations/study/summary` | GET | Chỉ OWNER, ADMIN |
 | `/ai/tips` | POST | `ChatRequest` |
+
+Xem [bộ lọc, điều khiển sở thích và khảo sát](recommendation-6.1-6.5.md) để biết quy tắc cập nhật và phân quyền.
+
+`GET /api/v1/ai/operations?days=7` dành cho `OWNER` và `ADMIN`. Chấp nhận 7 ngày mặc định hoặc 30 ngày. Phản hồi gồm `daily` theo ngày tạo gợi ý tại Việt Nam, `recommendationEngine` và `backendHttp` từ đầu phiên máy chủ, `monitoringSince` và `measuredAt`. API chỉ trả các số liệu tổng hợp. [Quy tắc đếm và mẫu số](recommendation-phase-2.md).
+
+Trong [OpenAPI cục bộ](http://localhost:8000/api-docs), `BookingChatRequest` và `BookingChatResponse` mô tả hội thoại. `RecommendationRequest` và `RecommendationResponse` mô tả gợi ý trực tiếp. Tên các trường JSON hiện có được giữ nguyên.
+
+Với gợi ý dịch vụ theo ngày, mỗi lựa chọn `PLAN` có thể kèm `availability` với `date`, `earliest`, `staffName` và `staffCount`. Trường này chỉ dùng để hiển thị. Khi chọn, ứng dụng vẫn gửi các mã của phương án như trước. Xem [hợp đồng và trường hợp thiếu giờ](recommendation-phase-1.md).
 
 ### Thống kê
 

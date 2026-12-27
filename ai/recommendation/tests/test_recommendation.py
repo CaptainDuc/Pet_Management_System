@@ -38,6 +38,29 @@ class RecommendationTest(unittest.TestCase):
         self.assertEqual(best["score"], 90)
         self.assertEqual(best["extraServices"], [])
 
+    def test_conflicts_apply_before_minima_in_both_versions(self):
+        fast = self.service(5, "Same service name", 100000, 30)
+        other = self.service(6, "Same service name", 20000, 15)
+        fast["conflictingServiceIds"] = [self.bath["id"]]
+        self.catalog += [fast, other, self.service(7, "Invalid combo", 0, 15, [1, 5])]
+        self.combo.update(price=0, durationMinutes=15)
+        for config in [{}, {"modelVersion":"adaptive-v2", "weights":{"price":"0.5","duration":"0.3","history":"0.2"}}]:
+            with self.assertRaises(ValidationError):
+                self.run_model((1,5), **config)
+            out = self.run_model((2,5), includeDiagnostics=True, **config)
+            self.assertEqual(out["candidateCount"], 1)
+            self.assertEqual(out["diagnostics"], {"minPrice":150000,"minDurationMinutes":
+                             self.nails["durationMinutes"] + fast["durationMinutes"]})
+            self.assertEqual(self.run_model((2,5), budget=149999, **config)["candidateCount"], 0)
+            self.assertEqual(self.run_model((5,6), **config)["candidateCount"], 1)
+
+    def test_empty_catalog_and_malformed_package(self):
+        self.catalog += [self.service(9, "Nested", 1, 15, [1,4]), self.service(10, "Missing", 0, 15, [1,99])]
+        self.assertEqual(self.run_model()["candidateCount"], 2)
+        self.catalog.clear()
+        with self.assertRaises(ValidationError):
+            self.run_model()
+
     def test_budget_and_duration_are_hard_constraints(self):
         self.assertEqual(len(self.run_model(budget=180000)["recommendations"]), 1)
         self.assertEqual(self.run_model(budget=179999)["recommendations"], [])

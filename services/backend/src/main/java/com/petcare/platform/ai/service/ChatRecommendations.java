@@ -2,6 +2,8 @@ package com.petcare.platform.ai.service;
 
 import com.petcare.platform.ai.dto.BookingChat.*;
 import com.petcare.platform.ai.dto.Recommendation;
+import com.petcare.platform.ai.domain.RecommendationPreference.Criterion;
+import com.petcare.platform.ai.domain.RecommendationTracking.Source;
 import com.petcare.platform.common.exception.BusinessException;
 import com.petcare.platform.pet.domain.Pet;
 import com.petcare.platform.servicecatalog.domain.CareService;
@@ -34,6 +36,32 @@ class ChatRecommendations {
             "(?<![\\d.,])([0-9]{1,3}(?:[., ][0-9]{3})+|[0-9]+(?:[.,][0-9]{1,2})?)\\s*(trieu|tr|k|nghin|ngan|vnd|d|₫)?(?![a-z0-9]|[.,]\\d)");
     private static final Pattern MINUTES = Pattern.compile("\\b(\\d{1,5})\\s*(phut|min)\\b");
     private static final Pattern HOURS = Pattern.compile("\\b(\\d{1,2})\\s*(tieng|gio|h)\\b");
+    private static final Map<Criterion, Pattern> PRIORITIES = Map.of(
+            Criterion.LOW_PRICE, Pattern.compile("\\b(re|gia thap|tiet kiem (?:tien|chi phi)|it ton tien)\\b"),
+            Criterion.SHORT_DURATION, Pattern.compile("\\b(nhanh|thoi (?:gian|luong) ngan|it thoi gian|tiet kiem thoi gian)\\b"),
+            Criterion.FAMILIAR_SERVICE, Pattern.compile("\\b(dich vu quen(?: thuoc)?|(?:da |tung |da tung )(?:su dung|dung|lam)|nhu lan truoc)\\b"));
+
+    // A constraint, a past turn or a model's guess is not a preference.
+    static Criterion priority(String text) {
+        String question = fold(text).replaceFirst("[?!.]+$", "");
+        if (question.matches("(co )?(goi|phuong an) nao (tiet kiem|re|nhanh) hon( khong)?"))
+            return question.contains("nhanh") ? Criterion.SHORT_DURATION : Criterion.LOW_PRICE;
+        var found = EnumSet.noneOf(Criterion.class);
+        for (var clause : question.replaceAll("\\btam (?:say )?nhanh\\b", "tam").split("[,.;!?]|\\b(?:nhung|thay vao do)\\b")) {
+            if (clause.matches(".*\\b(khong|dung (?:chon|uu tien|tim|lay)|chang|thoi khoi|bo qua|chua)\\b.*")
+                    || clause.matches(".*\\b(lich su|xem lai|tra cuu|da tung (?:dung|su dung) (?:dich vu )?(?:gi|nao))\\b.*")
+                    || !clause.matches(".*\\b(uu tien|muon|thich|can|chon|nhanh nhat|re nhat|thap nhat|ngan nhat)\\b.*"))
+                continue;
+            PRIORITIES.forEach((key, pattern) -> { if (pattern.matcher(clause).find()) found.add(key); });
+        }
+        return found.size() == 1 ? found.iterator().next() : null;
+    }
+
+    static boolean productIntent(String text) {
+        return !productTerms(text).isEmpty() || fold(text).matches(
+                ".*\\b(san pham|mua kem|mua them|thuc an|do an|thuc pham|snack|quan ao|trang phuc|do ve sinh)\\b.*")
+                || text.matches("(?siuU).*\\bmua\\b.*");
+    }
     private static final Map<String, Pattern> PRODUCT_TYPES = Map.of(
             "FOOD", Pattern.compile("\\b(hat|pate|banh thuong|sup thuong)\\b"),
             "CARE", Pattern.compile("\\b(sua tam|dau goi|khan tam|khan lau|khan uot|luoc|gang tay|ban chai rang|tui ve sinh)\\b"),
@@ -94,7 +122,11 @@ class ChatRecommendations {
 
     // Recover explicit requirements the model omitted. An unspecified spa is only a suggestion.
     static Advice shoppingRequest(String text, List<CareService> catalog) {
-        var request = parse(text, null, () -> catalog);
+        return shoppingRequest(text, catalog, null);
+    }
+
+    static Advice shoppingRequest(String text, List<CareService> catalog, Advice previous) {
+        var request = parse(text, previous, () -> catalog);
         if (request == null || !request.products()) return null;
         if (request.needs().isEmpty() && names(text,"spa") && !fold(text).matches(".*\\b(khong|bo|thoi) (di )?spa\\b.*")) {
             var basic = catalog.stream().filter(c -> c.getIncludedServiceIds().isEmpty() && fold(c.getName()).equals("tam ve sinh"))
@@ -186,7 +218,7 @@ class ChatRecommendations {
         // Keep “tầm 300k” distinct from “tắm” before stripping accents.
         String q = fold(text.replaceAll("(?iu)\\btầm\\b","khoảng")).replace("ve sinh & cham soc","ve sinh va cham soc")
                 .replace("tui tien", "ngan sach");
-        if (q.matches(".*\\b(dat lich|huy|khong mua|dung lai|thoi|gia bao nhieu|lich su)\\b.*")
+        if (q.matches(".*\\b(dat lich|huy|khong mua|dung lai|thoi(?! gian| luong)|gia bao nhieu|lich su)\\b.*")
                 && !q.contains("goi y")) return null;
         if (CareIntentClassifier.asksRoutineAdvice(text)) return null;
         var terms = productTerms(text);
@@ -195,13 +227,15 @@ class ChatRecommendations {
         if (q.matches(".*\\b(ao|trang phuc)\\b.*")) categories.add("CLOTHING");
         if (q.matches(".*\\b(ve sinh va cham soc|do ve sinh|san pham (ve sinh|cham soc))\\b.*"))
             categories.add("CARE");
-        boolean explicit = q.matches(".*\\b(goi y|tu van|de xuat|ngan sach|ket hop)\\b.*");
+        boolean prioritize = priority(text) != null;
+        boolean explicit = q.matches(".*\\b(goi y|tu van|de xuat|ngan sach|ket hop)\\b.*") || prioritize;
         boolean shopping = !categories.isEmpty() || q.matches(".*\\b(san pham|mua kem|mua gi)\\b.*");
         Long amount = budget(text);
         var duration = MINUTES.matcher(q);
         Integer minutes = duration.find() ? Integer.valueOf(duration.group(1)) : null;
         var hours = HOURS.matcher(q);
-        if (hours.find() && (hours.group(2).equals("tieng") || q.contains("toi da") || q.contains("trong vong")))
+        if (hours.find() && (hours.group(2).equals("tieng")
+                || q.substring(0, hours.start()).strip().matches(".*\\b(toi da|trong vong|khong qua|thoi luong)")))
             minutes = Integer.parseInt(hours.group(1)) * 60 + (minutes == null ? 0 : minutes);
         boolean add = previous != null && q.matches(".*\\b(them|kem)\\b.*");
         // Accent folding alone cannot distinguish “bán” from “bạn” or “ban đầu”.
@@ -216,15 +250,19 @@ class ChatRecommendations {
         var needs = new LinkedHashSet<UUID>();
         for (var service : mentions.services()) {
             if (service.getIncludedServiceIds().isEmpty()) needs.add(service.getId());
-            else needs.addAll(service.getIncludedServiceIds());
+            else needs.addAll(service.performedComponents());
         }
         boolean service = !needs.isEmpty() || names(q,"dich vu");
+        // Leave open-ended requests with a budget in words to the existing agent.
+        if (amount == null && (service || previous != null && previous.services())) amount = statedBudget(text);
+        if (service && productIntent(text) && !q.contains("khong mua")) shopping = true;
         boolean generic = q.contains("ngan sach") || (amount != null && q.matches(".*\\b(goi y|tu van|de xuat)\\b.*") && !service && !shopping);
-        boolean follow = previous != null && (amount != null || minutes != null || shopping || service
+        boolean follow = previous != null && (prioritize || amount != null || minutes != null || shopping || service
                 || q.matches(".*\\b(doi be|goi y khac|goi y lai|re hon|khong gioi han)\\b.*"));
         if (!shopping && !service && !generic && !follow) return null;
-        if (!follow && amount == null && !shopping && !generic && !names(q, "goi y") && !names(q,"de xuat")) return null;
-        boolean newTopic = !add && ((explicit && (service || shopping) && !q.startsWith("ngan sach"))
+        if (!follow && !prioritize && amount == null && !shopping && !generic && !names(q, "goi y") && !names(q,"de xuat")) return null;
+        boolean newTopic = !add && ((explicit && (service || shopping) && !q.startsWith("ngan sach")
+                && !(prioritize && needs.isEmpty() && !shopping))
                 || shopping && q.matches(".*\\b(tim|mua|doi sang)\\b.*"))
                 || q.equals("goi y theo ngan sach");
         boolean only = (shopping || service) && q.matches(".*\\b(chi|rieng)\\b.*");
@@ -243,10 +281,13 @@ class ChatRecommendations {
             if (amount == null && !q.contains("khong gioi han")) amount = previous.budget();
             if (minutes == null) minutes = previous.minutes();
         }
-        return new Advice(service, shopping, List.copyOf(needs), categories, amount, minutes, terms);
+        return new Advice(service, shopping, List.copyOf(needs), categories, amount, minutes, terms,
+                follow && !newTopic && !only ? previous.selection() : Recommendation.Selection.DEFAULT,
+                follow && !newTopic && !only ? previous.window() : null, null);
     }
 
-    Reply suggest(UUID user, List<Pet> owned, State state, Advice query, List<String> tools, String confirmedSpecies) {
+    Reply suggest(ChatRecommendationWorkflow.Turn turn, Source source, List<Pet> owned, State state,
+                  Advice query, List<String> tools, String confirmedSpecies) {
         state.advice = query;
         state.recommendations = null;
         if (query.services() && state.bookingId == null) {
@@ -286,18 +327,37 @@ class ChatRecommendations {
             if (query.services()) {
                 var budget = query.budget() == null ? null : BigDecimal.valueOf(query.budget());
                 tools.add("recommend_services");
-                var result = services.recommend(user, new Recommendation.Request(state.petId, query.needs(), budget, query.minutes()));
+                var result = turn.recommend(source, state.petId, query.needs(), budget, query.minutes(), query.products(), query.selection(), query.priority());
                 state.recommendations = result;
                 state.budget = budget;
                 state.maxDurationMinutes = query.minutes();
                 if (!query.products() || result.recommendations().isEmpty())
-                    return new Reply(result.message(), serviceChoices(result));
+                    return new Reply(serviceMessage(result, query.selection()), serviceChoices(result));
             }
             tools.add("recommend_products");
-            return withProducts(user, state, query, pet, species);
+            return withProducts(turn.customer, state, query, pet, species);
         } catch (BusinessException ex) {
             return new Reply(ex.getMessage());
         }
+    }
+
+    private static String serviceMessage(Recommendation.Response result, Recommendation.Selection selection) {
+        String prefix = switch (selection.scope()) {
+            case ALL -> "";
+            case EXACT -> "Chỉ gồm các dịch vụ bạn yêu cầu. ";
+            case SINGLES -> "Chỉ so sánh dịch vụ đặt lẻ. ";
+        };
+        if (!selection.excludedServiceIds().isEmpty()) prefix += "Đã bỏ các dịch vụ bạn loại trừ. ";
+        String answer = prefix + result.message();
+        if (selection.scope() != Recommendation.Scope.ALL && result.recommendations().isEmpty())
+            return answer + " Để so sánh thêm, bạn có thể nhắn “Gợi ý lại, xem cả combo”.";
+        if (selection.scope() != Recommendation.Scope.SINGLES && !result.recommendations().isEmpty()
+                && result.baselineDurationMinutes() <= result.maxDurationMinutes()
+                && (result.budget() == null || result.baselinePrice().compareTo(result.budget()) <= 0)) {
+            answer += "\nĐặt lẻ đúng nhu cầu · " + money(result.baselinePrice().longValueExact()) + " · "
+                    + result.baselineDurationMinutes() + " phút.";
+        }
+        return answer;
     }
 
     private Reply withProducts(UUID user, State state, Advice query, Pet pet, String species) {
@@ -356,8 +416,9 @@ class ChatRecommendations {
                 }
                 detail += "\nTổng " + money(servicePrice + plan.totalPrice()) + "\n" + String.join(" ", plan.reasons());
                 if (trial && plan == plans.getFirst()) detail += "\nƯu tiên phương án ít tốn tiền để bé kén ăn có thể thử trước.";
-                choices.add(new Choice(service == null ? planId(plan.variantIds()) : planId(service.serviceIds()),
-                        label, detail, service == null ? "PRODUCT" : "PLAN", false, false, plan.variantIds(), plan.totalPrice()));
+                choices.add(service == null
+                        ? new Choice(planId(plan.variantIds()), label, detail, "PRODUCT", false, false, plan.variantIds(), plan.totalPrice())
+                        : plan(state.recommendations, service, label, detail, plan.variantIds(), plan.totalPrice()));
                 if (service != null) break; // One bookable card per distinct service plan.
             }
         }
@@ -373,8 +434,13 @@ class ChatRecommendations {
 
     static List<Choice> serviceChoices(Recommendation.Response result) {
         if (result == null) return List.of();
-        return result.recommendations().stream().map(o -> new Choice(planId(o.serviceIds()), serviceName(o),
-                money(o.totalPrice().longValueExact()) + " · " + o.durationMinutes() + " phút\n" + String.join(" ",o.reasons()), "PLAN")).toList();
+        return result.recommendations().stream().map(o -> plan(result, o, serviceName(o),
+                money(o.totalPrice().longValueExact()) + " · " + o.durationMinutes() + " phút\n" + String.join(" ",o.reasons()), List.of(), null)).toList();
+    }
+    private static Choice plan(Recommendation.Response result, Recommendation.Option option, String label,
+                               String detail, List<UUID> variants, Long productTotal) {
+        return new Choice(planId(option.serviceIds()), label, detail, "PLAN", false, false, variants, productTotal,
+                result.recommendationId(), option.optionId(), result.modelVersion(), null, null, false);
     }
     private static String serviceName(Recommendation.Option option) {
         return option.items().stream().map(Recommendation.Item::name).collect(Collectors.joining(" + "));

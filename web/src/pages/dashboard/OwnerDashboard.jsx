@@ -1,4 +1,4 @@
-import { clinicApi } from '../../api/clinic';
+import { componentLabel, workConflict, matchesService } from '../../components/bookingSelection';
 import React, { useState, useEffect } from "react";
 import { Activity, RefreshCw, Plus, Pencil, Archive, Tag } from "lucide-react";
 import { Card, Button, Badge, Table, Input, Select, Modal } from '../../design-system/components';
@@ -22,6 +22,12 @@ export default function OwnerDashboard({
 
   // Service catalog state
   const [services, setServices] = useState([]);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
+  const [status, setStatus] = useState('active');
+  const filteredServices = services.filter(item => matchesService(item, search)
+    && (!category || item.categoryId === category)
+    && (status === 'all' || item.isActive === (status === 'active')));
   const [categories, setCategories] = useState([]);
   const [servicesLoading, setServicesLoading] = useState(false);
   const [serviceError, setServiceError] = useState('');
@@ -54,7 +60,7 @@ export default function OwnerDashboard({
     setServiceError('');
     try {
       const [serviceData, categoryData] = await Promise.all([
-        clinicApi.listAllServices(token),
+        request('/services/management'),
         request('/services/categories')
       ]);
       setServices(serviceData || []);
@@ -81,7 +87,7 @@ export default function OwnerDashboard({
   };
 
   const comboCategory = id => categories.find(category => category.id === id)?.name.toLowerCase().includes('combo');
-  const basicServices = services.filter(item => item.id !== editingService?.id && !item.includedServiceIds?.length && !comboCategory(item.categoryId));
+  const basicServices = services.filter(item => item.isActive && item.id !== editingService?.id && !item.includedServiceIds?.length && !comboCategory(item.categoryId));
   const saveService = async (event) => {
     event.preventDefault();
     const basePrice = Number(serviceForm.basePrice);
@@ -90,6 +96,13 @@ export default function OwnerDashboard({
     if (serviceForm.basePrice === '' || !Number.isFinite(basePrice) || basePrice < 0) return setServiceError('Giá dịch vụ không hợp lệ.');
     if (serviceForm.durationMinutes === '' || !Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 210 || durationMinutes % 15) return setServiceError('Chọn bội số của 15 phút, tối đa 210 phút.');
     if (comboCategory(serviceForm.categoryId) && !serviceForm.includedServiceIds.length) return setServiceError('Chọn ít nhất một dịch vụ trong combo.');
+    if (comboCategory(serviceForm.categoryId)) {
+      const parts = basicServices.filter(item => serviceForm.includedServiceIds.includes(item.id));
+      for (const part of parts) {
+        const other = workConflict(part, parts);
+        if (other) return setServiceError(`“${part.name}” và “${other.name}” trùng công việc. Chỉ chọn một bước.`);
+      }
+    }
 
     setServiceSaving(true);
     setServiceError('');
@@ -212,25 +225,49 @@ export default function OwnerDashboard({
             <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{serviceError}</p>
           )}
 
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
+            <label className="pc-field">Tìm dịch vụ
+              <input type="search" placeholder="Tên dịch vụ, gói hoặc mô tả" value={search} onChange={e => setSearch(e.target.value)} />
+            </label>
+            <label className="pc-field">Danh mục
+              <select value={category} onChange={e => setCategory(e.target.value)}>
+                <option value="">Tất cả danh mục</option>
+                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </label>
+            <label className="pc-field">Trạng thái
+              <select value={status} onChange={e => setStatus(e.target.value)}>
+                <option value="active">Đang cung cấp</option>
+                <option value="inactive">Đã ngừng</option>
+                <option value="all">Tất cả trạng thái</option>
+              </select>
+            </label>
+          </div>
+
           <Table
             columns={[
-              { key: 'name', header: 'Tên dịch vụ', render: (_, row) => <div><span className="font-semibold">{row.name}</span>{row.description && <p className="mt-1 text-xs text-slate-500">{row.description}</p>}</div> },
+              { key: 'name', header: 'Tên dịch vụ', render: (_, row) => <div className="min-w-52 whitespace-normal">
+                <span className="font-semibold">{row.name}</span>
+                {row.description && <p className="mt-1 text-xs text-slate-600">{row.description}</p>}
+                {!!row.includedServiceIds?.length && <p className="mt-1 text-xs">{componentLabel(row, services)}</p>}
+                <p className="mt-1 text-xs font-semibold">{row.isActive ? 'Đang cung cấp' : 'Đã ngừng'}</p>
+              </div> },
               { key: 'categoryId', header: 'Danh mục', width: '170px', render: (id) => categories.find(category => category.id === id)?.name || 'Chưa phân loại' },
               { key: 'durationMinutes', header: 'Thời lượng', width: '130px', render: (minutes) => `${minutes} phút` },
               { key: 'basePrice', header: 'Đơn giá', width: '160px', render: (value) => <span className="font-bold tabular-nums">{Number(value || 0).toLocaleString('vi-VN')} đ</span> },
-              { key: 'actions', header: 'Thao tác', width: '150px', render: (_, row) => (
+              { key: 'actions', header: 'Thao tác', width: '150px', render: (_, row) => row.isActive && (
                 <div className="flex items-center gap-2">
                   <Button variant="ghost" size="xs" aria-label={`Sửa ${row.name}`} onClick={() => openServiceForm(row)} leftIcon={<Pencil size={13} />}>Sửa</Button>
                   <Button variant="ghost" size="xs" aria-label={`Ngừng ${row.name}`} onClick={() => deactivateService(row)} disabled={serviceMutationId !== null} leftIcon={<Archive size={13} />}>{serviceMutationId === row.id ? 'Đang xử lý' : 'Ngừng'}</Button>
                 </div>
               )},
             ]}
-            data={services}
+            data={filteredServices}
             keyField="id"
             striped
             hoverable
-            emptyMessage={servicesLoading ? 'Đang tải dịch vụ…' : 'Chưa có dịch vụ đang hoạt động.'}
-            className="table-wrapper"
+            emptyMessage={servicesLoading ? 'Đang tải dịch vụ…' : 'Không có dịch vụ phù hợp. Hãy thử đổi bộ lọc.'}
+            className="pc-catalog-table"
           />
 
           <Modal

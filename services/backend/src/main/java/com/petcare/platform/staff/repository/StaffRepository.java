@@ -10,8 +10,6 @@ import java.util.UUID;
 
 public interface StaffRepository extends JpaRepository<Staff, UUID> {
 
-    List<Staff> findByIdInAndActiveTrue(Collection<UUID> ids);
-    
     interface DirectoryEntry {
         UUID getId();
         String getFullName();

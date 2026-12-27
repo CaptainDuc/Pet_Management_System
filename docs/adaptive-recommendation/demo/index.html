@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Pet Care · Bản trình chiếu ngoại tuyến</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#162951;--muted:#485976;--accent:#00695e;--line:#c7d0df;--paper:#f5f7fc}
+body{margin:0;background:var(--paper);color:var(--ink);font:clamp(17px,1.38vw,25px)/1.5 "Segoe UI",Arial,sans-serif}
+main{width:min(95vw,1750px);margin:auto;min-height:100svh;display:flex;flex-direction:column}
+header,footer,nav{display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+header,footer{justify-content:space-between;padding:1rem 0;font-size:.85em}
+header{border-bottom:1px solid var(--line)}
+footer{border-top:1px solid var(--line)}
+header strong{font-size:1.2em}
+mark{color:var(--accent);background:transparent;font-weight:650}
+small{display:block;color:var(--muted);font-size:.8em;overflow-wrap:anywhere}
+button,a{font:inherit;color:var(--ink)}
+button{cursor:pointer;border:1px solid var(--line);background:white;padding:.6em 1em;border-radius:.45em;min-height:44px}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,a:focus-visible{outline:3px solid #b96008;outline-offset:3px}
+button:last-child,button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+section{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.15fr);gap:3.4vw;flex:1;align-items:center;padding:1.6rem 0}
+[hidden]{display:none!important}
+h1{font-size:clamp(1.8em,3.1vw,2.4em);line-height:1.15;letter-spacing:-.025em;margin:.4em 0}
+p{margin:.85em 0}
+article>p:last-child{margin-bottom:0}
+figure{margin:0}
+img{display:block;margin:auto;width:100%;max-height:68svh;object-fit:contain}
+figcaption,.credit{color:var(--muted);font-size:.77em;text-align:center;margin-top:.65em}
+table{border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums}
+th,td{padding:1em .65em;border-bottom:1px solid var(--line)}
+th{font-size:.87em;color:var(--muted)}
+td{background:white}
+td:first-child{font-weight:650}
+td:last-child{font-weight:650;color:var(--accent)}
+code{font-size:.88em;overflow-wrap:anywhere}
+.switch{margin-bottom:.6em}
+.switch button[aria-pressed=false]{color:var(--ink);background:white;border-color:var(--line)}
+.details{padding:1.1em 0;border-block:1px solid var(--line);color:var(--accent);font-weight:650}
+@media(max-width:900px){main{width:90vw}section{grid-template-columns:100%;gap:1em;align-content:center}header,footer{gap:.5em}th,td{padding:.65em .25em}table{font-size:.88em;overflow-wrap:anywhere}nav{gap:.5em}h1{font-size:1.72em}}
+@media(max-width:480px){body{font-size:16px}header,footer{padding:.6em 0;gap:.2em}section{padding:.8em 0;gap:.75em}p{margin:.6em 0}.details{padding:.6em 0}h1{font-size:1.62em}footer nav{margin-top:.45em}}
+@media print{[hidden]{display:grid!important}nav,footer,.switch{display:none}section{break-after:page;grid-template-columns:100%}img{max-height:48vh}}
+</style>
+</head>
+<body>
+<main>
+<header><strong>Pet Care · Gợi ý dịch vụ</strong><mark>Phát lại ngoại tuyến · Dữ liệu thử nghiệm</mark></header>
+<section id="buoc1">
+<article>
+<small>01 / 07 · Khởi đầu</small>
+<h1>Mimi chưa có hồ sơ sở thích</h1>
+<p>“Gợi ý dưỡng mượt, 300k, 90 phút”</p>
+<p>Cả hai phương án đều phù hợp với giới hạn. V1 xếp Dưỡng mượt trước Gói siêu tốc.</p>
+<p class="details">Dưỡng mượt · 82,50 điểm<br>Gói siêu tốc · 80,00 điểm</p>
+<small>Điểm lấy từ kiểm thử tích hợp Bước 2.8. Web hiển thị giá, thời lượng và lý do.</small>
+</article>
+<figure><a href="../screenshots/01-truoc-phan-hoi.png" target="_blank" rel="noopener"><img src="../screenshots/01-truoc-phan-hoi.png" alt="Trợ lý PetCare xếp Dưỡng mượt hạng nhất"></a><figcaption>Ảnh Web Bước 2.9 · Chọn ảnh để xem kích thước gốc</figcaption></figure>
+</section>
+<section id="buoc2">
+<article>
+<small>02 / 07 · Phản hồi tường minh</small>
+<h1>Vì sao chọn Gói siêu tốc?</h1>
+<p>Chọn phương án đưa Chat sang bước hỏi ngày. Chỉ khi khách gửi lý do “Thời gian thực hiện ngắn”, hồ sơ của Mimi mới thay đổi.</p>
+<p class="details">Giá 0,525 · Thời lượng 0,325<br>Lịch sử 0,15</p>
+<a href="../screenshots/03-da-ghi-nhan.png" target="_blank" rel="noopener">Xem ảnh sau khi gửi</a>
+</article>
+<figure><a href="../screenshots/02-phan-hoi.png" target="_blank" rel="noopener"><img src="../screenshots/02-phan-hoi.png" alt="Khách chọn lý do Thời gian thực hiện ngắn"></a><figcaption>Ảnh Web Bước 2.9 · Trọng số đối chiếu với Bước 2.8</figcaption></figure>
+</section>
+<section id="buoc3">
+<article>
+<small>03 / 07 · Gợi ý mới</small>
+<h1>Cùng nhu cầu, thứ hạng đổi</h1>
+<p>Mimi vẫn cần dưỡng mượt, ngân sách 300.000 đồng và giới hạn 90 phút. Lượt mới dùng hồ sơ đã học.</p>
+<p class="details">Gói siêu tốc · 82,00 điểm<br>Dưỡng mượt · 81,25 điểm</p>
+<small>Yêu cầu này có mã mới. Gửi lại mã cũ của DIRECT chỉ đọc lại kết quả cũ.</small>
+</article>
+<figure><a href="../screenshots/04-ca-nhan-hoa.png" target="_blank" rel="noopener"><img src="../screenshots/04-ca-nhan-hoa.png" alt="Sau khi học, Gói siêu tốc lên đầu và thẻ hiển thị lý do"></a><figcaption>Ảnh Web Bước 2.9 · Điểm đối chiếu với Bước 2.8</figcaption></figure>
+</section>
+<section id="buoc4">
+<article>
+<small>04 / 07 · Cùng chủ, khác thú cưng</small>
+<h1>Đến lượt Bông</h1>
+<p>Hồ sơ được lưu theo cặp khách hàng và thú cưng. Bông chưa có phản hồi nên bắt đầu bằng V1.</p>
+<small>Bảng ghép hai thời điểm kiểm tra trong cùng ca Chat, trước và sau khi chuyển thú cưng.</small>
+</article>
+<figure>
+<table>
+<thead><tr><th>Thú cưng</th><th>Trạng thái</th><th>Đứng đầu</th><th>Điểm</th></tr></thead>
+<tbody><tr><td>Mimi</td><td>Đã học một lần</td><td>Gói siêu tốc</td><td>82,00</td></tr>
+<tr><td>Bông</td><td>Khởi đầu</td><td>Dưỡng mượt</td><td>82,50</td></tr></tbody>
+</table>
+<figcaption>Kiểm thử Chat Bước 2.8 · Hai lượt độc lập cùng yêu cầu dịch vụ</figcaption>
+</figure>
+</section>
+<section id="buoc5">
+<article>
+<small>05 / 07 · Ưu tiên tức thời</small>
+<h1>Nếu hôm nay Mimi cần tiết kiệm?</h1>
+<p>Chọn một chế độ để xem thứ tự đã ghi nhận. Khi trở về Tự động, Gói siêu tốc lại đứng đầu.</p>
+<p class="details">Số lần học vẫn là 1.</p>
+<small>Hai nút đổi giữa các kết quả đã có. Không gửi tin nhắn hoặc tính lại điểm.</small>
+</article>
+<figure>
+<nav class="switch" aria-label="Kết quả đã ghi nhận">
+<button type="button" aria-pressed="true" id="price">Giá tốt nhất</button>
+<button type="button" aria-pressed="false" id="auto">Tự động</button>
+</nav>
+<table>
+<thead><tr><th>Hạng</th><th>Phương án</th><th>Giá</th><th>Thời lượng</th></tr></thead>
+<tbody aria-live="polite" id="order">
+<tr><td>1</td><td>Dưỡng mượt</td><td>100.000 đ</td><td>60 phút</td></tr>
+<tr><td>2</td><td>Gói siêu tốc</td><td>140.000 đ</td><td>30 phút</td></tr>
+</tbody>
+</table>
+<figcaption>Thứ tự từ kiểm thử Web Bước 2.9 · Đối chiếu hồ sơ trong kiểm thử Chat Bước 2.8</figcaption>
+</figure>
+</section>
+<section id="buoc6">
+<article>
+<small>06 / 07 · Gửi lại khi mất kết nối</small>
+<h1>Một phản hồi, một lần học</h1>
+<p>Gửi lại cùng mã gợi ý, cùng phương án và cùng tập lý do. Máy chủ trả kết quả của lần ghi đầu.</p>
+<p class="details">Cùng mã gợi ý, đổi lý do sẽ gặp lỗi 409.</p>
+</article>
+<figure>
+<table>
+<thead><tr><th>Phản hồi</th><th>HTTP</th><th>Trùng</th><th>Cập nhật</th><th>Số lần học</th></tr></thead>
+<tbody><tr><td>Lần đầu</td><td>201</td><td>Không</td><td>Có</td><td>1</td></tr>
+<tr><td>Gửi lại</td><td>200</td><td>Có</td><td>Không</td><td>1</td></tr></tbody>
+</table>
+<figcaption>Đối chiếu kiểm thử HTTP của DIRECT và Chat tại Bước 2.7 và 2.8</figcaption>
+</figure>
+</section>
+<section id="buoc7">
+<article>
+<small>07 / 07 · Đánh giá ngoại tuyến</small>
+<h1>Điều gì xảy ra trên 90 tình huống?</h1>
+<p>Với 10 phản hồi nhất quán và α = 0,1, số tình huống có phương án mục tiêu ở vị trí đầu tăng từ 56 lên 86.</p>
+<p class="details">HR@1 của V1 đạt 62,22%<br>HR@1 của V2 đạt 95,56%</p>
+<p>Đây là dữ liệu tổng hợp. Hiệu quả trên khách thật cần nghiên cứu riêng.</p>
+<a href="../../experiments/adaptive-v2/index.html" target="_blank" rel="noopener">Mở bảng điều khiển thực nghiệm</a>
+</article>
+<figure><img src="../../experiments/adaptive-v2/charts/01-hr1.svg" alt="Đường HR@1 của V1 và V2 tại năm mốc phản hồi"><figcaption>Bước 3.0 · <a href="../../experiments/adaptive-v2/metrics_by_feedback.csv">Bảng kết quả theo số phản hồi</a></figcaption></figure>
+</section>
+<footer>
+<small>Phím trái, phải để chuyển bước · Phím 1–7 để đi thẳng tới một bước</small>
+<nav aria-label="Chuyển bước">
+<button type="button" id="prev">Trước</button>
+<button type="button" id="next">Tiếp</button>
+</nav>
+</footer>
+</main>
+<script>
+const steps = Array.from(document.querySelectorAll('section'));
+const prev = document.getElementById('prev'), next = document.getElementById('next');
+let active = 0;
+function show(index) {
+  active = Math.min(Math.max(index, 0), steps.length - 1);
+  steps.forEach((s,i) => { s.hidden = i !== active; });
+  prev.disabled = active === 0;
+  next.textContent = active === steps.length - 1 ? 'Về đầu' : 'Tiếp';
+  document.title = steps[active].querySelector('h1').textContent + ' · Phát lại ngoại tuyến';
+  window.scrollTo(0,0);
+}
+prev.onclick = () => show(active-1);
+next.onclick = () => show((active+1)%steps.length);
+document.addEventListener('keydown',e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'ArrowLeft') show(active-1);
+  if (e.key === 'ArrowRight') show(active+1);
+  if (/^[1-7]$/.test(e.key)) show(Number(e.key)-1);
+});
+const order = document.getElementById('order'), price = document.getElementById('price'), auto = document.getElementById('auto');
+const rows = Array.from(order.rows);
+function switchMode(byPrice) {
+  price.setAttribute('aria-pressed',String(byPrice));
+  auto.setAttribute('aria-pressed',String(!byPrice));
+  order.replaceChildren(...(byPrice ? rows : rows.slice().reverse()));
+  Array.from(order.rows).forEach((r,i)=>{ r.cells[0].textContent = i+1; });
+}
+price.onclick = () => switchMode(true);
+auto.onclick = () => switchMode(false);
+show(0);
+</script>
+</body>
+</html>

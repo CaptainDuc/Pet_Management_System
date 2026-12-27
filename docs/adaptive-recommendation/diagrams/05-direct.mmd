@@ -1,0 +1,30 @@
+sequenceDiagram
+    actor U as Khách hàng
+    participant W as Workflow Java
+    participant K as Lõi gợi ý
+    participant P as FastAPI
+    participant DB as PostgreSQL
+    U->>W: POST /api/v1/ai/recommendations
+    Note over W,DB: Giao dịch chỉ đọc
+    W->>DB: Kiểm tra chủ và tra khóa yêu cầu
+    opt Yêu cầu mới được theo dõi
+        W->>K: prepare
+        K->>DB: Đọc danh mục, lịch sử và hồ sơ nếu cần
+        K-->>W: Dữ liệu và chế độ
+    end
+    Note over W,DB: Kết thúc giao dịch đọc nếu thành công
+    alt Khóa đã lưu và nội dung khớp
+        W-->>U: Phát lại các phương án đã đề xuất
+    else Yêu cầu mới
+        W->>K: generate ngoài giao dịch
+        K->>P: POST /recommend
+        P-->>K: Danh sách và dữ liệu kiểm tra
+        K->>K: Kiểm chứng toàn tập và Top 3
+        K-->>W: Generation
+        Note over W,DB: Giao dịch ghi
+        W->>DB: Khóa chia sẻ thú cưng còn hoạt động
+        W->>DB: Kiểm tra lại khóa, lưu nếu mới
+        W->>DB: Chỉ bên chèn thành công ghi phương án và thứ tự
+        Note over W,DB: COMMIT nếu thành công
+        W-->>U: Kết quả theo thứ tự đề xuất
+    end

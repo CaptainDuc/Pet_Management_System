@@ -1,0 +1,27 @@
+sequenceDiagram
+    actor U as Khách hàng
+    participant B as Java
+    participant A as AI Agent
+    participant L as Mô hình
+    participant P as Recommendation
+    participant D as PostgreSQL
+    U->>B: MESSAGE
+    B->>D: Khóa phiên và kiểm tra lượt mới
+    Note over B,D: Cùng giao dịch của Booking Chat
+    loop Các vòng xử lý có giới hạn
+        B->>A: POST /step với hội thoại và ngữ cảnh
+        A->>L: Yêu cầu suy luận và danh sách công cụ
+        L-->>A: Đề nghị gọi công cụ hoặc câu trả lời
+        A-->>B: assistant
+        opt recommend_services cho dịch vụ riêng
+            B->>B: Xác minh tham số, suy ưu tiên từ tin nhắn
+            B->>D: Kiểm tra chủ, nạp dữ liệu, định tuyến
+            B->>P: POST /recommend
+            P-->>B: Phương án theo thứ tự tính toán
+            B->>B: Kiểm chứng, giữ kết quả và tạo bản rút gọn cho vòng sau
+        end
+    end
+    B->>B: Chọn thẻ từ kết quả đã kiểm chứng
+    B->>D: Lưu từng lần gọi, thứ tự đề xuất và phiên
+    Note over B,D: COMMIT khi thành công
+    B-->>U: Câu trả lời và thẻ do Java dựng

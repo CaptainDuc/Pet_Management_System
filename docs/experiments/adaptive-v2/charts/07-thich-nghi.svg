@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="680" viewBox="0 0 1200 680" font-family="Arial, sans-serif" role="img">
+<title>V2 thích nghi sau khi đổi sở thích</title>
+<rect x="0" y="0" width="1200" height="680" fill="white"/>
+<rect x="48" y="34" width="6" height="71" fill="#007561"/>
+<text x="74" y="62" text-anchor="start" fill="#102d42" font-size="34" font-weight="700">V2 thích nghi sau khi đổi sở thích</text>
+<text x="75" y="100" text-anchor="start" fill="#455f70" font-size="21" font-weight="400">30 tình huống mỗi hướng   ·   P = giá, D = thời gian, H = quen thuộc   ·   α = 0,10</text>
+<text x="48" y="151" text-anchor="start" fill="#455f70" font-size="20" font-weight="400">Hướng đổi</text>
+<rect x="522" y="136" width="20" height="16" fill="#536a83"/>
+<text x="552" y="151" text-anchor="start" fill="#102d42" font-size="20" font-weight="700">Đúng từ đầu</text>
+<rect x="747" y="136" width="20" height="16" fill="#007561"/>
+<text x="777" y="151" text-anchor="start" fill="#102d42" font-size="20" font-weight="700">Đạt sau khi đổi</text>
+<rect x="972" y="136" width="20" height="16" fill="#bd4225"/>
+<text x="1002" y="151" text-anchor="start" fill="#102d42" font-size="20" font-weight="700">Chưa đạt</text>
+<line x1="195" y1="183" x2="195" y2="534" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="195" y="565" text-anchor="middle" fill="#455f70" font-size="19" font-weight="400">0</text>
+<line x1="326" y1="183" x2="326" y2="534" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="326" y="565" text-anchor="middle" fill="#455f70" font-size="19" font-weight="400">5</text>
+<line x1="457" y1="183" x2="457" y2="534" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="457" y="565" text-anchor="middle" fill="#455f70" font-size="19" font-weight="400">10</text>
+<line x1="588" y1="183" x2="588" y2="534" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="588" y="565" text-anchor="middle" fill="#455f70" font-size="19" font-weight="400">15</text>
+<line x1="719" y1="183" x2="719" y2="534" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="719" y="565" text-anchor="middle" fill="#455f70" font-size="19" font-weight="400">20</text>
+<line x1="850" y1="183" x2="850" y2="534" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="850" y="565" text-anchor="middle" fill="#455f70" font-size="19" font-weight="400">25</text>
+<line x1="981" y1="183" x2="981" y2="534" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="981" y="565" text-anchor="middle" fill="#455f70" font-size="19" font-weight="400">30</text>
+<text x="1072" y="191" text-anchor="middle" fill="#455f70" font-size="18" font-weight="400">Số ca</text>
+<text x="106" y="232.5" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">P → D</text>
+<rect x="195" y="207.5" width="524" height="36" fill="#536a83"/>
+<text x="1025" y="232.5" text-anchor="middle" fill="#536a83" font-size="21" font-weight="700">20</text>
+<rect x="719" y="207.5" width="235.8" height="36" fill="#007561"/>
+<text x="1073" y="232.5" text-anchor="middle" fill="#007561" font-size="21" font-weight="700">9</text>
+<rect x="954.8" y="207.5" width="26.2" height="36" fill="#bd4225"/>
+<text x="1121" y="232.5" text-anchor="middle" fill="#bd4225" font-size="21" font-weight="700">1</text>
+<text x="106" y="287.5" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">P → H</text>
+<rect x="195" y="262.5" width="235.8" height="36" fill="#536a83"/>
+<text x="1025" y="287.5" text-anchor="middle" fill="#536a83" font-size="21" font-weight="700">9</text>
+<rect x="430.8" y="262.5" width="550.2" height="36" fill="#007561"/>
+<text x="1073" y="287.5" text-anchor="middle" fill="#007561" font-size="21" font-weight="700">21</text>
+<text x="1121" y="287.5" text-anchor="middle" fill="#bd4225" font-size="21" font-weight="700">0</text>
+<text x="106" y="342.5" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">D → P</text>
+<rect x="195" y="317.5" width="497.8" height="36" fill="#536a83"/>
+<text x="1025" y="342.5" text-anchor="middle" fill="#536a83" font-size="21" font-weight="700">19</text>
+<rect x="692.8" y="317.5" width="262" height="36" fill="#007561"/>
+<text x="1073" y="342.5" text-anchor="middle" fill="#007561" font-size="21" font-weight="700">10</text>
+<rect x="954.8" y="317.5" width="26.2" height="36" fill="#bd4225"/>
+<text x="1121" y="342.5" text-anchor="middle" fill="#bd4225" font-size="21" font-weight="700">1</text>
+<text x="106" y="397.5" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">D → H</text>
+<rect x="195" y="372.5" width="209.6" height="36" fill="#536a83"/>
+<text x="1025" y="397.5" text-anchor="middle" fill="#536a83" font-size="21" font-weight="700">8</text>
+<rect x="404.6" y="372.5" width="576.4" height="36" fill="#007561"/>
+<text x="1073" y="397.5" text-anchor="middle" fill="#007561" font-size="21" font-weight="700">22</text>
+<text x="1121" y="397.5" text-anchor="middle" fill="#bd4225" font-size="21" font-weight="700">0</text>
+<text x="106" y="452.5" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">H → P</text>
+<rect x="195" y="427.5" width="209.6" height="36" fill="#536a83"/>
+<text x="1025" y="452.5" text-anchor="middle" fill="#536a83" font-size="21" font-weight="700">8</text>
+<rect x="404.6" y="427.5" width="445.4" height="36" fill="#007561"/>
+<text x="1073" y="452.5" text-anchor="middle" fill="#007561" font-size="21" font-weight="700">17</text>
+<rect x="850" y="427.5" width="131" height="36" fill="#bd4225"/>
+<text x="1121" y="452.5" text-anchor="middle" fill="#bd4225" font-size="21" font-weight="700">5</text>
+<text x="106" y="507.5" text-anchor="middle" fill="#102d42" font-size="22" font-weight="700">H → D</text>
+<rect x="195" y="482.5" width="209.6" height="36" fill="#536a83"/>
+<text x="1025" y="507.5" text-anchor="middle" fill="#536a83" font-size="21" font-weight="700">8</text>
+<rect x="404.6" y="482.5" width="419.2" height="36" fill="#007561"/>
+<text x="1073" y="507.5" text-anchor="middle" fill="#007561" font-size="21" font-weight="700">16</text>
+<rect x="823.8" y="482.5" width="157.2" height="36" fill="#bd4225"/>
+<text x="1121" y="507.5" text-anchor="middle" fill="#bd4225" font-size="21" font-weight="700">6</text>
+<text x="589" y="603" text-anchor="middle" fill="#455f70" font-size="20" font-weight="400">Số tình huống sau 10 phản hồi mới</text>
+<line x1="48" y1="623" x2="1152" y2="623" stroke="#dbe5e9" stroke-width="1" stroke-dasharray="none"/>
+<text x="48" y="656" text-anchor="start" fill="#455f70" font-size="17" font-weight="400">PETCARE    /    3.0     •     Mô phỏng ngoại tuyến     /     Hình 07</text>
+<text x="1152" y="656" text-anchor="end" fill="#455f70" font-size="17" font-weight="400">adaptation_summary.csv</text>
+</svg>

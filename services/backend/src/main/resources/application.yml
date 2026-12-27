@@ -119,6 +119,8 @@ app:
     agent-enabled: ${AI_AGENT_ENABLED:true}
     rag-url: ${AI_RAG_URL:http://localhost:8002}
     recommendation-url: ${AI_RECOMMENDATION_URL:http://localhost:8004}
+    recommendation:
+      adaptive-enabled: ${AI_RECOMMENDATION_V2_ENABLED:false}
     forecasting-url: ${AI_FORECASTING_URL:http://localhost:8005}
     optimization-url: ${AI_OPTIMIZATION_URL:http://localhost:8006}
 

@@ -1,0 +1,276 @@
+[
+  {
+    "name": "agent",
+    "cmd": [
+      "python",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-v",
+      "-s",
+      "tests"
+    ],
+    "cwd": "ai/agent",
+    "result": 0,
+    "started": "2026-12-19T14:02:37.802238+07:00",
+    "seconds": 0.65
+  },
+  {
+    "name": "ai-eval",
+    "cmd": [
+      "python",
+      "-B",
+      "-m",
+      "unittest",
+      "-v",
+      "test_evaluate_ai_chat.py"
+    ],
+    "cwd": "scripts",
+    "result": 0,
+    "started": "2026-12-19T14:02:40.887758+07:00",
+    "seconds": 0.18
+  },
+  {
+    "name": "api-gateway",
+    "cmd": [
+      "mvn",
+      "-o",
+      "-B",
+      "-ntp",
+      "-Dapi.version=1.44",
+      "-Duser.timezone=Asia/Ho_Chi_Minh",
+      "package"
+    ],
+    "cwd": "services/api-gateway",
+    "result": 0,
+    "started": "2026-12-19T13:46:19.647437+07:00",
+    "seconds": 8.06
+  },
+  {
+    "name": "backend",
+    "cmd": [
+      "mvn",
+      "-o",
+      "-B",
+      "-ntp",
+      "-Dsurefire.exitTimeout=120",
+      "-Dapi.version=1.44",
+      "-Duser.timezone=Asia/Ho_Chi_Minh",
+      "test"
+    ],
+    "cwd": "services/backend",
+    "result": 0,
+    "started": "2026-12-19T14:02:32.045141+07:00",
+    "seconds": 288.46
+  },
+  {
+    "name": "browser",
+    "cmd": [
+      "node",
+      "--test",
+      "--test-reporter=tap",
+      "tests/recommendation.browser.mjs"
+    ],
+    "cwd": "web",
+    "result": 0,
+    "started": "2026-12-19T14:02:47.481296+07:00",
+    "seconds": 22.27
+  },
+  {
+    "name": "build",
+    "cmd": [
+      "npm.cmd",
+      "run",
+      "build"
+    ],
+    "cwd": "web",
+    "result": 0,
+    "started": "2026-12-19T14:02:43.529006+07:00",
+    "seconds": 3.95
+  },
+  {
+    "name": "CatalogExpansionIT",
+    "cmd": [
+      "mvn",
+      "-o",
+      "-B",
+      "-ntp",
+      "-Dapi.version=1.44",
+      "-Duser.timezone=Asia/Ho_Chi_Minh",
+      "-Dtest=CatalogExpansionIT",
+      "test"
+    ],
+    "cwd": "services/backend",
+    "result": 0,
+    "started": "2026-12-19T13:55:19.016160+07:00",
+    "seconds": 88.5
+  },
+  {
+    "name": "CrossPlatformIT",
+    "cmd": [
+      "mvn",
+      "-o",
+      "-B",
+      "-ntp",
+      "-Dapi.version=1.44",
+      "-Duser.timezone=Asia/Ho_Chi_Minh",
+      "-Dtest=CrossPlatformIT",
+      "test"
+    ],
+    "cwd": "services/backend",
+    "result": 0,
+    "started": "2026-12-19T13:56:48.819903+07:00",
+    "seconds": 260.79
+  },
+  {
+    "name": "evaluation",
+    "cmd": [
+      "python",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-v",
+      "-s",
+      "scripts/tests"
+    ],
+    "cwd": ".",
+    "result": 0,
+    "started": "2026-12-19T14:02:39.582659+07:00",
+    "seconds": 1.3
+  },
+  {
+    "name": "export",
+    "cmd": [
+      "node",
+      "node_modules/expo/bin/cli",
+      "export",
+      "--platform",
+      "all",
+      "--no-bytecode",
+      "--output-dir",
+      "../logs/run44/export",
+      "--max-workers",
+      "2"
+    ],
+    "cwd": "mobile",
+    "result": 0,
+    "started": "2026-12-19T13:46:06.589321+07:00",
+    "seconds": 3.19
+  },
+  {
+    "name": "mobile",
+    "cmd": [
+      "node",
+      "--test",
+      "--test-reporter=tap",
+      "tests/*.test.mjs"
+    ],
+    "cwd": "mobile",
+    "result": 0,
+    "started": "2026-12-19T14:02:41.276093+07:00",
+    "seconds": 0.21
+  },
+  {
+    "name": "notification-service",
+    "cmd": [
+      "mvn",
+      "-o",
+      "-B",
+      "-ntp",
+      "-Dapi.version=1.44",
+      "-Duser.timezone=Asia/Ho_Chi_Minh",
+      "test"
+    ],
+    "cwd": "services/notification-service",
+    "result": 0,
+    "started": "2026-12-19T13:46:50.452159+07:00",
+    "seconds": 39.73
+  },
+  {
+    "name": "payment-service",
+    "cmd": [
+      "mvn",
+      "-o",
+      "-B",
+      "-ntp",
+      "-Dapi.version=1.44",
+      "-Duser.timezone=Asia/Ho_Chi_Minh",
+      "test"
+    ],
+    "cwd": "services/payment-service",
+    "result": 0,
+    "started": "2026-12-19T13:46:27.710593+07:00",
+    "seconds": 22.74
+  },
+  {
+    "name": "rag",
+    "cmd": [
+      "python",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-v",
+      "-s",
+      "tests"
+    ],
+    "cwd": "ai/rag",
+    "result": 0,
+    "started": "2026-12-19T14:02:38.455376+07:00",
+    "seconds": 1.13
+  },
+  {
+    "name": "recommendation",
+    "cmd": [
+      "python",
+      "-B",
+      "-m",
+      "unittest",
+      "discover",
+      "-v",
+      "-s",
+      "tests"
+    ],
+    "cwd": "ai/recommendation",
+    "result": 0,
+    "started": "2026-12-19T14:02:36.268071+07:00",
+    "seconds": 1.53
+  },
+  {
+    "name": "remember",
+    "cmd": [
+      "node",
+      "scripts/check-remember-login.mjs"
+    ],
+    "cwd": ".",
+    "result": 0,
+    "started": "2026-12-19T14:02:43.389315+07:00",
+    "seconds": 0.14
+  },
+  {
+    "name": "web",
+    "cmd": [
+      "node",
+      "--test",
+      "--test-reporter=tap",
+      "src/**/*.test.js"
+    ],
+    "cwd": "web",
+    "result": 0,
+    "started": "2026-12-19T14:02:41.071536+07:00",
+    "seconds": 0.2
+  },
+  {
+    "name": "dashboard",
+    "cwd": "web",
+    "cmd": [
+      "node",
+      "--test",
+      "--test-reporter=tap",
+      "test-dash.mjs"
+    ],
+    "result": 0
+  }
+]

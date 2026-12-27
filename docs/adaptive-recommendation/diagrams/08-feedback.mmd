@@ -1,0 +1,28 @@
+sequenceDiagram
+    actor U as Khách hàng
+    participant J as API Java
+    participant F as FeedbackService
+    participant C as PreferenceCalculator
+    participant D as PostgreSQL
+    U->>J: POST feedback với optionId và reasons
+    J->>F: submitFeedback với khách đã xác thực
+    Note over F,D: Bắt đầu giao dịch
+    F->>C: Chuẩn hóa tập lý do
+    F->>D: Tìm yêu cầu theo khách
+    F->>D: Thú cưng FOR SHARE rồi yêu cầu FOR UPDATE
+    F->>D: Tra phản hồi, chưa có bản ghi
+    F->>F: Kiểm tra cờ, chế độ
+    F->>D: Đọc phương án đã đề xuất và đã chọn
+    F->>F: Kiểm tra hạn 24 giờ
+    F->>D: Tạo hồ sơ nếu thiếu, đọc FOR UPDATE
+    D-->>F: Trọng số hiện tại và số lần học n
+    F->>C: update với alpha 0.1
+    C-->>F: Trọng số mới
+    F->>F: Kiểm tra lại thời gian chấp nhận
+    F->>D: Chèn phản hồi với phiên bản n + 1
+    D-->>F: Đã chèn
+    F->>D: Đối chiếu n và chuyển đổi rồi cập nhật hồ sơ
+    F->>F: Kiểm tra kết quả lưu
+    Note over F,D: COMMIT nếu nhất quán, lỗi sẽ ROLLBACK
+    F-->>J: FeedbackResult mới
+    J-->>U: HTTP 201, duplicate = false
