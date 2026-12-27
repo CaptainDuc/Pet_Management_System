@@ -1,9 +1,12 @@
 import axios from 'axios';
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import tokenStorage from '../tokenStorage';
 
-// Android emulator uses 10.0.2.2 for the host; a physical phone needs EXPO_PUBLIC_API_URL.
-const host = Platform.OS === 'android' ? '10.0.2.2' : 'localhost';
+// In Expo Go, Metro and the local API gateway run on the same computer.
+const metroHost = __DEV__ ? Constants.expoConfig?.hostUri?.split(':')[0] : undefined;
+const isLanAddress = /^(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2}$/.test(metroHost);
+const host = isLanAddress ? metroHost : (Platform.OS === 'android' ? '10.0.2.2' : 'localhost');
 export const API_URL = process.env.EXPO_PUBLIC_API_URL || `http://${host}:8000/api/v1`;
 const api = axios.create({ baseURL: API_URL, timeout: 12000 });
 let refreshing;
