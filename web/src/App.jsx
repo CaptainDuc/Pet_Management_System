@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { studioPhone, studioPhoneUrl } from './utils/studioContact';
+import { isAdminPath, matchesRoute } from './utils/routes';
 import { clinicApi } from './api/clinic';
 import { componentLabel, groupServices } from './components/bookingSelection';
 import { formatMoney } from './utils/money';
@@ -465,10 +466,6 @@ export function LandingPage() {
 const STAFF_ROUTES = ['/staff', '/vet', '/thuy', '/reception', '/letan', '/dashboard'];
 const AUTH_ROUTES = ['/login', '/register', '/forgot-password'];
 
-function matchesRoute(pathname, routes) {
-  return routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
-}
-
 function authScreenFor(pathname) {
   if (matchesRoute(pathname, ['/register'])) return 'register';
   if (matchesRoute(pathname, ['/forgot-password'])) return 'forgot-password';
@@ -496,7 +493,7 @@ export default function App() {
     return <StaffPortal />;
   }
 
-  if (matchesRoute(pathname, ['/admin'])) {
+  if (isAdminPath(pathname)) {
     return <AdminConsole />;
   }
 

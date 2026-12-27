@@ -47,7 +47,8 @@ tiếp đón, giống API hàng đợi. Quyền xử lý quản trị OWNER/ADMI
 Mỗi nhân viên chỉ thực hiện một dịch vụ tại một thời điểm, kể cả khi khách đến muộn
 hoặc nhiều dịch vụ cùng đến giờ. Cần hoàn tất dịch vụ đang làm trước khi bắt đầu mục
 tiếp theo. Thao tác bắt đầu theo mã lịch chọn mục đã tiếp đón có giờ hẹn sớm nhất.
-Nếu hai lịch cùng bắt đầu cho một người, một yêu cầu sẽ nhận HTTP 409.
+Nếu hai lịch cùng bắt đầu cho một người, một yêu cầu sẽ nhận HTTP 409 với thông báo
+“Nhân viên đang thực hiện dịch vụ khác. Hãy hoàn tất dịch vụ đó trước.”
 
 Tài khoản bác sĩ (`VETERINARIAN`) mở **Lịch sử khám** để xem các buổi đã hoàn tất
 theo ngày, tìm theo thú cưng, chủ nuôi, dịch vụ hoặc mã hẹn. Mở **Kết quả** để

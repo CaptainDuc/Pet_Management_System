@@ -112,6 +112,9 @@ Với các dịch vụ liên tiếp trong cùng lịch hẹn và cùng nguyện 
 
 ### Tra cứu nội bộ
 
+Các API dưới đây yêu cầu header `X-Internal-Key` trùng khớp với khóa của backend.
+API trả HTTP 401 khi khóa cấu hình trống hoặc khi header thiếu, rỗng hay sai giá trị.
+
 | Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
 |---|---|---|
 | `/internal/bookings/{id}/payable` | GET | — |
@@ -128,7 +131,8 @@ Với các dịch vụ liên tiếp trong cùng lịch hẹn và cùng nguyện 
 | `/invoices/by-booking/{bookingId}` | GET | — |
 | `/invoices/{id}` | GET | — |
 
-`POST /invoices` nhận header tùy chọn `Idempotency-Key` dài 1–128 ký tự, không được để trống.
+`POST /invoices` nhận header tùy chọn `Idempotency-Key`. Backend bỏ khoảng trắng ở hai đầu
+trước khi kiểm tra độ dài 1–128 ký tự và đối chiếu khóa. Khóa chỉ chứa khoảng trắng bị từ chối.
 Web dùng `invoice-<bookingId>`. Cùng người lập gửi lại cùng khóa cho cùng lịch nhận HTTP 201
 và hóa đơn hiện có, không phát thêm sự kiện. Dùng lại khóa cho lịch khác, đổi khóa hoặc
 để người khác lập lại hóa đơn đã có đều trả 409. Nếu bỏ header, lần lập trùng vẫn trả 409.

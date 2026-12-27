@@ -33,6 +33,7 @@ public enum ErrorCode {
 
     // ─── 409 Conflict ──────────────────────────────────────────────────────
     CONFLICT(HttpStatus.CONFLICT, "Resource conflict"),
+    WORKER_BUSY(HttpStatus.CONFLICT, "Nhân viên đang thực hiện dịch vụ khác. Hãy hoàn tất dịch vụ đó trước."),
     DATA_INTEGRITY_VIOLATION(HttpStatus.CONFLICT, "Data integrity violation"),
     DUPLICATE_RESOURCE(HttpStatus.CONFLICT, "Resource already exists"),
     OPTIMISTIC_LOCK_CONFLICT(HttpStatus.CONFLICT, "Resource was modified concurrently"),

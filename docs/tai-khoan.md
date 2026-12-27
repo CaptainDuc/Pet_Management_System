@@ -10,6 +10,8 @@ PostgreSQL trên từng yêu cầu. Làm mới token vẫn dùng cùng mã phiê
   access token đã hết hạn, ứng dụng có thể gửi `refreshToken` để đóng phiên đó.
 - `logoutAll: true` cần access token hợp lệ và đóng các phiên trên mọi thiết bị
   của tài khoản. Đăng xuất thông thường giữ các thiết bị khác đăng nhập.
+- Khi đăng xuất, trang quản trị đọc cặp token mới nhất trong bộ nhớ trình duyệt,
+  kể cả khi một tab khác vừa làm mới phiên.
 - Web xóa phiên, giỏ hàng, mã hội thoại và dữ liệu theo dõi gợi ý trong tab.
   Khi quay lại trang được lưu trong lịch sử, web khởi tạo lại phiên trước khi
   hiển thị dữ liệu cá nhân.

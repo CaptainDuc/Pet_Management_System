@@ -74,12 +74,17 @@ class VisitQueueTest extends IntegrationTestBase {
         }
         var start = new CompletableFuture<Void>();
         var requests = paths.stream().map(path -> start.thenApplyAsync(ignored ->
-                send(HttpMethod.POST, path + "/start", s.staffUser().token(), null).getStatusCode())).toList();
+                send(HttpMethod.POST, path + "/start", s.staffUser().token(), null))).toList();
         start.complete(null);
-        var statuses = requests.stream().map(CompletableFuture::join).toList();
+        var responses = requests.stream().map(CompletableFuture::join).toList();
+        var statuses = responses.stream().map(response -> response.getStatusCode()).toList();
         assertThat(statuses).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
         int winner = statuses.indexOf(HttpStatus.OK);
-        call(HttpMethod.POST, paths.get(1 - winner) + "/start", s.staffUser(), null, HttpStatus.CONFLICT);
+        String busy = "Nhân viên đang thực hiện dịch vụ khác. Hãy hoàn tất dịch vụ đó trước.";
+        assertThat(json(responses.get(1 - winner)).path("message").asText()).isEqualTo(busy);
+        var retry = send(HttpMethod.POST, paths.get(1 - winner) + "/start", s.staffUser().token(), null);
+        assertThat(retry.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(json(retry).path("message").asText()).isEqualTo(busy);
         call(HttpMethod.POST, paths.get(winner) + "/complete", s.staffUser(), Map.of("careResult", "Riêng tư"), HttpStatus.OK);
         call(HttpMethod.POST, paths.get(1 - winner) + "/start", s.staffUser(), null, HttpStatus.OK);
         assertThat(call(HttpMethod.GET, QUEUE + "?date=" + s.date(), front, null, HttpStatus.OK).toString())

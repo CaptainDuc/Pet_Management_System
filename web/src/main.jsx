@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
 import authStorage, { clearPrivateData } from './api/authStorage'
+import { isAdminPath } from './utils/routes'
 import './index.css'
 
 // A browser left open during a deployment may still reference yesterday's chunks.
@@ -24,7 +25,7 @@ const root = ReactDOM.createRoot(document.getElementById('root'))
 // reinitialise from current storage and run the usual server session check.
 let needsRestore = false
 window.addEventListener('pagehide', event => {
-  if (!event.persisted || (!authStorage.getItem('accessToken') && location.pathname !== '/admin')) return
+  if (!event.persisted || (!authStorage.getItem('accessToken') && !isAdminPath(location.pathname))) return
   needsRestore = true
   root.unmount()
 })
@@ -37,7 +38,7 @@ window.addEventListener('storage', event => {
   if (event.storageArea !== localStorage || sessionStorage.getItem('accessToken')) return
   if (event.key === null || (event.key === 'accessToken' && !event.newValue)) {
     clearPrivateData()
-    if (location.pathname.startsWith('/admin')) window.location.replace('/login')
+    if (isAdminPath(location.pathname)) window.location.replace('/login')
   }
 })
 

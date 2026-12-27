@@ -20,6 +20,7 @@ import com.petcare.platform.booking.repository.BookingRepository;
 import com.petcare.platform.booking.repository.BookingStatusHistoryRepository;
 import com.petcare.platform.common.exception.BusinessException;
 import com.petcare.platform.common.exception.ConflictException;
+import com.petcare.platform.common.exception.ErrorCode;
 import com.petcare.platform.common.exception.ResourceNotFoundException;
 import com.petcare.platform.common.security.SecurityUtils;
 import com.petcare.platform.pet.domain.Pet;
@@ -650,7 +651,7 @@ public class BookingService {
     // The unique index is the final guard when starts on separate bookings race.
     private void requireFreeWorker(BookingItem item) {
         if (itemRepository.existsByStaffIdAndStatus(item.getStaffId(), BookingStatus.IN_PROGRESS))
-            throw new ConflictException("Nhân viên đang thực hiện dịch vụ khác. Hãy hoàn tất dịch vụ đó trước.");
+            throw new ConflictException(ErrorCode.WORKER_BUSY.getDefaultMessage());
     }
 
     private void reserveEarlyStart(Booking booking, List<BookingItem> items, BookingItem item, TimeSlot anchor, Instant now) {

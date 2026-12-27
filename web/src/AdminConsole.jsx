@@ -152,11 +152,14 @@ export default function AdminConsole() {
   };
 
   const handleLogout = async (logoutAll = false) => {
+    if (ending.current) return;
     ending.current = true;
+    const currentAccess = authStorage.getItem('accessToken');
+    const currentRefresh = authStorage.getItem('refreshToken');
     setSigningOut(true);
     clearSession();
     try {
-      await authApi.logout({ refreshToken, logoutAll }, token);
+      await authApi.logout({ refreshToken: currentRefresh, logoutAll }, currentAccess);
     } catch {
       window.alert('Đã đăng xuất trên trình duyệt này. Máy chủ chưa xác nhận đóng phiên. Vui lòng kiểm tra kết nối.');
     } finally {
