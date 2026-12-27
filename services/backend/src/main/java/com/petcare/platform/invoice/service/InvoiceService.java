@@ -22,8 +22,6 @@ import com.petcare.platform.invoice.repository.InvoiceItemRepository;
 import com.petcare.platform.invoice.repository.InvoiceRepository;
 import com.petcare.platform.promotion.domain.Promotion;
 import com.petcare.platform.promotion.repository.PromotionRepository;
-import com.petcare.platform.servicecatalog.domain.CareService;
-import com.petcare.platform.servicecatalog.repository.CareServiceRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -52,7 +50,6 @@ public class InvoiceService {
     private final InvoiceItemRepository itemRepository;
     private final BookingRepository bookingRepository;
     private final BookingItemRepository bookingItemRepository;
-    private final CareServiceRepository careServiceRepository;
     private final PromotionRepository promotionRepository;
     private final OutboxService outboxService;
     private final com.petcare.platform.booking.service.BookingPaymentLedger paymentLedger;
@@ -60,7 +57,7 @@ public class InvoiceService {
     // ─── Lập hóa đơn ───────────────────────────────────────────────────────
 
     @Transactional
-    public InvoiceResponse issue(UUID bookingId) {
+    public InvoiceResponse issue(UUID bookingId, UUID issuer, String key) {
         // Khóa dòng lịch hẹn: hai yêu cầu lập hóa đơn cùng lúc phải xếp hàng
         Booking booking = bookingRepository.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", bookingId));
@@ -68,15 +65,18 @@ public class InvoiceService {
         if (booking.getStatus() != BookingStatus.COMPLETED) {
             throw new BusinessException("An invoice can only be issued for a completed booking");
         }
-        if (invoiceRepository.existsByBookingId(bookingId)) {
+        var existing = invoiceRepository.findByBookingId(bookingId).orElse(null);
+        if (existing != null) {
+            if (key != null && issuer.equals(existing.getIssuedBy()) && key.equals(existing.getIdempotencyKey())) {
+                return toResponse(existing, itemRepository.findByInvoiceIdOrderByCreatedAtAsc(existing.getId()));
+            }
             throw new ConflictException("INVOICE_ALREADY_EXISTS");
+        }
+        if (key != null && invoiceRepository.existsByIssuedByAndIdempotencyKey(issuer, key)) {
+            throw new ConflictException("IDEMPOTENCY_KEY_ALREADY_USED");
         }
 
         List<BookingItem> bookingItems = bookingItemRepository.findByBookingId(bookingId);
-        Map<UUID, String> serviceNames = careServiceRepository
-                .findAllById(bookingItems.stream().map(BookingItem::getServiceId).distinct().toList())
-                .stream()
-                .collect(Collectors.toMap(CareService::getId, CareService::getName));
 
         // Tiền do server tính từ giá đã chụp lại, client không gửi giá.
         // Booking đã lưu tổng cuối cùng sau giảm giá, nên hóa đơn dùng lại giá trị đó.
@@ -104,6 +104,8 @@ public class InvoiceService {
 
         Invoice invoice = invoiceRepository.save(Invoice.builder()
                 .bookingId(bookingId)
+                .issuedBy(issuer)
+                .idempotencyKey(key)
                 .invoiceNumber(number)
                 .totalAmount(total)
                 .issuedAt(now)
@@ -113,7 +115,7 @@ public class InvoiceService {
         List<InvoiceItem> items = new ArrayList<>(bookingItems.stream()
                 .map(bi -> InvoiceItem.builder()
                         .invoiceId(invoice.getId())
-                        .description(serviceNames.getOrDefault(bi.getServiceId(), "Service"))
+                        .description(bi.getServiceName())
                         .quantity(1)
                         .unitPrice(bi.getUnitPrice())
                         .subtotal(bi.getUnitPrice())

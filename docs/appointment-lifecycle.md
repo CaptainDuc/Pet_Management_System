@@ -44,10 +44,19 @@ không mở biểu mẫu kết luận y tế. Có thể xem chi tiết giờ và
 Các API bắt đầu/hoàn tất thông thường của STAFF cũng kiểm tra phân công và
 tiếp đón, giống API hàng đợi. Quyền xử lý quản trị OWNER/ADMIN đã có được giữ.
 
+Mỗi nhân viên chỉ thực hiện một dịch vụ tại một thời điểm, kể cả khi khách đến muộn
+hoặc nhiều dịch vụ cùng đến giờ. Cần hoàn tất dịch vụ đang làm trước khi bắt đầu mục
+tiếp theo. Thao tác bắt đầu theo mã lịch chọn mục đã tiếp đón có giờ hẹn sớm nhất.
+Nếu hai lịch cùng bắt đầu cho một người, một yêu cầu sẽ nhận HTTP 409.
+
 Tài khoản bác sĩ (`VETERINARIAN`) mở **Lịch sử khám** để xem các buổi đã hoàn tất
 theo ngày, tìm theo thú cưng, chủ nuôi, dịch vụ hoặc mã hẹn. Mở **Kết quả** để
 xem ghi chú của từng dịch vụ. Với lịch cũ có nhiều người phụ trách, mỗi người
 chỉ thấy phần mình thực hiện. Dữ liệu lấy từ các dịch vụ chăm sóc đã hoàn tất.
+
+Khi xem lần chăm sóc trước của bé, nhân viên được phân công thấy tên và thời gian
+của các dịch vụ, chỉ đọc được ghi chú thuộc phần mình thực hiện. Hàng đợi chung
+của lễ tân không trả nội dung kết quả. Chủ nuôi vẫn xem được kết quả của bé trong hồ sơ.
 
 Vào **Tiếp đón → Khách không đến** để xác nhận lịch đã xác nhận, đã đến giờ
 nhưng chưa tiếp đón dịch vụ nào. Cần xác nhận trong hộp thoại trước khi cập nhật.

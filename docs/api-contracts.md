@@ -128,6 +128,14 @@ Với các dịch vụ liên tiếp trong cùng lịch hẹn và cùng nguyện 
 | `/invoices/by-booking/{bookingId}` | GET | — |
 | `/invoices/{id}` | GET | — |
 
+`POST /invoices` nhận header tùy chọn `Idempotency-Key` dài 1–128 ký tự, không được để trống.
+Web dùng `invoice-<bookingId>`. Cùng người lập gửi lại cùng khóa cho cùng lịch nhận HTTP 201
+và hóa đơn hiện có, không phát thêm sự kiện. Dùng lại khóa cho lịch khác, đổi khóa hoặc
+để người khác lập lại hóa đơn đã có đều trả 409. Nếu bỏ header, lần lập trùng vẫn trả 409.
+
+Tên và đơn giá trên từng dòng dịch vụ được lưu khi đặt. Khi nâng cấp, các mục lịch cũ
+chưa có tên dùng tên trong danh mục ở thời điểm nâng cấp. Các dòng hóa đơn đã xuất giữ nguyên.
+
 ### Điểm và hạng thành viên
 
 | Đường dẫn | Phương thức | Kiểu nội dung gửi lên |

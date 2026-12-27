@@ -1,8 +1,9 @@
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 import { refreshAccessToken } from './session';
 
-async function request(endpoint, { method = "GET", token, body, accept, signal } = {}) {
+async function request(endpoint, { method = "GET", token, body, accept, signal, idempotencyKey } = {}) {
   const headers = {};
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -344,7 +345,7 @@ export const invoiceApi = {
   },
 
   issueInvoice(bookingId, token) {
-    return request("/invoices", { method: "POST", token, body: { bookingId } });
+    return request("/invoices", { method: "POST", token, body: { bookingId }, idempotencyKey: `invoice-${bookingId}` });
   },
 
   getByBooking(bookingId, token) {

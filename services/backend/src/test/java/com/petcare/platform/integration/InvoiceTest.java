@@ -2,6 +2,8 @@ package com.petcare.platform.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,10 +25,46 @@ class InvoiceTest extends IntegrationTestBase {
         return send(HttpMethod.POST, "/api/v1/invoices", token, Map.of("bookingId", bookingId.toString()));
     }
 
+    private ResponseEntity<String> issue(String token, UUID bookingId, String key) {
+        var headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.set("Idempotency-Key", key);
+        return rest.exchange("/api/v1/invoices", HttpMethod.POST,
+                new HttpEntity<>(Map.of("bookingId", bookingId), headers), String.class);
+    }
+
+    @Test
+    void retryKeyIsScopedToIssuerAndBookingAndCreatesOneEvent() throws Exception {
+        var s = newScenario("VETERINARIAN");
+        UUID booking = completedBooking(s);
+        String token = s.admin().token();
+        assertThat(issue(token, booking, "x".repeat(129)).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var first = pool.submit(() -> issue(token, booking, "receipt-1"));
+            var second = pool.submit(() -> issue(token, booking, "receipt-1"));
+            assertThat(first.get().getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            assertThat(second.get().getStatusCode()).isEqualTo(HttpStatus.CREATED);
+            UUID invoice = idOf(first.get());
+            assertThat(idOf(second.get())).isEqualTo(invoice);
+            assertThat(jdbc.queryForObject("select count(*) from outbox_events where aggregate_id=? and event_type='invoice.issued'",
+                    Integer.class, invoice)).isEqualTo(1);
+        }
+        assertThat(issue(token, booking, "receipt-2").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        var other = newUser("ADMIN");
+        assertThat(issue(other.token(), booking, "receipt-1").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        UUID another = UUID.randomUUID();
+        jdbc.update("insert into bookings(id,pet_id,customer_id,status,total_amount) values (?,?,?,'COMPLETED',150000)",
+                another, s.petId(), s.customer().id());
+        assertThat(issue(token, another, "receipt-1").getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+    }
+
     @Test
     void invoiceIsIssuedForCompletedBookingWithServerComputedAmount() {
         Scenario s = newScenario("VETERINARIAN");
         UUID bookingId = completedBooking(s);
+        jdbc.update("update services set name='New name', base_price=200000 where id=?", s.serviceId());
+        assertThat(json(send(HttpMethod.GET, "/api/v1/bookings/" + bookingId, s.customer().token(), null))
+                .at("/data/items/0/serviceName").asText()).isEqualTo("Kham tong quat");
 
         ResponseEntity<String> response = issue(s.admin().token(), bookingId);
 

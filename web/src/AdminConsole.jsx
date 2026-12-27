@@ -1,4 +1,5 @@
 import authStorage, { clearSession } from './api/authStorage';
+import './admin-console.css';
 import { authApi } from './api/auth';
 import React, { useState, useEffect } from "react";
 import {
@@ -52,10 +53,7 @@ export default function AdminConsole() {
   const [loading, setLoading] = useState(false);
 
   // Form states
-  const [loginData, setLoginData] = useState({
-    email: "owner@petcare.vn",
-    password: "SecureP@ss1",
-  });
+  const [loginData, setLoginData] = useState({ email: "", password: "" });
   const [regData, setRegData] = useState({
     fullName: "",
     email: "",
@@ -261,7 +259,7 @@ export default function AdminConsole() {
 
   if (signingOut) return <p role="status">Đang đăng xuất…</p>;
   return (
-    <div className="flex h-screen bg-[var(--color-bg-primary)] text-[var(--color-fg-primary)] font-sans overflow-hidden">
+    <div className="pc-admin flex flex-col min-h-dvh xl:h-dvh xl:flex-row bg-[var(--color-bg-primary)] text-[var(--color-fg-primary)] font-sans">
       {/* Sidebar */}
       <Sidebar
         variant="permanent"
@@ -271,7 +269,7 @@ export default function AdminConsole() {
           <div className="p-4 border-b border-[var(--color-border-primary)] flex items-center space-x-3 bg-[var(--color-bg-secondary)]/50">
             <Shield className="w-7 h-7 text-[var(--color-brand-primary)]" />
             <div>
-              <span className="text-lg font-bold bg-gradient-to-r from-[var(--color-brand-primary)] to-[var(--color-brand-secondary)] bg-clip-text text-transparent block">
+              <span className="text-lg font-bold block">
                 PetCare Tester
               </span>
               <span className="text-[10px] text-[var(--color-fg-tertiary)] uppercase font-mono tracking-wider">
@@ -359,10 +357,10 @@ export default function AdminConsole() {
       </Sidebar>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col overflow-hidden bg-[var(--color-bg-primary)]">
+      <main className="flex-1 min-w-0 flex flex-col bg-[var(--color-bg-primary)]">
         {/* Top Header */}
-        <header className="h-16 border-b border-[var(--color-border-primary)] flex items-center justify-between px-8 bg-[var(--color-bg-secondary)]/40 backdrop-blur">
-          <div className="flex items-center space-x-3">
+        <header className="min-h-16 border-b border-[var(--color-border-primary)] flex flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-8 bg-[var(--color-bg-secondary)]/40">
+          <div className="flex min-w-0 items-center gap-2 [overflow-wrap:anywhere]">
             <Server className="w-5 h-5 text-[var(--color-brand-primary)]" />
             <span className="text-xs font-mono text-[var(--color-fg-tertiary)]">
               Target API:
@@ -373,7 +371,7 @@ export default function AdminConsole() {
           </div>
 
           {token && (
-            <div className="flex items-center space-x-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -395,9 +393,9 @@ export default function AdminConsole() {
         </header>
 
         {/* Content Body & JSON Response Log Panel */}
-        <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-3">
           {/* Active Tab View */}
-          <div className="lg:col-span-2 overflow-y-auto p-8 space-y-6">
+          <div className="min-w-0 xl:col-span-2 xl:overflow-y-auto p-4 sm:p-8 space-y-6">
             {/* AUTH TAB */}
             {activeTab === "auth" && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -845,7 +843,7 @@ export default function AdminConsole() {
           </div>
 
           {/* Right Panel: JSON Response Log */}
-          <div className="border-l border-[var(--color-border-primary)] bg-[var(--color-bg-secondary)]/60 flex flex-col overflow-hidden">
+          <div className="min-w-0 min-h-0 border-l border-[var(--color-border-primary)] bg-[var(--color-bg-secondary)]/60 flex flex-col xl:overflow-y-auto">
             <Card variant="ghost" padding="md" className="h-full flex flex-col">
               <Card.Header className="flex items-center justify-between border-b border-[var(--color-border-primary)] pb-3">
                 <Card.Title className="text-sm text-[var(--color-fg-secondary)]">Live API Response Inspector</Card.Title>

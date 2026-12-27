@@ -198,6 +198,7 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
     </section>;
   }
 
+  const activeVisit = visits.find(visit => visit.status === 'IN_PROGRESS');
   return <section className="pc-light pc-panel space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2>Lịch dịch vụ được giao</h2>
@@ -235,10 +236,10 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
           {!reception && v.checkedInAt && !working && !done && (
             <button
               className="pc-button pc-button--small"
-              disabled={busy || (!due && clinicDateOf(v.startTime) !== clinicDate())}
+              disabled={busy || Boolean(activeVisit) || (!due && clinicDateOf(v.startTime) !== clinicDate())}
               onClick={() => act(v, 'start')}
             >
-              {due ? 'Bắt đầu dịch vụ' : 'Bắt đầu sớm'}
+              {activeVisit ? 'Chờ hoàn tất dịch vụ đang làm' : due ? 'Bắt đầu dịch vụ' : 'Bắt đầu sớm'}
             </button>
           )}
           {(working || done) && (

@@ -24,6 +24,12 @@ public class Invoice extends BaseEntity {
     @Column(name = "booking_id", nullable = false)
     private UUID bookingId;
 
+    @Column(name = "issued_by", updatable = false)
+    private UUID issuedBy;
+
+    @Column(name = "idempotency_key", length = 128, updatable = false)
+    private String idempotencyKey;
+
     @Column(name = "invoice_number", nullable = false, unique = true)
     private String invoiceNumber;
 
