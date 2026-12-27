@@ -1,8 +1,22 @@
 param([switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
-$policy = (Resolve-Path '.\infrastructure\ngrok-sepay.yml').Path
 $route = '/api/v1/webhooks/sepay'
+$policy = Join-Path $PWD 'infrastructure\ngrok-sepay.yml'
+if (!(Test-Path -LiteralPath $policy -PathType Leaf)) {
+    # Restore the webhook-only policy if the local file was discarded.
+    $rules = @"
+on_http_request:
+  - expressions:
+      - "req.url.path != '$route' || req.method != 'POST'"
+    actions:
+      - type: custom-response
+        config:
+          status_code: 404
+          body: "Not found"
+"@
+    New-Item -ItemType File -Path $policy -Value $rules | Out-Null
+}
 $local = 'http://127.0.0.1:8000'
 
 function Test-DockerReady {
