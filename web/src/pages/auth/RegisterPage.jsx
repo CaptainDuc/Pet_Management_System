@@ -139,7 +139,7 @@ export default function RegisterPage({ onNavigate, onSuccess }) {
           name="email"
           type="email"
           label="Email"
-          placeholder="name@example.com"
+          placeholder="Email address"
           autoComplete="email"
           value={formData.email}
           onChange={handleChange}

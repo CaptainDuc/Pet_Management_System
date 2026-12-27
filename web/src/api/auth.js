@@ -137,19 +137,24 @@ export const authApi = {
    * @param {string} [accessToken]
    */
   async logout(payload, accessToken) {
-    const headers = {};
-    if (accessToken) {
-      headers["Authorization"] = `Bearer ${accessToken}`;
-    }
-    const res = await request("/auth/logout", {
+    const end = (access, refresh) => request("/auth/logout", {
       method: "POST",
-      headers,
+      keepalive: true,
+      signal: AbortSignal.timeout?.(8000),
+      headers: access ? { Authorization: `Bearer ${access}` } : {},
       body: JSON.stringify({
-        refreshToken: payload?.refreshToken || null,
+        refreshToken: refresh || null,
         logoutAll: Boolean(payload?.logoutAll),
       }),
     });
-    return res.data;
+    try {
+      return (await end(accessToken, payload?.refreshToken)).data;
+    } catch (error) {
+      if (error.status !== 401 || !payload?.logoutAll || !payload.refreshToken) throw error;
+      // Authorise logout-all after expiry without persisting the renewed session.
+      const fresh = await authApi.refreshToken(payload.refreshToken);
+      return (await end(fresh.accessToken, fresh.refreshToken)).data;
+    }
   },
 
   /**

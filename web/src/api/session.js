@@ -1,12 +1,10 @@
-import authStorage from './authStorage';
+import authStorage, { clearSession } from './authStorage';
 import { authApi } from './auth';
 
 let pendingRefresh;
 
 function clearExpiredSession() {
-  authStorage.removeItem('accessToken');
-  authStorage.removeItem('refreshToken');
-  authStorage.removeItem('user');
+  clearSession();
   window.dispatchEvent(new Event('petcare-auth-updated'));
 }
 

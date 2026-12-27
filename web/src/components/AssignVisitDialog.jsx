@@ -3,6 +3,7 @@ import { UserCheck, AlertTriangle, Clock, Calendar, CheckCircle } from 'lucide-r
 import { clinicApi } from '../api/clinic';
 import { Modal, Button, Badge } from '../design-system/components';
 import RescheduleDialog from './RescheduleDialog';
+import { visitTime } from './visitAssignments';
 
 export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
   const [options, setOptions] = useState([]);
@@ -14,6 +15,8 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
   const [reload, setReload] = useState(0);
   const [move, setMove] = useState(null);
 
+  const items = visit.assignmentItems || [visit];
+  const multiple = items.length > 1;
   const selected = options.find(o => o.slotId === slot);
   const hasPreference = Boolean(visit.preferredStaffId);
   const preferredMatch = options.find(o => o.staffId === visit.preferredStaffId);
@@ -30,13 +33,11 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
     clinicApi.assignmentOptions(visit, token).then(rows => {
       if (!active) return;
       setOptions(rows);
-      // Auto-select preferred doctor if available in the slot options
-      const match = rows.find(o => o.staffId === visit.preferredStaffId);
-      if (match) {
-        setSlot(match.slotId);
-      } else if (rows.length === 1) {
-        setSlot(rows[0].slotId);
-      }
+      const preferred = rows.find(o => o.staffId === visit.preferredStaffId);
+      const reserved = rows.find(o => o.slotId === visit.slotId);
+      if (preferred) setSlot(preferred.slotId);
+      else if (multiple && rows.length) setSlot((reserved || rows[0]).slotId);
+      else if (rows.length === 1) setSlot(rows[0].slotId);
     }).catch(err => {
       if (active) setError(err.message);
     }).finally(() => {
@@ -44,16 +45,16 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
     });
 
     return () => { active = false; };
-  }, [visit, token, reload]);
+  }, [visit, token, reload, multiple]);
 
   async function save(e) {
     e.preventDefault();
-    if (!slot) return;
+    if (!selected || busy || (different && !agreed)) return;
     setBusy(true);
     setError('');
     try {
       await clinicApi.assignVisit(visit, slot, Boolean(different && agreed), token);
-      onSaved(`Đã phân công ${selected?.name || 'Nhân viên'}. Khách sẽ nhận được thông báo.`);
+      onSaved(`Đã phân công ${selected.name}${multiple ? ` phụ trách cả ${items.length} dịch vụ` : ''}. Khách sẽ nhận được thông báo.`);
     } catch (err) {
       setError(err.message);
       setReload(n => n + 1);
@@ -67,7 +68,7 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
     setError('');
     try {
       const booking = await clinicApi.getBooking(visit.bookingId, token);
-      setMove({ ...booking, items: booking.items.filter(i => i.id === visit.itemId) });
+      setMove({ ...booking, items: booking.items.filter(i => items.some(row => row.itemId === i.id)) });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -90,14 +91,14 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
     <Modal
       isOpen
       onClose={busy ? undefined : onClose}
-      title="Phân công nhân viên phụ trách"
+      title={multiple ? `Phân công ${items.length} dịch vụ` : 'Phân công nhân viên phụ trách'}
       size="md"
       className="pc-light pc-dialog"
     >
       <form className="space-y-4 text-xs" onSubmit={save}>
         {/* Thông tin ca hẹn */}
         <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
-          <div className="flex justify-between items-start">
+          <div className="flex justify-between items-start gap-2">
             <div>
               <strong className="text-sm text-slate-900">{visit.petName}</strong>
               <div className="text-slate-600 font-medium">{visit.serviceName}</div>
@@ -106,15 +107,9 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
               BK-{visit.bookingId.slice(0, 8).toUpperCase()}
             </Badge>
           </div>
-          <div className="text-slate-500 flex items-center gap-1.5 text-[11px]">
+          <div className="text-slate-500 flex flex-wrap items-center gap-1.5 text-[11px]">
             <Clock size={13} className="text-slate-400" />
-            <span>
-              {new Date(visit.startTime).toLocaleString('vi-VN', {
-                timeZone: 'Asia/Ho_Chi_Minh',
-                dateStyle: 'short',
-                timeStyle: 'short',
-              })}
-            </span>
+            <span>{visitTime(visit, true)}</span>
             <span>· Khách: <strong className="text-slate-700">{visit.customerName}</strong></span>
           </div>
         </div>
@@ -138,13 +133,13 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
                 <span>Nguyện vọng của khách: {visit.preferredStaffName}</span>
               </div>
               <p className="text-[11px] text-amber-800">
-                Nhân viên khách yêu cầu <strong>không có ca trực hoặc đã kín lịch</strong> vào giờ này. Lễ tân có thể chọn nhân viên khác còn trống hoặc đổi giờ hẹn theo yêu cầu của khách.
+                Nhân viên khách yêu cầu không thể nhận trọn buổi hẹn. Lễ tân có thể chọn người khác hoặc trao đổi với khách để đổi giờ.
               </p>
             </div>
           )
         ) : (
           <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-600 text-[11px]">
-            <span>Nguyện vọng của khách: <strong>Để studio sắp xếp</strong> (Khách không chỉ định nhân viên cụ thể).</span>
+            <span>Khách để studio chọn người phụ trách.</span>
           </div>
         ))}
 
@@ -156,7 +151,7 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
         ) : options.length > 0 ? (
           <div className="space-y-2">
             <label htmlFor="assigned-doctor" className="block font-semibold text-slate-700">
-              Chọn nhân viên phụ trách dịch vụ <span className="text-rose-500">*</span>
+              {multiple ? `Chọn một người phụ trách cả ${items.length} dịch vụ` : 'Chọn nhân viên phụ trách dịch vụ'} <span className="text-rose-500">*</span>
             </label>
             <select
               id="assigned-doctor"
@@ -182,8 +177,8 @@ export default function AssignVisitDialog({ visit, token, onClose, onSaved }) {
           </div>
         ) : (
           <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 space-y-1">
-            <strong>Không có nhân viên nào còn trống trong khung giờ này.</strong>
-            <p className="text-[11px]">Vui lòng bấm nút "Đổi giờ hẹn" bên dưới để chuyển ca dịch vụ sang khung giờ nhân viên còn trống.</p>
+            <strong>{multiple ? `Chưa có ai đủ kỹ năng và còn trống cho cả ${items.length} dịch vụ.` : 'Chưa có nhân viên phù hợp trong khung giờ này.'}</strong>
+            <p className="text-[11px]">Vui lòng trao đổi với khách để chọn giờ hẹn khác.</p>
           </div>
         )}
 

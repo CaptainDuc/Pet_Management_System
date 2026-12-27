@@ -96,7 +96,7 @@ springdoc:
 app:
   jwt:
     secret: ${JWT_SECRET:your-256-bit-secret-key-change-this-in-production-must-be-at-least-256-bits}
-    expiration: ${JWT_EXPIRATION:86400000}
+    expiration: ${JWT_EXPIRATION:900000}
     refresh-expiration: ${JWT_REFRESH_EXPIRATION:604800000}
     clock-skew-seconds: ${JWT_CLOCK_SKEW_SECONDS:30}
   security:
@@ -107,6 +107,8 @@ app:
   internal:
     # Shared secret used by payment-service to fetch the authoritative amount.
     api-key: ${INTERNAL_API_KEY:petcare_internal_dev_key}
+  payment:
+    base-url: ${PAYMENT_SERVICE_URL:http://localhost:8082}
   notification:
     base-url: ${NOTIFICATION_SERVICE_URL:http://localhost:8083}
   email-code:

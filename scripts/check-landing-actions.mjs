@@ -54,7 +54,7 @@ try{
  await js('document.querySelector(".pc-service button").click()');await wait('document.querySelector(".pc-choice[aria-pressed=true]")');
  assert.equal(await js('document.querySelector(".pc-choice[aria-pressed=true] strong").textContent'),comboName);
  await go('/');await wait('document.querySelector("header button")');
- assert.equal(await js(`document.querySelector('header a[aria-label="Mở trợ lý AI"]').getAttribute('href')`),'/dashboard?tab=ai-chat');
+ assert.equal(await js(`document.querySelector('header a[aria-label="Mở trợ lý PetCare"]').getAttribute('href')`),'/dashboard?tab=ai-chat');
  await cdp('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});await js(`document.querySelector('[aria-label="Mở menu"]').click()`);
  assert.equal(await js('document.documentElement.scrollWidth <= innerWidth'),true);
  assert.equal(await js(`document.querySelector('[aria-label="Mở menu"]').getAttribute('aria-expanded')`),'true');

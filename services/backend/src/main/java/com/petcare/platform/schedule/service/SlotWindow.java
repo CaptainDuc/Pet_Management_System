@@ -6,21 +6,28 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 /** One service occupies complete consecutive slots in the same schedule/resource. */
 public final class SlotWindow {
     private SlotWindow() {}
 
     public static boolean supportsDurations(List<TimeSlot> window, List<Integer> durations) {
-        if (durations.isEmpty()) return true;
+        return durations.isEmpty() || !split(window, durations).isEmpty();
+    }
+
+    /** Keep each service's exact boundaries, even when the new shift uses a different slot size. */
+    public static List<List<UUID>> split(List<TimeSlot> window, List<Integer> durations) {
+        List<List<UUID>> portions = new ArrayList<>();
         int cursor = 0;
         for (int minutes : durations) {
-            if (cursor >= window.size()) return false;
+            if (cursor >= window.size()) return List.of();
             var portion = covering(window, window.get(cursor), minutes);
-            if (portion.isEmpty()) return false;
+            if (portion.isEmpty()) return List.of();
+            portions.add(portion.stream().map(TimeSlot::getId).toList());
             cursor += portion.size();
         }
-        return cursor == window.size();
+        return cursor == window.size() ? portions : List.of();
     }
 
     // ponytail: schedules cap at 200 slots; index start times if that limit grows.

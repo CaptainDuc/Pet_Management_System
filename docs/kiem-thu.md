@@ -56,7 +56,7 @@ Sau khi đăng nhập, kiểm tra vai trò trả về từ `GET /users/me` và s
 |---|---|---|---|
 | Khách hàng (`CUSTOMER`) | Xem hồ sơ, giỏ hàng, lịch sử và gợi ý | `/pets` | `/analytics/dashboard` |
 | Lễ tân (`STAFF`) | Xem hàng đợi và mở biểu mẫu tiếp đón | `/bookings/queue?date=…` | `/analytics/dashboard` |
-| Nhân viên chăm sóc (`VETERINARIAN`) | Tra lịch cá nhân và chấm công | `/bookings/queue/mine?date=…` | `/bookings/queue?date=…` |
+| Nhân viên chăm sóc (`VETERINARIAN`) | Tra lịch được giao và lịch sử khám cá nhân | `/bookings/queue/mine?date=…`, `/bookings/queue/mine/history` | `/bookings/queue?date=…` |
 | Chủ studio (`OWNER`) | Xem doanh thu, dịch vụ và nhân sự | `/analytics/dashboard` | `/rbac/roles` |
 | Quản trị viên (`ADMIN`) | Tra tài khoản và quyền | `/rbac/roles` | `/ai/recommendations/options` |
 

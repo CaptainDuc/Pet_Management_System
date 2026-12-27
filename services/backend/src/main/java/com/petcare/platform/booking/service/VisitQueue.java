@@ -30,6 +30,25 @@ public class VisitQueue {
     public record PreviousService(UUID itemId, String serviceName, Instant visitAt, String careResult) {}
     private record AssignedVisit(UUID petId, UUID customerId, Instant visitStart) {}
 
+    public record CompletedService(UUID bookingId, UUID itemId, String petName, String customerName,
+                                   String serviceName, Instant scheduledAt, Instant startedAt,
+                                   Instant completedAt, String careResult) {}
+
+    public List<CompletedService> history(UUID userId) {
+        // Older bookings may have different performers for services in the same visit.
+        return jdbc.sql("""
+                select b.id as booking_id, i.id as item_id, p.name as pet_name, u.full_name as customer_name,
+                       svc.name as service_name, t.start_time as scheduled_at, i.started_at, i.completed_at, i.care_result
+                from staff s join booking_items i on i.staff_id=s.id
+                join bookings b on b.id=i.booking_id
+                join pets p on p.id=b.pet_id join users u on u.id=b.customer_id
+                join services svc on svc.id=i.service_id
+                left join time_slots t on t.id=i.time_slot_id
+                where s.user_id=? and s.is_active and i.status='COMPLETED' and b.status='COMPLETED'
+                order by coalesce(i.completed_at, i.started_at, t.start_time) desc nulls last, b.id, i.id
+                """).param(userId).query(CompletedService.class).list();
+    }
+
     public List<PreviousService> previousCare(UUID userId, UUID bookingId, UUID itemId) {
         var visit = jdbc.sql("""
                 select b.pet_id, b.customer_id,

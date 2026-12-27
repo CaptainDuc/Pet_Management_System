@@ -1,5 +1,6 @@
 package com.petcare.platform.common.security;
 
+import com.petcare.platform.auth.repository.RefreshTokenRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,6 +18,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.time.Instant;
+import java.util.UUID;
 
 /**
  * Reads {@code Authorization: Bearer <jwt>} and populates the security context.
@@ -39,6 +42,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
+    private final RefreshTokenRepository sessions;
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request,
@@ -88,8 +92,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
 
+            // An access token belongs to one rotation family. Logout and replay
+            // revocation invalidate all its access tokens on the next request.
+            String sid = jwtService.extractClaim(jwt, claims -> claims.get("sid", String.class));
+            if (sid == null || !(userDetails instanceof UserPrincipal principal)) return;
+            UUID sessionId = UUID.fromString(sid);
+            if (!sessions.existsByTokenFamilyIdAndUserIdAndRevokedAtIsNullAndExpiresAtAfter(
+                    sessionId, principal.getId(), Instant.now())) return;
+            var authenticated = principal.toBuilder().sessionId(sessionId).build();
             UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                    userDetails, null, userDetails.getAuthorities());
+                    authenticated, null, authenticated.getAuthorities());
             authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(authToken);
 

@@ -45,6 +45,116 @@ class MultiServiceBookingTest extends IntegrationTestBase {
         return jdbc.queryForObject("select count(*) from booking_item_slots r join booking_items i on i.id=r.booking_item_id where i.booking_id=?", Integer.class, booking);
     }
 
+    @Test void assigningAnyStepTransfersTheWholeVisitAndNotifiesOnce() throws Exception {
+        Scenario a = newScenario("VETERINARIAN"), b = newScenario("VETERINARIAN");
+        var front = newUser("STAFF");
+        var old = fifteenMinuteSlots(a);
+        var target = fifteenMinuteSlots(b);
+        var services = List.of(service(9), service(14), service(10));
+        var created = send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(), Map.of(
+                "petId", a.petId(), "schedulingMode", "SEQUENTIAL", "items", services.stream().map(id ->
+                        Map.of("serviceId", id, "timeSlotId", old.getFirst(), "preferredStaffId", a.staffId())).toList()));
+        UUID booking = idOf(created);
+        var items = json(created).at("/data/items");
+        String path = "/api/v1/bookings/queue/" + booking + "/" + items.get(1).path("id").asText();
+        var choices = json(send(HttpMethod.GET, path + "/candidates", front.token(), null)).path("data");
+        assertThat(choices.findValuesAsText("slotId")).containsExactlyInAnyOrder(old.get(1).toString(), target.get(1).toString());
+        var request = new java.util.HashMap<String, Object>();
+        request.put("expectedSlotId", old.get(1));
+        request.put("expectedSlotIds", List.of(old.get(0), old.get(1), old.get(3)));
+        request.put("targetSlotId", target.get(1));
+        assertThat(send(HttpMethod.POST, path + "/assign", front.token(), request).getStatusCode())
+                .isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        request.put("customerAgreed", true);
+        var assigned = send(HttpMethod.POST, path + "/assign", front.token(), request);
+        assertThat(assigned.getStatusCode()).as(assigned.getBody()).isEqualTo(HttpStatus.OK);
+        var result = json(assigned).path("data");
+        assertThat(result.path("status").asText()).isEqualTo("CONFIRMED");
+        assertThat(result.path("items")).hasSize(3).allMatch(i -> i.path("staffId").asText().equals(b.staffId().toString()));
+        assertThat(result.path("items").findValuesAsText("startTime")).isEqualTo(items.findValuesAsText("startTime"));
+        assertThat(result.path("items").findValuesAsText("endTime")).isEqualTo(items.findValuesAsText("endTime"));
+        assertThat(result.path("items").findValuesAsText("timeSlotId"))
+                .containsExactly(target.get(0).toString(), target.get(1).toString(), target.get(3).toString());
+        assertThat(held(booking)).isEqualTo(4);
+        assertThat(jdbc.queryForList("select id from time_slots where is_booked order by start_time", UUID.class))
+                .isEqualTo(target.subList(0, 4));
+        assertThat(send(HttpMethod.POST, path + "/assign", front.token(), request).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        String payload = jdbc.queryForObject("select payload from outbox_events where aggregate_id=? and event_type='booking.assigned'",
+                String.class, booking);
+        var event = MAPPER.readTree(payload).path("data");
+        assertThat(event.path("serviceNames")).extracting(JsonNode::asText)
+                .containsExactlyElementsOf(items.findValuesAsText("serviceName"));
+        assertThat(event.path("startTime")).isEqualTo(items.get(0).path("startTime"));
+    }
+
+    @Test void rescheduledServiceInvalidatesTheOpenAssignmentAndKeepsItsSeparateTime() {
+        Scenario s = newScenario("VETERINARIAN");
+        var slots = fifteenMinuteSlots(s);
+        var created = send(HttpMethod.POST, "/api/v1/bookings", s.customer().token(),
+                sequential(s, slots.getFirst(), List.of(service(9), service(10), service(14))));
+        UUID booking = idOf(created);
+        var items = json(created).at("/data/items");
+        String move = "/api/v1/bookings/" + booking + "/items/" + items.get(2).path("id").asText() + "/reschedule";
+        assertThat(send(HttpMethod.POST, move, s.admin().token(),
+                Map.of("expectedSlotId", slots.get(2), "timeSlotId", slots.get(5))).getStatusCode()).isEqualTo(HttpStatus.OK);
+        String path = "/api/v1/bookings/queue/" + booking + "/" + items.get(0).path("id").asText() + "/assign";
+        var stale = Map.of("expectedSlotId", slots.getFirst(), "expectedSlotIds", slots.subList(0, 3), "targetSlotId", slots.getFirst());
+        assertThat(send(HttpMethod.POST, path, s.admin().token(), stale).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(jdbc.queryForObject("select count(staff_id) from booking_items where booking_id=?", Integer.class, booking)).isZero();
+        var fresh = Map.of("expectedSlotId", slots.getFirst(), "expectedSlotIds", slots.subList(0, 2), "targetSlotId", slots.getFirst());
+        var result = send(HttpMethod.POST, path, s.admin().token(), fresh);
+        assertThat(result.getStatusCode()).as(result.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(json(result).at("/data/status").asText()).isEqualTo("PENDING");
+        assertThat(json(result).at("/data/items/0/staffId").asText()).isEqualTo(s.staffId().toString());
+        assertThat(json(result).at("/data/items/1/staffId").asText()).isEqualTo(s.staffId().toString());
+        assertThat(json(result).at("/data/items/2/staffId").asText("")).isEmpty();
+        assertThat(json(result).at("/data/items/2/timeSlotId").asText()).isEqualTo(slots.get(5).toString());
+    }
+
+    @Test void partiallyAssignedVisitKeepsItsOriginalWorker() {
+        Scenario a = newScenario("VETERINARIAN");
+        var original = fifteenMinuteSlots(a);
+        var created = send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(),
+                sequential(a, original.getFirst(), List.of(service(9), service(10), service(14))));
+        UUID booking = idOf(created);
+        var items = json(created).at("/data/items");
+        fifteenMinuteSlots(newScenario("VETERINARIAN"));
+        var worker = a.staffId();
+        jdbc.update("update booking_items set staff_id=? where booking_id=? and time_slot_id=?", worker, booking, original.getFirst());
+        String path = "/api/v1/bookings/queue/" + booking + "/" + items.get(1).path("id").asText();
+        assertThat(json(send(HttpMethod.GET, path + "/candidates", a.admin().token(), null)).path("data").findValuesAsText("staffId"))
+                .containsExactly(worker.toString());
+        var request = Map.of("expectedSlotId", original.get(1), "targetSlotId", original.get(1), "expectedSlotIds", original.subList(1, 3));
+        var assigned = send(HttpMethod.POST, path + "/assign", a.admin().token(), request);
+        assertThat(assigned.getStatusCode()).as(assigned.getBody()).isEqualTo(HttpStatus.OK);
+        assertThat(json(assigned).at("/data/items")).hasSize(3).allMatch(i -> i.path("staffId").asText().equals(worker.toString()));
+    }
+
+    @Test void assignmentRequiresSkillsAndFreeTimeForEveryServiceEvenWhenAvailabilityChanges() {
+        Scenario a = newScenario("VETERINARIAN"), b = newScenario("STAFF");
+        var front = newUser("STAFF");
+        var old = fifteenMinuteSlots(a);
+        var target = fifteenMinuteSlots(b);
+        var created = send(HttpMethod.POST, "/api/v1/bookings", a.customer().token(),
+                sequential(a, old.getFirst(), List.of(b.serviceId(), service(9), service(10))));
+        UUID booking = idOf(created);
+        String path = "/api/v1/bookings/queue/" + booking + "/" + json(created).at("/data/items/0/id").asText();
+        assertThat(json(send(HttpMethod.GET, path + "/candidates", front.token(), null)).path("data").findValuesAsText("staffId"))
+                .containsExactly(a.staffId().toString());
+        jdbc.update("insert into staff_skills(staff_id,service_id) values (?,?),(?,?)",
+                b.staffId(), service(9), b.staffId(), service(10));
+        assertThat(json(send(HttpMethod.GET, path + "/candidates", front.token(), null)).path("data").findValuesAsText("staffId"))
+                .containsExactlyInAnyOrder(a.staffId().toString(), b.staffId().toString());
+        jdbc.update("update time_slots set is_booked=true where id=?", target.get(3));
+        jdbc.update("update schedules set is_available=false where staff_id=?", a.staffId());
+        assertThat(json(send(HttpMethod.GET, path + "/candidates", front.token(), null)).path("data")).isEmpty();
+        var request = Map.of("expectedSlotId", old.getFirst(), "targetSlotId", target.getFirst());
+        assertThat(send(HttpMethod.POST, path + "/assign", front.token(), request).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(jdbc.queryForObject("select count(staff_id) from booking_items where booking_id=?", Integer.class, booking)).isZero();
+        assertThat(jdbc.queryForList("select id from time_slots where is_booked", UUID.class))
+                .containsExactlyInAnyOrder(old.get(0), old.get(1), old.get(2), old.get(3), target.get(3));
+    }
+
     @Test void legacySlotsAcrossLunchAreFilteredAndCannotBeBookedDirectly() {
         Scenario s = newScenario("VETERINARIAN");
         UUID schedule = jdbc.queryForObject("select schedule_id from time_slots where id=?", UUID.class, s.slotIds().getFirst());

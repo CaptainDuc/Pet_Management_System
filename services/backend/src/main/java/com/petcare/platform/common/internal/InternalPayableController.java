@@ -10,6 +10,7 @@ import com.petcare.platform.loyalty.service.LoyaltyService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -46,19 +47,23 @@ public class InternalPayableController {
         return shopOrders.payable(id);
     }
 
+    // The final lookup during QR creation must wait for an in-flight cash payment.
+    @Transactional
     @GetMapping("/bookings/{id}/payable")
     public PayableResponse bookingPayable(
             @PathVariable UUID id,
             @RequestHeader(value = "X-Internal-Key", required = false) String key) {
         requireKey(key);
-        Booking booking = bookingRepository.findById(id)
+        Booking booking = bookingRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
         rejectCancelled(booking);
         boolean paid = booking.getPaymentStatus() == PaymentStatus.PAID;
-        return new PayableResponse(booking.getId(), null, bookingReference(booking.getId()),
+        UUID invoiceId = invoiceRepository.findByBookingId(id).map(Invoice::getId).orElse(null);
+        return new PayableResponse(booking.getId(), invoiceId, bookingReference(booking.getId()),
                 booking.getTotalAmount(), booking.getPaymentStatus().name(), paid, 0);
     }
 
+    @Transactional
     @GetMapping("/invoices/{id}/payable")
     public PayableResponse invoicePayable(
             @PathVariable UUID id,
@@ -66,7 +71,7 @@ public class InternalPayableController {
         requireKey(key);
         Invoice invoice = invoiceRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found"));
-        Booking booking = bookingRepository.findById(invoice.getBookingId()).orElseThrow();
+        Booking booking = bookingRepository.findByIdForUpdate(invoice.getBookingId()).orElseThrow();
         rejectCancelled(booking);
         boolean paid = booking.getPaymentStatus() == PaymentStatus.PAID;
         return new PayableResponse(invoice.getBookingId(), invoice.getId(), invoice.getInvoiceNumber(),

@@ -51,7 +51,7 @@ export default function ForgotPasswordPage({ onNavigate }) {
     </EmailCodeForm> : <>
       <FormError message={error} />
       <AuthForm onSubmit={requestCode}>
-        <FormInput ref={input} id="forgot-email" name="email" type="email" label="Email tài khoản" placeholder="name@example.com"
+        <FormInput ref={input} id="forgot-email" name="email" type="email" label="Email tài khoản" placeholder="Email address"
           autoComplete="email" value={email} onChange={e => { setEmail(e.target.value); setError(''); }} disabled={loading} required />
         <SubmitButton loading={loading} disabled={loading}>Gửi mã xác nhận</SubmitButton>
       </AuthForm><div className="mt-6 border-t border-[#e2e8f0] pt-4">{back}</div>

@@ -130,7 +130,7 @@ public final class ClinicFaq {
                     + "Vui lòng hỏi bác sĩ thú y để lập lịch phù hợp cho thú cưng của bạn.", null));
         }
         if (q.matches(".*(chatbot|bot|ai).*(thay bac si|chan doan).*")) {
-            return Optional.of(result("Chatbot chỉ tư vấn sơ bộ cho demo môn học và không thay thế thăm khám, "
+            return Optional.of(result("Trợ lý PetCare chỉ cung cấp thông tin tham khảo và không thay thế thăm khám, "
                     + "chẩn đoán của bác sĩ thú y.", null));
         }
         return Optional.empty();

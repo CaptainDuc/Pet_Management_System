@@ -74,7 +74,7 @@ async function client(email, mobile=false) {
 }
 async function send(page,mobile=false,message=question) {
   current = page;
-  const input = mobile ? page.getByLabel('Tin nhắn cho trợ lý AI') : page.locator('.pc-chat textarea');
+  const input = mobile ? page.getByLabel('Tin nhắn cho trợ lý PetCare') : page.locator('.pc-chat textarea');
   const result = page.waitForResponse(r=>r.url().endsWith('/ai/booking-chat') && r.request().postDataJSON()?.message===message);
   await input.fill(message);
   if (mobile) await button(page,'Gửi tin nhắn').click();
@@ -249,7 +249,7 @@ async function catalogAndAdmin(expo) {
   assert.equal(await expo.getByText(/Đã ghi nhận|Phản hồi về gợi ý|Mimi/).count(),0);
   const admin = await client(process.env.CATALOG_ADMIN);
   const overview = admin.waitForResponse(r => new URL(r.url()).pathname.endsWith('/ai/operations') && r.request().method() === 'GET');
-  await button(admin,'Gợi ý AI & hệ thống').click();
+  await button(admin,'Gợi ý & hệ thống').click();
   const metrics = (await (await overview).json()).data;
   assert.ok(metrics.daily.reduce((n,r) => n + r.feedback, 0) >= 3);
   assert.ok(metrics.recommendationEngine.calls >= 4);
@@ -281,7 +281,7 @@ async function oldMobileBooking() {
   const body = (await picked).request().postDataJSON();
   assert.equal(body.action,'PLAN');
   assert.ok(body.choiceId && !body.recommendationId && !body.optionId);
-  await page.getByLabel('Tin nhắn cho trợ lý AI').fill('Ngày mai buổi sáng');
+  await page.getByLabel('Tin nhắn cho trợ lý PetCare').fill('Ngày mai buổi sáng');
   await button(page,'Gửi tin nhắn').click();
   await page.getByText(/^Đến /).first().click();
   const confirm = button(page,'Xác nhận đặt lịch');

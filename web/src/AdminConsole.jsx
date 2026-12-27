@@ -1,4 +1,5 @@
-import authStorage from './api/authStorage';
+import authStorage, { clearSession } from './api/authStorage';
+import { authApi } from './api/auth';
 import React, { useState, useEffect } from "react";
 import {
   Shield,
@@ -36,6 +37,8 @@ const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 
 export default function AdminConsole() {
   const [activeTab, setActiveTab] = useState("auth");
+  const [signingOut, setSigningOut] = useState(false);
+  const ending = React.useRef(false);
 
   // Auth state
   const [token, setToken] = useState(authStorage.getItem("accessToken") || "");
@@ -85,22 +88,13 @@ export default function AdminConsole() {
 
   // Save tokens to localStorage
   const saveAuth = (authRes) => {
-    if (!authRes) return;
+    if (ending.current || !authRes) return;
     setToken(authRes.accessToken);
     setRefreshToken(authRes.refreshToken);
     setCurrentUser(authRes.user);
     authStorage.setItem("accessToken", authRes.accessToken);
     authStorage.setItem("refreshToken", authRes.refreshToken);
     authStorage.setItem("user", JSON.stringify(authRes.user));
-  };
-
-  const clearAuth = () => {
-    setToken("");
-    setRefreshToken("");
-    setCurrentUser(null);
-    authStorage.removeItem("accessToken");
-    authStorage.removeItem("refreshToken");
-    authStorage.removeItem("user");
   };
 
   // Generic fetch wrapper with Bearer token
@@ -160,13 +154,27 @@ export default function AdminConsole() {
   };
 
   const handleLogout = async (logoutAll = false) => {
-    await apiCall("/auth/logout", "POST", { refreshToken, logoutAll });
-    clearAuth();
+    ending.current = true;
+    setSigningOut(true);
+    clearSession();
+    try {
+      await authApi.logout({ refreshToken, logoutAll }, token);
+    } catch {
+      window.alert('Đã đăng xuất trên trình duyệt này. Máy chủ chưa xác nhận đóng phiên. Vui lòng kiểm tra kết nối.');
+    } finally {
+      window.location.replace('/login');
+    }
   };
 
   // Profile Handlers
   const fetchMyProfile = async () => {
     const res = await apiCall("/users/me", "GET");
+    if (ending.current || token !== authStorage.getItem('accessToken')) return;
+    if (res.status === 401 && token) {
+      clearSession();
+      window.location.replace('/login');
+      return;
+    }
     if (res.status === 200 && res.data?.data) {
       setCurrentUser(res.data.data);
       setProfileData({
@@ -251,6 +259,7 @@ export default function AdminConsole() {
     }
   }, []);
 
+  if (signingOut) return <p role="status">Đang đăng xuất…</p>;
   return (
     <div className="flex h-screen bg-[var(--color-bg-primary)] text-[var(--color-fg-primary)] font-sans overflow-hidden">
       {/* Sidebar */}

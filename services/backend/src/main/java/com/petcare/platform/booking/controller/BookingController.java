@@ -151,6 +151,12 @@ public class BookingController {
                 bookingService.cancel(principal.getId(), id, request.reason())));
     }
 
+    @PostMapping("/{id}/check-cash")
+    @PreAuthorize("hasAuthority('booking:update')")
+    public ApiResponse<java.math.BigDecimal> checkCash(@PathVariable UUID id) {
+        return ApiResponse.ok(bookingService.checkCounterPayment(id));
+    }
+
     @PostMapping("/{id}/mark-paid")
     @PreAuthorize("hasAuthority('booking:update')")
     public ResponseEntity<ApiResponse<BookingResponse>> markPaid(

@@ -6,6 +6,7 @@ import BookingWizard from './BookingWizard';
 import StaffAppointmentDetail from './StaffAppointmentDetail';
 import ReceptionInbox from './ReceptionInbox';
 import PreviousCare from './PreviousCare';
+import { groupPendingVisits, visitTime } from './visitAssignments';
 
 const zone = 'Asia/Ho_Chi_Minh';
 const clinicDate = () => new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(new Date());
@@ -55,7 +56,7 @@ function PendingAssignments({ date, token, revision, busy, onAssign }) {
       loading = true;
       try {
         const result = await clinicApi.pendingAssignments(token);
-        if (active) { setRows(result.filter(row => clinicDateOf(row.startTime) > date)); setFailed(false); }
+        if (active) { setRows(groupPendingVisits(result.filter(row => clinicDateOf(row.startTime) > date))); setFailed(false); }
       } catch {
         if (active) { setFailed(true); setRows(null); }
       } finally { loading = false; }
@@ -73,7 +74,7 @@ function PendingAssignments({ date, token, revision, busy, onAssign }) {
       : rows === null ? <p className="pc-muted" role="status">Đang tải lịch chờ phân công…</p>
       : !rows.length && <p className="pc-muted">Không có lịch chờ phân công sau ngày đang xem.</p>}
     {rows?.map(row => <article key={row.itemId} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-      <div><strong>{new Date(row.startTime).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short', timeZone: zone })} · {row.customerName} · {row.petName}</strong>
+      <div><strong>{visitTime(row, true)} · {row.customerName} · {row.petName}</strong>
         <p>{row.serviceName} · Mong muốn: {row.preferredStaffName || 'Studio sắp xếp'}</p></div>
       <button className="pc-button pc-button--small" disabled={busy} onClick={() => onAssign(row)}>Phân công</button>
     </article>)}
@@ -154,7 +155,7 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
   }
 
   if (reception) {
-    const matching = visits.filter(row => `${row.customerName} ${row.petName} ${row.serviceName}`
+    const matching = groupPendingVisits(visits).filter(row => `${row.customerName} ${row.petName} ${row.serviceName}`
       .toLocaleLowerCase('vi').includes(search.trim().toLocaleLowerCase('vi')));
     const groups = [
       { title: 'Sắp đến', rows: matching.filter(row => !row.checkedInAt && !['IN_PROGRESS', 'COMPLETED'].includes(row.status)) },
@@ -163,7 +164,7 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
       { title: 'Hoàn tất', rows: matching.filter(row => row.status === 'COMPLETED') },
     ];
     const visitRow = row => <article key={row.itemId} className="rounded-xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-      <div><strong>{time.format(new Date(row.startTime))}{row.endTime && ` – ${time.format(new Date(row.endTime))}`} · {row.customerName} · {row.petName}</strong>
+      <div><strong>{visitTime(row)} · {row.customerName} · {row.petName}</strong>
         <p>{row.serviceName} · Phụ trách: {row.staffName || 'Chờ phân công'}</p>
         {row.preferredStaffName && !row.staffName && <p className="pc-muted">Khách mong muốn: {row.preferredStaffName}</p>}
       </div>
@@ -234,10 +235,10 @@ export default function ClinicVisitQueue({ token, reception = false, onCashier, 
           {!reception && v.checkedInAt && !working && !done && (
             <button
               className="pc-button pc-button--small"
-              disabled={busy || !due}
+              disabled={busy || (!due && clinicDateOf(v.startTime) !== clinicDate())}
               onClick={() => act(v, 'start')}
             >
-              {due ? 'Bắt đầu dịch vụ' : 'Chưa đến giờ hẹn'}
+              {due ? 'Bắt đầu dịch vụ' : 'Bắt đầu sớm'}
             </button>
           )}
           {(working || done) && (

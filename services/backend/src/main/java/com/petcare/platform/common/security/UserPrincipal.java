@@ -11,11 +11,13 @@ import java.util.Collection;
 import java.util.UUID;
 
 @Getter
-@Builder
+@Builder(toBuilder = true)
 @AllArgsConstructor
 public class UserPrincipal implements UserDetails {
 
     private final UUID id;
+    @JsonIgnore
+    private final UUID sessionId;
     private final String email;
     private final String fullName;
 

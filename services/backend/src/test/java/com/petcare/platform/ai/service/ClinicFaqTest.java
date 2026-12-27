@@ -11,6 +11,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ClinicFaqTest {
     private final ClinicFaq faq = new ClinicFaq();
 
+    @Test void assistantKeepsVeterinaryWarningWithoutInternalLabels() {
+        var response = faq.answer("Chatbot có thay bác sĩ chẩn đoán được không?", List.of()).orElseThrow();
+        for (String text : List.of(response.get("answer").toString(), AiChatOrchestrator.DISCLAIMER)) {
+            assertThat(text).contains("không thay thế", "bác sĩ thú y")
+                    .doesNotContainIgnoringCase("demo").doesNotContain(" AI");
+        }
+    }
+
     @Test void distinguishStudioDetailsFromCustomerContactEdits() {
         for (String question : List.of("Đổi địa chỉ giao hàng", "Sửa số điện thoại của tôi", "Thay đổi SĐT"))
             assertThat(ClinicFaq.studioInfo(question)).as(question).isEmpty();

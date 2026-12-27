@@ -11,7 +11,8 @@ import PaymentSummary from '../../components/PaymentSummary';
 import { appointmentTimeRange } from './appointmentLifecycle';
 import { showAppointmentPaymentStatus } from './appointmentLifecycle';
 import { paymentStatusLabel } from './bookingPayment';
-import { Card, Button, Badge, Table, Input, Select, Modal } from '../../design-system/components';
+import { Card, Button, Badge, Table, Input } from '../../design-system/components';
+import IssueInvoiceDialog from '../../components/IssueInvoiceDialog';
 
 const INVOICE_STATUS = {
   ISSUED: { label: 'Chờ thanh toán', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
@@ -43,9 +44,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab, o
   const [completedLoading, setCompletedLoading] = useState(false);
   const [staffNotice, setStaffNotice] = useState('');
 
-  const [showAddInvoiceModal, setShowAddInvoiceModal] = useState(false);
-  const [newInvoice, setNewInvoice] = useState({ bookingId: '' });
-  const [invoiceSubmitting, setInvoiceSubmitting] = useState(false);
+  const [invoiceDraft, setInvoiceDraft] = useState(null);
   const [payingInvoice, setPayingInvoice] = useState(null);
   const [cashierBookingId, setCashierBookingId] = useState('');
   const [detailBookingId, setDetailBookingId] = useState(null);
@@ -143,16 +142,22 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab, o
 
   const handleCounterPay = async (booking) => {
     if (!token) return;
-    if (!window.confirm(`Xác nhận đã thu tiền mặt cho lịch hẹn ${booking.code}?\nSố tiền: ${booking.amount.toLocaleString('vi-VN')} đ\nPhương thức: Tiền mặt\n\nHãy kiểm tra khách chưa chuyển khoản cho lịch này trước khi xác nhận.`)) return;
     setBookingActionId(booking.id);
+    setStaffNotice('');
     try {
-      await clinicApi.markBookingPaid(booking.id, token);
+      const amount = Number(await clinicApi.checkCounterPayment(booking.id, token));
+      if (!Number.isFinite(amount) || amount !== booking.amount) throw new Error('Số tiền đã thay đổi. Vui lòng kiểm tra lại lịch hẹn.');
+      if (!window.confirm(`Xác nhận thu ${amount.toLocaleString('vi-VN')} đ tiền mặt cho lịch hẹn ${booking.code}?\n\nNếu khách đã chuyển khoản, hãy hủy thao tác và kiểm tra giao dịch.`)) return;
+      const paid = await clinicApi.markBookingPaid(booking.id, token);
+      if (paid?.paymentMethod !== 'CASH' || paid.paymentStatus !== 'PAID') {
+        throw new Error('Chưa xác nhận được khoản thu tiền mặt. Vui lòng kiểm tra lại trước khi nhận tiền.');
+      }
       setStaffNotice('Đã ghi nhận thanh toán tiền mặt.');
-      await fetchBookings();
-      if (activeTab === 'invoices') await fetchInvoices();
     } catch (err) {
       alert(err.message || 'Không thể ghi nhận thanh toán.');
     } finally {
+      await fetchBookings();
+      if (activeTab === 'invoices') await fetchInvoices();
       setBookingActionId(null);
     }
   };
@@ -221,23 +226,12 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab, o
     return () => { active = false; clearTimeout(timer); };
   }, [activeTab, clientSearch, token]);
 
-  const handleCreateInvoice = async (e) => {
-    e.preventDefault();
-    if (!newInvoice.bookingId) return;
-    setInvoiceSubmitting(true);
-    try {
-      await invoiceApi.issueInvoice(newInvoice.bookingId, token);
-      setStaffNotice('Đã phát hành hóa đơn.');
-      setShowAddInvoiceModal(false);
-      setNewInvoice({ bookingId: '' });
-      await fetchInvoices();
-      await fetchCompletedBookings();
-    } catch (err) {
-      alert(err.message || 'Không thể tạo hóa đơn.');
-    } finally {
-      setInvoiceSubmitting(false);
-    }
-  };
+  function invoiceIssued() {
+    setStaffNotice('Đã phát hành hóa đơn.');
+    setInvoiceDraft(null);
+    fetchInvoices();
+    fetchCompletedBookings();
+  }
 
   const [addons, setAddons] = useState([]);
   useEffect(() => {
@@ -255,7 +249,9 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab, o
     `${b.customerName} ${b.petName}`.toLocaleLowerCase('vi').includes(bookingSearch.trim().toLocaleLowerCase('vi')));
   const focusedBooking = bookings.find(booking => booking.id === cashierBookingId);
   const focusedInvoice = invoices.find(invoice => invoice.bookingId === cashierBookingId);
-  const missingInvoices = invoicesError || invoicesLoading || completedError || completedLoading ? [] : completedBookings.filter(booking => !invoices.some(invoice => invoice.bookingId === booking.id));
+  const invoicesPending = invoicesLoading || completedLoading || Boolean(invoicesError || completedError);
+  const issuedIds = new Set(invoices.map(invoice => invoice.bookingId));
+  const missingInvoices = invoicesPending ? [] : completedBookings.filter(b => b.status === 'COMPLETED' && !issuedIds.has(b.id));
   const cashierInvoices = cashierBookingId ? invoices.filter(invoice => invoice.bookingId === cashierBookingId) : invoices;
   const goCashier = bookingId => { setCashierBookingId(bookingId); setActiveTab('invoices'); };
 
@@ -355,7 +351,8 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab, o
               variant="primary"
               size="sm"
               leftIcon={<Plus className="w-4 h-4" />}
-              onClick={() => setShowAddInvoiceModal(true)}
+              disabled={invoicesPending}
+              onClick={() => setInvoiceDraft({ bookingId: '' })}
             >
               Tạo hóa đơn mới
             </Button>
@@ -374,11 +371,11 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab, o
             {focusedBooking && <><p>{BOOKING_STATUS[focusedBooking.status]?.label || focusedBooking.status}{showAppointmentPaymentStatus(focusedBooking) && ' · ' + paymentStatusLabel(focusedBooking.paymentStatus)}</p>
               <PaymentSummary source={focusedBooking} cashier /></>}
             {focusedInvoice ? <p>Hóa đơn {focusedInvoice.number}: {INVOICE_STATUS[focusedInvoice.status]?.label || focusedInvoice.status}.</p>
-              : focusedBooking?.status === 'COMPLETED' ? <button className="pc-button pc-button--small" onClick={() => { setNewInvoice({ bookingId: cashierBookingId }); setShowAddInvoiceModal(true); }}>Phát hành hóa đơn</button>
+              : focusedBooking?.status === 'COMPLETED' ? <button className="pc-button pc-button--small" disabled={invoicesPending} onClick={() => setInvoiceDraft({ bookingId: cashierBookingId })}>Phát hành hóa đơn</button>
                 : <p className="pc-muted">Hóa đơn được phát hành sau khi nhân viên hoàn tất dịch vụ.</p>}
             {focusedBooking && focusedBooking.paymentStatus === 'UNPAID' && !focusedBooking.payment?.reviewRequired && !['CANCELLED', 'NO_SHOW'].includes(focusedBooking.status) && <button className="pc-button pc-button--soft pc-button--small" disabled={bookingActionId === focusedBooking.id} onClick={() => handleCounterPay(focusedBooking)}>Xác nhận thu tiền mặt · {focusedBooking.amount.toLocaleString('vi-VN')} đ</button>}
           </div>}
-          {!cashierBookingId && missingInvoices.length > 0 && <section className="pc-light pc-panel space-y-3"><h3 className="pc-section-title">Cần phát hành hóa đơn</h3>{missingInvoices.map(booking => <div key={booking.id} className="flex flex-wrap justify-between items-center gap-2 border-t border-slate-200 pt-2"><span>{booking.customerName} · {booking.petName} · {Number(booking.totalAmount).toLocaleString('vi-VN')} đ</span><button className="pc-button pc-button--small" onClick={() => { setNewInvoice({ bookingId: booking.id }); setShowAddInvoiceModal(true); }}>Tạo hóa đơn</button></div>)}</section>}
+          {!cashierBookingId && missingInvoices.length > 0 && <section className="pc-light pc-panel space-y-3"><h3 className="pc-section-title">Cần phát hành hóa đơn</h3>{missingInvoices.map(booking => <div key={booking.id} className="flex flex-wrap justify-between items-center gap-2 border-t border-slate-200 pt-2"><span>{booking.customerName} · {booking.petName} · {Number(booking.totalAmount).toLocaleString('vi-VN')} đ</span><button className="pc-button pc-button--small" onClick={() => setInvoiceDraft({ bookingId: booking.id })}>Tạo hóa đơn</button></div>)}</section>}
 
           <Table
             columns={[
@@ -409,49 +406,8 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab, o
             onPaid={() => { fetchInvoices(); fetchBookings(); setTimeout(fetchInvoices, 2500); }}
           />
 
-          <Modal
-            className="pc-light pc-work pc-work-dialog"
-            open={showAddInvoiceModal}
-            onClose={() => setShowAddInvoiceModal(false)}
-            title="Phát hành hóa đơn từ lịch hẹn"
-            size="md"
-          >
-            <form onSubmit={handleCreateInvoice} className="space-y-3.5 text-xs">
-              <Select
-                label="Lịch hẹn đã hoàn thành *"
-                required
-                value={newInvoice.bookingId}
-                onChange={e => setNewInvoice({ bookingId: e.target.value })}
-                options={completedBookings.filter(b => !invoices.some(inv => inv.bookingId === b.id)).map(b => ({
-                  value: b.id,
-                  label: `#${b.id.slice(0, 8)} • ${(b.items || []).map(i => i.serviceName).join(', ') || 'Dịch vụ'} • ${(Number(b.totalAmount) || 0).toLocaleString('vi-VN')} đ`
-                }))}
-                placeholder="-- Chọn lịch hẹn --"
-              />
-              {completedBookings.length === 0 && (
-                <p className="text-[11px] text-amber-600 mt-1">Chưa có lịch hẹn nào ở trạng thái COMPLETED.</p>
-              )}
-              <p className="text-[11px] text-slate-500">
-                Hóa đơn được tạo tự động từ các dịch vụ của lịch hẹn. Số tiền do hệ thống tính toán.
-              </p>
-              <div className="pt-2 flex justify-end space-x-2">
-                <Button
-                  variant="outline"
-                  type="button"
-                  onClick={() => setShowAddInvoiceModal(false)}
-                >
-                  Hủy
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={invoiceSubmitting || !newInvoice.bookingId}
-                  loading={invoiceSubmitting}
-                >
-                  Phát hành hóa đơn
-                </Button>
-              </div>
-            </form>
-          </Modal>
+          {invoiceDraft && <IssueInvoiceDialog token={token} bookings={missingInvoices}
+            initialId={invoiceDraft.bookingId} onClose={() => setInvoiceDraft(null)} onIssued={invoiceIssued} />}
         </div>
       )}
 

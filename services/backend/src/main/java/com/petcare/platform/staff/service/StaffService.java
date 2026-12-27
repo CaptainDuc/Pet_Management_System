@@ -37,7 +37,7 @@ public class StaffService {
 
     @Transactional
     public StaffResponse create(CreateStaffRequest request) {
-        if (userRepository.lockIdForStaffCreation(request.userId()).isEmpty()) {
+        if (userRepository.lockIdForUpdate(request.userId()).isEmpty()) {
             throw new ResourceNotFoundException("User", request.userId());
         }
         if (staffRepository.existsByUserId(request.userId())) {

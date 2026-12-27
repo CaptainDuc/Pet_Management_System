@@ -70,7 +70,11 @@ async function test() {
     window.location.pathname = '/';
     assert.ok(renderToString(React.createElement(App)).includes('Đang khôi phục phiên đăng nhập'));
     const { AuthProvider } = await vite.ssrLoadModule('/src/context/AuthContext.jsx');
-    assert.ok(renderToString(React.createElement(AuthProvider, null, React.createElement(LandingPage))).includes('Mở trợ lý AI'));
+    const landing = renderToString(React.createElement(AuthProvider, null, React.createElement(LandingPage)));
+    assert.ok(landing.includes('Mở trợ lý PetCare'));
+    assert.ok(landing.includes('Hỏi PetCare'));
+    assert.ok(dashboard.includes('Trợ lý PetCare'));
+    assert.doesNotMatch(landing + dashboard, /\[DEMO AI\]|Hỏi AI|trợ lý AI/i);
     const { getLoginPath, getAssignedRoles } = await vite.ssrLoadModule('/src/utils/roles.js');
     for (const role of ['ADMIN', 'OWNER', 'STAFF', 'VETERINARIAN']) {
       assert.equal(getLoginPath({ role }), '/dashboard');

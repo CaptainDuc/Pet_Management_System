@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import authStorage, { clearPrivateData } from './api/authStorage'
 import './index.css'
 
 // A browser left open during a deployment may still reference yesterday's chunks.
@@ -18,7 +19,29 @@ class PageBoundary extends React.Component {
   }
 }
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+const root = ReactDOM.createRoot(document.getElementById('root'))
+// Never freeze private forms or modal portals into a history entry. On return,
+// reinitialise from current storage and run the usual server session check.
+let needsRestore = false
+window.addEventListener('pagehide', event => {
+  if (!event.persisted || (!authStorage.getItem('accessToken') && location.pathname !== '/admin')) return
+  needsRestore = true
+  root.unmount()
+})
+window.addEventListener('pageshow', event => {
+  if (!event.persisted || !needsRestore) return
+  if (!authStorage.getItem('accessToken')) clearPrivateData()
+  window.location.reload()
+})
+window.addEventListener('storage', event => {
+  if (event.storageArea !== localStorage || sessionStorage.getItem('accessToken')) return
+  if (event.key === null || (event.key === 'accessToken' && !event.newValue)) {
+    clearPrivateData()
+    if (location.pathname.startsWith('/admin')) window.location.replace('/login')
+  }
+})
+
+root.render(
   <React.StrictMode>
     <PageBoundary><App /></PageBoundary>
   </React.StrictMode>,

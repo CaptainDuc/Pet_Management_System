@@ -126,11 +126,11 @@ export function LandingPage() {
           <div className="flex items-center gap-3">
             <a
               href={isAuthenticated ? '/dashboard?tab=ai-chat' : '/login?next=ai-chat'}
-              aria-label="Mở trợ lý AI"
+              aria-label="Mở trợ lý PetCare"
               className="hidden items-center gap-2 rounded-full border border-brand-blue/20 bg-white px-4 py-2.5 text-sm font-bold text-brand-blue shadow-sm transition hover:-translate-y-0.5 hover:border-brand-blue hover:bg-sky-50 sm:inline-flex"
             >
               <Sparkles className="h-4 w-4" />
-              Hỏi AI
+              Hỏi PetCare
             </a>
             <a
               href={bookingHref()}

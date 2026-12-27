@@ -156,7 +156,7 @@ export default function Appointments() {
       <Badge title={appointmentProgressLabel(item)} tone={item.status === 'PENDING' ? 'warm' : ['CANCELLED', 'NO_SHOW'].includes(item.status) ? 'muted' : 'blue'} />}
     <Text style={S.heading}>{item.petName || 'Bé cưng'}</Text><Text style={S.body}>{item.items?.map(service => service.serviceName).filter(Boolean).join(', ') || 'Dịch vụ chăm sóc'}</Text>
     <Text style={S.label}>{when(appointmentTimeRange(item).start, appointmentTimeRange(item).end)}</Text>
-    <Text style={S.body}>BK-{item.id.slice(0, 8).toUpperCase()} · {item.items?.map(service => service.staffName).filter(Boolean).join(', ') || 'Chưa phân công'}</Text>
+    <Text style={S.body}>BK-{item.id.slice(0, 8).toUpperCase()} · {[...new Set(item.items?.map(service => service.staffName).filter(Boolean))].join(', ') || 'Chưa phân công'}</Text>
     <View style={[S.row, { borderTopWidth: 1, borderTopColor: C.border, paddingTop: 12 }]}>{showAppointmentPaymentStatus(item) && <Text style={S.body}>{paymentStatusLabel(item.paymentStatus)}</Text>}<Text style={[S.label, { flex: 1, textAlign: 'right' }]}>{money(item.totalAmount)}</Text></View>
   </Pressable>);
   const book = <Button title="Đặt lịch mới" icon="add-outline" onPress={() => router.push('/(customer)/booking')} />;

@@ -25,6 +25,34 @@ class VisitQueueTest extends IntegrationTestBase {
     private static final String QUEUE = "/api/v1/bookings/queue";
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
 
+    @Test
+    void earlyStartNeedsCheckInAndEnoughFreeTimeAndKeepsTheOriginalAppointment() {
+        Scenario s = newScenario("VETERINARIAN");
+        var front = newUser("STAFF");
+        var slot = s.slotIds().get(2);
+        var booking = call(HttpMethod.POST, "/api/v1/bookings", s.customer(),
+                bookingBody(s.petId(), s.serviceId(), slot), HttpStatus.CREATED);
+        UUID id = UUID.fromString(booking.path("id").asText());
+        assignReserved(id, front);
+        String path = QUEUE + "/" + id + "/" + booking.at("/items/0/id").asText();
+        var now = s.date().atTime(8, 10).atZone(ZONE).toInstant();
+        org.mockito.Mockito.when(clock.instant()).thenReturn(now);
+        call(HttpMethod.POST, path + "/start", s.staffUser(), null, HttpStatus.CONFLICT);
+        call(HttpMethod.POST, path + "/check-in", front, Map.of("slotId", slot), HttpStatus.OK);
+        jdbc.update("update time_slots set is_booked=true where id=?", s.slotIds().get(1));
+        call(HttpMethod.POST, path + "/start", s.staffUser(), null, HttpStatus.CONFLICT);
+        assertThat(jdbc.queryForObject("select is_booked from time_slots where id=?", Boolean.class, s.slotIds().getFirst())).isFalse();
+        jdbc.update("update time_slots set is_booked=false where id=?", s.slotIds().get(1));
+        call(HttpMethod.POST, path + "/start", s.staffUser(), null, HttpStatus.OK);
+        assertThat(jdbc.queryForObject("select started_at from booking_items where booking_id=?", java.sql.Timestamp.class, id)
+                .toInstant()).isEqualTo(now);
+        assertThat(jdbc.queryForList("select id from time_slots where is_booked order by start_time", UUID.class))
+                .isEqualTo(s.slotIds().subList(0, 3));
+        var saved = call(HttpMethod.GET, "/api/v1/bookings/" + id, s.customer(), null, HttpStatus.OK);
+        assertThat(saved.at("/items/0/startTime")).isEqualTo(booking.at("/items/0/startTime"));
+        assertThat(saved.path("status").asText()).isEqualTo("IN_PROGRESS");
+    }
+
     private JsonNode call(HttpMethod method, String path, TestUser user, Object body, HttpStatus expected) {
         var result = send(method, path, user.token(), body);
         assertThat(result.getStatusCode()).as(result.getBody()).isEqualTo(expected);
@@ -168,6 +196,33 @@ class VisitQueueTest extends IntegrationTestBase {
         jdbc.update("update booking_items set staff_id=? where id=?", other.staffId(), item);
         call(HttpMethod.GET, path, s.staffUser(), null, HttpStatus.NOT_FOUND);
         assertThat(call(HttpMethod.GET, path, other.staffUser(), null, HttpStatus.OK)).hasSize(2);
+    }
+
+    @Test
+    void historyOnlyIncludesTheSignedInWorkersCompletedVisitsAndOwnResults() {
+        Scenario a = newScenario("VETERINARIAN");
+        Scenario b = newScenario("VETERINARIAN");
+        UUID old = pastCare(a, 12, "Chải lông");
+        UUID recent = pastCare(a, 2, "Tắm");
+        UUID cancelled = pastCare(a, 1, "Đã hủy");
+        jdbc.update("update bookings set status='CANCELLED' where id=?", cancelled);
+        jdbc.update("update booking_items set staff_id=? where booking_id in (?,?,?)", a.staffId(), old, recent, cancelled);
+        jdbc.update("""
+                insert into booking_items(booking_id, service_id, staff_id, unit_price, status, completed_at, care_result)
+                values (?, ?, ?, 10000, 'COMPLETED', now()-interval '2 days'+interval '15 minutes', 'Cắt móng'),
+                       (?, ?, ?, 10000, 'COMPLETED', now()-interval '2 days'+interval '30 minutes', 'Dịch vụ khác')
+                """, recent, b.serviceId(), a.staffId(), recent, a.serviceId(), b.staffId());
+        String path = QUEUE + "/mine/history";
+        var mine = call(HttpMethod.GET, path + "?staffId=" + b.staffId(), a.staffUser(), null, HttpStatus.OK);
+        assertThat(mine.findValuesAsText("careResult")).containsExactly("Cắt móng", "Tắm", "Chải lông");
+        assertThat(mine.findValuesAsText("bookingId")).containsExactly(recent.toString(), recent.toString(), old.toString());
+        assertThat(mine.at("/0/customerName").asText()).isEqualTo(a.customer().fullName());
+        assertThat(mine.at("/0/petName").asText()).isNotBlank();
+        assertThat(call(HttpMethod.GET, path, b.staffUser(), null, HttpStatus.OK).findValuesAsText("careResult"))
+                .containsExactly("Dịch vụ khác");
+        call(HttpMethod.GET, path, a.customer(), null, HttpStatus.FORBIDDEN);
+        jdbc.update("update staff set is_active=false where id=?", a.staffId());
+        assertThat(call(HttpMethod.GET, path, a.staffUser(), null, HttpStatus.OK)).isEmpty();
     }
 
     private UUID pastCare(Scenario s, int daysAgo, String result) {

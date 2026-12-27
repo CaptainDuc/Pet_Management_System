@@ -98,6 +98,7 @@ public class BookingService {
     private final PromotionRepository promotionRepository;
     private final LoyaltyService loyaltyService;
     private final BookingPaymentLedger paymentLedger;
+    private final CounterPaymentClient counterPayments;
     private final BookingMessages bookingMessages;
     private final com.petcare.platform.servicecatalog.service.CatalogService catalogService;
 
@@ -243,7 +244,7 @@ public class BookingService {
             throw new ConflictException("PET_ALREADY_BOOKED");
         if (!walkIn && preferred == null) {
             // The anchor supplies the hour only. Its shift/worker may have closed since the page loaded.
-            var candidates = windowsAt(anchor.start(), anchor.resourceId(), services, minutes, durations, Set.of(), true);
+            var candidates = windowsAt(anchor.start(), anchor.resourceId(), services, durations, Set.of(), true);
             if (candidates.isEmpty()) {
                 if (anchor.original() == null || !timeSlotRepository.existsById(anchor.original().getId()))
                     throw new ConflictException("SLOT_CHANGED");
@@ -268,11 +269,12 @@ public class BookingService {
             throw new BusinessException("Nhân viên không thể nhận các dịch vụ này.");
         var ordered = timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(List.of(shift.getId()));
         if (ordered.stream().noneMatch(s -> s.getId().equals(original.getId()))) throw new ConflictException("SLOT_CHANGED");
-        var slots = SlotWindow.covering(ordered, original, minutes);
-        if (slots.isEmpty() || !SlotWindow.supportsDurations(slots, durations)) throw new BusinessException("Not enough consecutive slots for this service");
-        var ids = slots.stream().map(TimeSlot::getId).toList();
+        var portions = SlotWindow.split(SlotWindow.covering(ordered, original, minutes), durations);
+        if (portions.isEmpty()) throw new BusinessException("Not enough consecutive slots for this service");
+        var window = new Window(shift.getId(), shift.getStaffId(), null, portions);
+        var ids = window.ids();
         if (timeSlotRepository.lockFreeSlots(ids).size() != ids.size()) throw new ConflictException("SLOT_ALREADY_BOOKED");
-        return new Window(original.getId(), shift.getId(), shift.getStaffId(), null, ids);
+        return window;
     }
 
     private List<PlannedItem> planItems(CreateBookingRequest request, List<CareService> services, boolean walkIn) {
@@ -287,18 +289,10 @@ public class BookingService {
                 throw new BusinessException("Các dịch vụ liên tiếp cần cùng giờ bắt đầu và người phụ trách mong muốn.");
             Window chosen = chooseWindow(request.petId(), bookingAnchor(first, walkIn), services.stream().map(CareService::getId).toList(),
                     services.stream().map(CareService::getDurationMinutes).toList(), preferred, walkIn);
-            var ordered = timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(List.of(chosen.scheduleId()));
-            var byId = ordered.stream().collect(Collectors.toMap(TimeSlot::getId, t -> t));
-            int cursor = 0;
             for (int index = 0; index < services.size(); index++) {
-                CareService service = services.get(index);
-                TimeSlot start = byId.get(chosen.ids().get(cursor));
-                var portion = SlotWindow.covering(ordered, start, service.getDurationMinutes());
-                if (portion.isEmpty()) throw new BusinessException("Các dịch vụ cần khung giờ có thể chia đúng thời lượng.");
-                var ids = portion.stream().map(TimeSlot::getId).toList();
-                planned.add(new PlannedItem(service, start.getId(), ids, walkIn ? chosen.staffId() : null,
+                var ids = chosen.portions().get(index);
+                planned.add(new PlannedItem(services.get(index), ids.getFirst(), ids, walkIn ? chosen.staffId() : null,
                         walkIn ? null : preferred, request.items().get(index).notes()));
-                cursor += portion.size();
             }
         } else {
             var byService = services.stream().collect(Collectors.toMap(CareService::getId, s -> s));
@@ -314,7 +308,8 @@ public class BookingService {
                 if (item.staffId() != null && !Objects.equals(item.staffId(), preference(item)))
                     throw new BusinessException("Khung giờ không thuộc người được yêu cầu.");
                 Window chosen = chooseWindow(request.petId(), anchor, List.of(service.getId()), List.of(service.getDurationMinutes()), preference(item), walkIn);
-                planned.add(new PlannedItem(service, chosen.slotId(), chosen.ids(), walkIn ? chosen.staffId() : null,
+                var ids = chosen.portions().getFirst();
+                planned.add(new PlannedItem(service, ids.getFirst(), ids, walkIn ? chosen.staffId() : null,
                         walkIn ? null : preference(item), item.notes()));
             }
         }
@@ -409,25 +404,41 @@ public class BookingService {
 
     // ─── Thanh toán & phản hồi của phòng khám ─────────────────────────────
 
-    @Transactional
-    public BookingResponse markPaidAtCounter(UUID userId, UUID id) {
+    private Booking counterBooking(UUID id, boolean retry) {
         if (!SecurityUtils.hasAnyRole("STAFF", "OWNER", "ADMIN")) {
             throw new AccessDeniedException("Access denied");
         }
         Booking booking = bookingRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", id));
         if (booking.getPaymentStatus() == PaymentStatus.PAID) {
-            return toResponses(List.of(booking)).get(0);
+            if (!"CASH".equals(booking.getPaymentMethod())) {
+                throw new ConflictException("Lịch hẹn đã được thanh toán trực tuyến. Không thu thêm tiền mặt.");
+            }
+            if (!retry) throw new ConflictException("Lịch hẹn đã thu tiền mặt. Không thu lại.");
+            return booking;
         }
         if (Set.of(BookingStatus.CANCELLED, BookingStatus.NO_SHOW).contains(booking.getStatus())) {
             throw new BusinessException("Không thể thu tiền cho lịch đã hủy hoặc khách không đến.");
         }
 
-        if (booking.getPaymentStatus() == PaymentStatus.REFUNDED
-                || paymentLedger.summary(booking).paidAmount().signum() > 0
-                || paymentLedger.summary(booking).reviewRequired()) {
+        var summary = paymentLedger.summary(booking);
+        if (booking.getPaymentStatus() != PaymentStatus.UNPAID
+                || summary.paidAmount().signum() > 0 || summary.reviewRequired()) {
             throw new ConflictException("Đã có giao dịch chuyển khoản hoặc khoản cần đối soát. Không thu lại toàn bộ bằng tiền mặt.");
         }
+        counterPayments.requireAvailable(id, invoiceRepository.findByBookingId(id).map(invoice -> invoice.getId()).orElse(null));
+        return booking;
+    }
+
+    @Transactional
+    public BigDecimal checkCounterPayment(UUID id) {
+        return counterBooking(id, false).getTotalAmount();
+    }
+
+    @Transactional
+    public BookingResponse markPaidAtCounter(UUID userId, UUID id) {
+        Booking booking = counterBooking(id, true);
+        if (booking.getPaymentStatus() == PaymentStatus.PAID) return toResponses(List.of(booking)).getFirst();
         paymentLedger.receive(booking, "CASH:" + id, booking.getTotalAmount());
         boolean autoConfirm = applyPayment(booking, userId, "CASH", null, clock.instant());
         BookingResponse response = toResponses(List.of(booking)).get(0);
@@ -623,8 +634,9 @@ public class BookingService {
             }
             TimeSlot slot = timeSlotRepository.findById(item.getTimeSlotId())
                     .orElseThrow(() -> new ResourceNotFoundException("Time slot", item.getTimeSlotId()));
-            if (slot.getStartTime().isAfter(clock.instant())) throw new BusinessException("Chưa đến giờ hẹn.");
-            item.setStartedAt(clock.instant());
+            Instant now = clock.instant();
+            if (slot.getStartTime().isAfter(now)) reserveEarlyStart(booking, items, item, slot, now);
+            item.setStartedAt(now);
         }
         item.setStatus(next);
         BookingStatus from = booking.getStatus();
@@ -633,6 +645,44 @@ public class BookingService {
         historyRepository.save(new BookingStatusHistory(id, from, next, userId, null));
         if (complete) syncCompletedBookingLoyalty(booking);
         recordEvent(toResponses(List.of(booking)).getFirst(), routingKeyFor(next), null);
+    }
+
+    private void reserveEarlyStart(Booking booking, List<BookingItem> items, BookingItem item, TimeSlot anchor, Instant now) {
+        petRepository.lockForBooking(booking.getPetId()).orElseThrow();
+        var shift = scheduleRepository.lockForUpdate(anchor.getScheduleId())
+                .filter(s -> s.isAvailable() && s.getStaffId().equals(item.getStaffId())
+                        && s.getWorkDate().equals(now.atZone(ZONE).toLocalDate()))
+                .orElseThrow(() -> new ConflictException("Chưa có ca làm phù hợp để bắt đầu sớm."));
+        if (itemRepository.existsByStaffIdAndStatus(item.getStaffId(), BookingStatus.IN_PROGRESS))
+            throw new ConflictException("Bạn đang thực hiện dịch vụ khác.");
+
+        var original = timeSlotRepository.findAllById(reservedSlots(item));
+        var plannedEnd = original.stream().map(TimeSlot::getEndTime).max(Instant::compareTo).orElseThrow();
+        var end = now.plus(Duration.between(anchor.getStartTime(), plannedEnd));
+        if (!ServiceHours.contains(now, end))
+            throw new BusinessException("Không đủ thời gian thực hiện dịch vụ trong giờ phục vụ.");
+        // The original reservation already covers the portion after the scheduled start.
+        var until = end.isBefore(anchor.getStartTime()) ? end : anchor.getStartTime();
+        if (!timeSlotRepository.busySlotsForPet(booking.getPetId(), now, until, item.getId()).isEmpty())
+            throw new ConflictException("Thú cưng đang có lịch dịch vụ khác trong khoảng giờ này.");
+        var completed = items.stream().filter(i -> i.getStatus() == BookingStatus.COMPLETED)
+                .flatMap(i -> reservedSlots(i).stream()).collect(Collectors.toSet());
+        var extra = new ArrayList<UUID>();
+        var cursor = now;
+        for (var slot : timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(List.of(shift.getId()))) {
+            if (!slot.getEndTime().isAfter(cursor) || !Objects.equals(slot.getResourceId(), anchor.getResourceId())) continue;
+            if (slot.getStartTime().isAfter(cursor)) break;
+            if (!completed.contains(slot.getId())) extra.add(slot.getId());
+            cursor = slot.getEndTime();
+            if (!cursor.isBefore(until)) break;
+        }
+        if (cursor.isBefore(until)) throw new ConflictException("Ca làm không đủ thời gian để bắt đầu sớm.");
+        extra.stream().sorted().forEach(id -> {
+            if (timeSlotRepository.markBooked(id) == 0)
+                throw new ConflictException("Bạn có lịch khác trong khoảng giờ này. Chưa thể bắt đầu sớm.");
+        });
+        item.getReservedSlotIds().add(anchor.getId());
+        item.getReservedSlotIds().addAll(extra);
     }
 
     private BookingResponse transition(UUID userId, UUID id, BookingStatus to, String reason) {
@@ -721,6 +771,11 @@ public class BookingService {
         var ready = mine.stream().filter(item -> complete ? item.getStatus() == BookingStatus.IN_PROGRESS
                 : item.getStatus() == BookingStatus.CONFIRMED && item.getCheckedInAt() != null
                     && !timeSlotRepository.findById(item.getTimeSlotId()).orElseThrow().getStartTime().isAfter(clock.instant())).toList();
+        if (ready.isEmpty() && !complete && mine.stream().noneMatch(i -> i.getStatus() == BookingStatus.IN_PROGRESS)) {
+            ready = mine.stream().filter(i -> i.getStatus() == BookingStatus.CONFIRMED && i.getCheckedInAt() != null)
+                    .min(Comparator.comparing(i -> timeSlotRepository.findById(i.getTimeSlotId()).orElseThrow().getStartTime()))
+                    .stream().toList();
+        }
         if (ready.isEmpty()) {
             boolean alreadyApplied = complete ? mine.stream().allMatch(i -> i.getStatus() == BookingStatus.COMPLETED)
                     : mine.stream().anyMatch(i -> i.getStatus() == BookingStatus.IN_PROGRESS);
@@ -814,7 +869,7 @@ public class BookingService {
         List<UUID> next = SlotWindow.covering(
                 timeSlotRepository.findByScheduleIdInOrderByStartTimeAsc(List.of(shift.getId())), target,
                 move.minutes()).stream().map(TimeSlot::getId).toList();
-        replaceWindow(item, move.held(), next, targetId);
+        replaceWindows(List.of(item), List.of(next));
         if (!isClinicSide()) {
             item.setStaffId(null);
             item.setPreferredStaffId(shift.getStaffId());
@@ -832,34 +887,39 @@ public class BookingService {
         historyRepository.save(new BookingStatusHistory(id, previousStatus, booking.getStatus(), userId,
                 "Reschedule " + itemId + ": " + expectedSlotId + " -> " + targetId));
         BookingResponse response = toResponses(List.of(booking)).getFirst();
-        itemEvent(booking, response, itemId, "booking.rescheduled", null);
+        var changed = response.items().stream().filter(i -> i.id().equals(itemId)).findFirst().orElseThrow();
+        recordEvent(response, "booking.rescheduled", changed.staffName(), List.of(changed));
         return response;
     }
 
-    private void replaceWindow(BookingItem item, Set<UUID> old, List<UUID> next, UUID targetId) {
+    private void replaceWindows(List<BookingItem> items, List<List<UUID>> portions) {
+        // Acquire all new slots in a consistent order before releasing any of the old ones.
+        var old = items.stream().flatMap(i -> reservedSlots(i).stream()).collect(Collectors.toSet());
+        var next = portions.stream().flatMap(List::stream).collect(Collectors.toSet());
         next.stream().filter(slot -> !old.contains(slot)).sorted().forEach(slot -> {
             if (timeSlotRepository.markBooked(slot) == 0) throw new ConflictException("Khung giờ vừa có người đặt.");
         });
         List<UUID> release = old.stream().filter(slot -> !next.contains(slot)).toList();
         if (!release.isEmpty()) timeSlotRepository.release(release);
-        item.setTimeSlotId(targetId);
-        item.getReservedSlotIds().clear();
-        item.getReservedSlotIds().addAll(next);
+        for (int i = 0; i < items.size(); i++) {
+            var item = items.get(i);
+            var ids = portions.get(i);
+            item.setTimeSlotId(ids.getFirst());
+            item.getReservedSlotIds().clear();
+            item.getReservedSlotIds().addAll(ids);
+        }
     }
 
-    private void itemEvent(Booking booking, BookingResponse response, UUID itemId, String type, String reason) {
-        ItemResponse changed = response.items().stream().filter(i -> i.id().equals(itemId)).findFirst().orElseThrow();
-        outboxService.append("Booking", booking.getId(), RabbitMQQueues.BOOKING_EXCHANGE, type,
-                new BookingEventData(booking.getId(), booking.getCustomerId(), booking.getPetId(), response.status(),
-                        response.totalAmount(), changed.startTime(), List.of(changed.serviceName()),
-                        "booking.rescheduled".equals(type) ? changed.staffName() : reason));
+    private record Window(UUID scheduleId, UUID staffId, String name, List<List<UUID>> portions) {
+        List<UUID> ids() {
+            return portions.stream().flatMap(List::stream).toList();
+        }
     }
-
-    private record Window(UUID slotId, UUID scheduleId, UUID staffId, String name, List<UUID> ids) {}
     public record WorkerOption(UUID slotId, UUID staffId, String name) {}
 
-    private List<Window> windowsAt(Instant time, UUID resource, List<UUID> serviceIds, int minutes,
+    private List<Window> windowsAt(Instant time, UUID resource, List<UUID> serviceIds,
                                    List<Integer> durations, Set<UUID> held, boolean forBooking) {
+        int minutes = durations.stream().mapToInt(Integer::intValue).sum();
         var candidates = timeSlotRepository.candidates(time, serviceIds.getFirst()).stream()
                 .filter(c -> serviceIds.stream().allMatch(id -> staffRepository.findBookable(c.getStaffId(), id).isPresent())).toList();
         if (candidates.isEmpty()) return List.of();
@@ -872,62 +932,112 @@ public class BookingService {
             var start = slots.stream().filter(t -> t.getId().equals(c.getSlotId())).findFirst().orElse(null);
             if (start == null || (forBooking && !Objects.equals(resource, start.getResourceId()))) continue;
             var window = SlotWindow.covering(slots, start, minutes);
-            if (!window.isEmpty() && SlotWindow.supportsDurations(window, durations)
-                    && (forBooking || window.stream().noneMatch(t -> t.isBooked() && !held.contains(t.getId())))) {
-                result.add(new Window(c.getSlotId(), c.getScheduleId(), c.getStaffId(), c.getStaffName(),
-                        window.stream().map(TimeSlot::getId).toList()));
+            if (!forBooking && window.stream().anyMatch(t -> t.isBooked() && !held.contains(t.getId()))) continue;
+            var portions = SlotWindow.split(window, durations);
+            if (!portions.isEmpty()) {
+                result.add(new Window(c.getScheduleId(), c.getStaffId(), c.getStaffName(), portions));
             }
         }
         return result;
     }
 
-    private List<Window> assignmentWindows(Booking booking, BookingItem item) {
+    private record ServiceTime(BookingItem item, Instant start, Instant end) {
+        int minutes() {
+            return Math.toIntExact(Duration.between(start, end).toMinutes());
+        }
+    }
+
+    private record AssignmentPlan(List<BookingItem> items, int requestedIndex, List<Window> options) {
+        // The queue API addresses a specific item, even when it is in the middle of a visit.
+        UUID targetSlot(Window window) {
+            return window.portions().get(requestedIndex).getFirst();
+        }
+    }
+
+    private List<ServiceTime> serviceTimes(List<BookingItem> items, BookingItem item) {
+        // SEQUENTIAL is stored as adjacent item reservations. Keep separately timed or
+        // explicitly different staff requests independent, including after a reschedule.
+        var related = items.stream().filter(i -> i.getTimeSlotId() != null
+                && i.getStatus() != BookingStatus.CANCELLED && i.getStatus() != BookingStatus.NO_SHOW
+                && Objects.equals(i.getPreferredStaffId(), item.getPreferredStaffId())).toList();
+        var slots = timeSlotRepository.findAllById(related.stream().flatMap(i -> reservedSlots(i).stream()).toList())
+                .stream().collect(Collectors.toMap(TimeSlot::getId, s -> s));
+        return related.stream().map(i -> {
+            var end = reservedSlots(i).stream().map(slots::get).map(TimeSlot::getEndTime).max(Instant::compareTo).orElseThrow();
+            return new ServiceTime(i, slots.get(i.getTimeSlotId()).getStartTime(), end);
+        }).sorted(Comparator.comparing(ServiceTime::start)).toList();
+    }
+
+    private AssignmentPlan assignmentPlan(List<BookingItem> items, BookingItem item) {
         if (item.getStaffId() != null || !Set.of(BookingStatus.PENDING, BookingStatus.CONFIRMED).contains(item.getStatus())) {
             throw new ConflictException("Dịch vụ này không còn chờ phân công.");
         }
         if (item.getTimeSlotId() == null) throw new BusinessException("Dịch vụ chưa có khung giờ để phân công.");
-        var start = timeSlotRepository.findById(item.getTimeSlotId()).orElseThrow();
-        if (start.getStartTime().atZone(ZONE).toLocalDate().isBefore(LocalDate.ofInstant(clock.instant(), ZONE))) {
+        var times = serviceTimes(items, item);
+        int index = times.stream().map(ServiceTime::item).toList().indexOf(item);
+        int first = index, last = index;
+        // Keep the existing worker on partially assigned visits. Only change pending items.
+        List<UUID> assigned = new ArrayList<>();
+        while (first > 0 && times.get(first - 1).end().equals(times.get(first).start())) {
+            UUID staff = times.get(first - 1).item().getStaffId();
+            if (staff != null) { assigned.add(staff); break; }
+            first--;
+        }
+        while (last + 1 < times.size() && times.get(last).end().equals(times.get(last + 1).start())) {
+            UUID staff = times.get(last + 1).item().getStaffId();
+            if (staff != null) { assigned.add(staff); break; }
+            last++;
+        }
+        var visit = times.subList(first, last + 1);
+        var start = visit.getFirst().start();
+        if (start.atZone(ZONE).toLocalDate().isBefore(LocalDate.ofInstant(clock.instant(), ZONE))) {
             throw new BusinessException("Ngày hẹn đã qua.");
         }
-        var held = reservedSlots(item);
-        int minutes = Math.toIntExact(timeSlotRepository.findAllById(held).stream()
-                .mapToLong(t -> Duration.between(t.getStartTime(), t.getEndTime()).toMinutes()).sum());
-        return windowsAt(start.getStartTime(), start.getResourceId(), List.of(item.getServiceId()), minutes, List.of(), held, false);
+        var group = visit.stream().map(ServiceTime::item).toList();
+        var held = group.stream().flatMap(i -> reservedSlots(i).stream()).collect(Collectors.toSet());
+        var services = group.stream().map(BookingItem::getServiceId).toList();
+        var durations = visit.stream().map(ServiceTime::minutes).toList();
+        var options = windowsAt(start, null, services, durations, held, false);
+        return new AssignmentPlan(group, index - first, options.stream()
+                .filter(w -> assigned.stream().allMatch(w.staffId()::equals)).toList());
     }
 
     @Transactional(readOnly = true)
     public List<WorkerOption> assignmentOptions(UUID id, UUID itemId) {
-        Booking booking = bookingRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Booking", id));
-        BookingItem item = visitItem(itemRepository.findByBookingId(id), itemId);
-        return assignmentWindows(booking, item).stream().map(w -> new WorkerOption(w.slotId(), w.staffId(), w.name())).toList();
+        var items = itemRepository.findByBookingId(id);
+        var plan = assignmentPlan(items, visitItem(items, itemId));
+        return plan.options().stream().map(w -> new WorkerOption(plan.targetSlot(w), w.staffId(), w.name())).toList();
     }
 
     @Transactional
-    public BookingResponse assign(UUID userId, UUID id, UUID itemId, UUID expected, UUID target, boolean customerAgreed) {
+    public BookingResponse assign(UUID userId, UUID id, UUID itemId, UUID expected, UUID target, boolean customerAgreed,
+                                  List<UUID> expectedSlotIds) {
         Booking booking = lockVisit(id);
         List<BookingItem> items = itemRepository.findByBookingId(id);
         BookingItem item = visitItem(items, itemId);
         if (!expected.equals(item.getTimeSlotId())) throw new ConflictException("Lịch hẹn đã thay đổi.");
-        var available = assignmentWindows(booking, item);
-        var window = available.stream().filter(w -> w.slotId().equals(target)).findFirst()
-                .orElseThrow(() -> new ConflictException("Nhân viên không còn trống vào giờ hẹn."));
+        var plan = assignmentPlan(items, item);
+        if (expectedSlotIds != null && !expectedSlotIds.equals(plan.items().stream().map(BookingItem::getTimeSlotId).toList())) {
+            throw new ConflictException("Các dịch vụ hoặc giờ hẹn đã thay đổi. Vui lòng tải lại lịch hẹn.");
+        }
+        var window = plan.options().stream().filter(w -> plan.targetSlot(w).equals(target)).findFirst()
+                .orElseThrow(() -> new ConflictException("Nhân viên không thể nhận đủ các dịch vụ trong giờ hẹn."));
         if (!window.staffId().equals(item.getPreferredStaffId()) && !customerAgreed
-                && available.stream().anyMatch(w -> w.staffId().equals(item.getPreferredStaffId()))) {
+                && plan.options().stream().anyMatch(w -> w.staffId().equals(item.getPreferredStaffId()))) {
             throw new BusinessException("Cần trao đổi và có sự đồng ý của khách trước khi đổi người phụ trách.");
         }
         if (!scheduleRepository.lockForBooking(window.scheduleId()).orElseThrow().isAvailable()) {
             throw new ConflictException("Ca làm đã đóng.");
         }
-        replaceWindow(item, Set.copyOf(reservedSlots(item)), window.ids(), target);
-        item.setStaffId(window.staffId());
+        replaceWindows(plan.items(), window.portions());
+        plan.items().forEach(part -> part.setStaffId(window.staffId()));
+        var changed = plan.items().stream().map(BookingItem::getId).toList();
         historyRepository.save(new BookingStatusHistory(id, booking.getStatus(), booking.getStatus(), userId,
-                "Assigned " + itemId + " to " + window.staffId() + (customerAgreed ? " (customer agreed)" : "")));
-        if (booking.getStatus() == BookingStatus.PENDING && items.stream().allMatch(i -> i.getStaffId() != null)) {
-            transition(userId, id, BookingStatus.CONFIRMED, null);
-        }
-        var response = toResponses(List.of(booking)).getFirst();
-        itemEvent(booking, response, itemId, "booking.assigned", window.name());
+                "Assigned " + changed + " to " + window.staffId() + (customerAgreed ? " (customer agreed)" : "")));
+        var response = booking.getStatus() == BookingStatus.PENDING && items.stream().allMatch(i -> i.getStaffId() != null)
+                ? transition(userId, id, BookingStatus.CONFIRMED, null) : toResponses(List.of(booking)).getFirst();
+        recordEvent(response, "booking.assigned", window.name(),
+                response.items().stream().filter(i -> changed.contains(i.id())).toList());
         return response;
     }
 
@@ -936,12 +1046,16 @@ public class BookingService {
     }
 
     private void recordEvent(BookingResponse r, String routingKey, String reason) {
-        OffsetDateTime start = r.items().stream()
+        recordEvent(r, routingKey, reason, r.items());
+    }
+
+    private void recordEvent(BookingResponse r, String routingKey, String reason, List<ItemResponse> items) {
+        OffsetDateTime start = items.stream()
                 .map(ItemResponse::startTime)
                 .filter(Objects::nonNull)
                 .min(Comparator.naturalOrder())
                 .orElse(null);
-        List<String> serviceNames = r.items().stream()
+        List<String> serviceNames = items.stream()
                 .map(ItemResponse::serviceName)
                 .filter(Objects::nonNull)
                 .toList();

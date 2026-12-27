@@ -74,6 +74,8 @@ Với gợi ý dịch vụ theo ngày, mỗi lựa chọn `PLAN` có thể kèm 
 
 ### Lịch hẹn và tiếp đón
 
+Với các dịch vụ liên tiếp trong cùng lịch hẹn và cùng nguyện vọng nhân viên, `candidates` chỉ trả về người nhận được toàn bộ lượt. Chọn một `itemId` trong lượt và gọi `assign` một lần. `expectedSlotId` và `targetSlotId` là ô đầu của riêng mục đó trước và sau khi phân công. Web gửi thêm `expectedSlotIds` (danh sách ô đầu của từng dịch vụ đang chờ theo thứ tự thời gian) để phát hiện thay đổi trước khi lưu. Nếu danh sách đã thay đổi, API trả 409 và không phân công dịch vụ nào.
+
 | Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
 |---|---|---|
 | `/bookings` | GET, POST | `CreateBookingRequest` |
@@ -84,6 +86,7 @@ Với gợi ý dịch vụ theo ngày, mỗi lựa chọn `PLAN` có thể kèm 
 | `/bookings/queue/clients` | GET | — |
 | `/bookings/queue/messages` | GET | — |
 | `/bookings/queue/mine` | GET | — |
+| `/bookings/queue/mine/history` | GET | Các dịch vụ đã hoàn tất của người đăng nhập, mới nhất trước |
 | `/bookings/queue/pending` | GET | — |
 | `/bookings/queue/walk-in/{customerId}` | POST | `CreateBookingRequest` |
 | `/bookings/queue/{id}/messages` | GET | — |
@@ -101,6 +104,7 @@ Với gợi ý dịch vụ theo ngày, mỗi lựa chọn `PLAN` có thể kèm 
 | `/bookings/{id}/confirm` | POST | — |
 | `/bookings/{id}/items/{itemId}/reschedule` | POST | `MoveRequest` |
 | `/bookings/{id}/items/{itemId}/slots` | GET | — |
+| `/bookings/{id}/check-cash` | POST | — |
 | `/bookings/{id}/mark-paid` | POST | — |
 | `/bookings/{id}/record-refund` | POST | `RefundRequest` |
 | `/bookings/{id}/report` | POST | `ReportIssueRequest` |

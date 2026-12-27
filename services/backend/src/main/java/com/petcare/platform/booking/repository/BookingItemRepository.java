@@ -19,5 +19,7 @@ public interface BookingItemRepository extends JpaRepository<BookingItem, UUID> 
 
     List<BookingItem> findByBookingId(UUID bookingId);
 
+    boolean existsByStaffIdAndStatus(UUID staffId, BookingStatus status);
+
     List<BookingItem> findByBookingIdIn(Collection<UUID> bookingIds);
 }

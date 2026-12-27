@@ -161,7 +161,7 @@ def tap_node(node):
 
 
 def message(text):
-    tap('Tin nhắn cho trợ lý AI')
+    tap('Tin nhắn cho trợ lý PetCare')
     enter(text)
     hide_keyboard()
     tap('Gửi tin nhắn')
@@ -185,7 +185,7 @@ def exercise():
     if '--learn' in sys.argv:
         return learn()
     tap('Trợ lý PetCare',attempts=9)
-    find('Tin nhắn cho trợ lý AI')
+    find('Tin nhắn cho trợ lý PetCare')
     assert turns and turns[-1]['revision']
     offline = True
     message('Goi y tam ve sinh, ve sinh tai va cat va mai mong, ngan sach 400000 dong, toi da 120 phut')
@@ -249,7 +249,7 @@ def learn():
     swipe()
     shot('catalog')
     tap('Trợ lý PetCare')
-    find('Tin nhắn cho trợ lý AI')
+    find('Tin nhắn cho trợ lý PetCare')
     message('Goi y tam ve sinh, ve sinh tai va cat va mai mong, ngan sach 400000 dong, toi da 120 phut, sang mai')
     find('Gợi ý lại theo ưu tiên')
     choice = turns[-1]['choices'][0]

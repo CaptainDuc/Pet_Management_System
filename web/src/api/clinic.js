@@ -153,12 +153,19 @@ export const clinicApi = {
 
   assignVisit(visit, targetSlotId, customerAgreed, token) {
     return request(`/bookings/queue/${visit.bookingId}/${visit.itemId}/assign`, {
-      method: 'POST', token, body: { expectedSlotId: visit.slotId, targetSlotId, customerAgreed },
+      method: 'POST', token, body: {
+        expectedSlotId: visit.slotId, targetSlotId, customerAgreed,
+        expectedSlotIds: visit.assignmentItems?.map(item => item.slotId),
+      },
     });
   },
 
   visitQueue(date, mine, token) {
     return request(`/bookings/queue${mine ? '/mine' : ''}${query({ date })}`, { token });
+  },
+
+  myCareHistory(token, signal) {
+    return request('/bookings/queue/mine/history', { token, signal });
   },
 
   previousCare(bookingId, itemId, token) {
@@ -301,6 +308,10 @@ export const clinicApi = {
       token,
       body: { code, bookingTotal, ...(customerId && { customerId }) },
     });
+  },
+
+  checkCounterPayment(id, token) {
+    return request(`/bookings/${id}/check-cash`, { method: "POST", token });
   },
 
   markBookingPaid(id, token) {

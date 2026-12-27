@@ -17,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,11 +25,50 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class OrderService {
+    private static final Duration QR_LIFETIME = Duration.ofMinutes(15);
 
     private final OrderRepository orderRepository;
     private final SepayProperties properties;
     private final PayableClient payableClient;
     private final com.petcare.payment.repository.PaymentTransactionRepository transactions;
+
+    public enum CashEligibility { AVAILABLE, BUSY, PENDING, RECEIVED }
+
+    @Transactional
+    public CashEligibility checkCash(UUID bookingId, UUID invoiceId) {
+        if (!orderRepository.tryLockPayable(bookingId.toString())) return CashEligibility.BUSY;
+        for (Order order : orderRepository.lockBookingOrders(bookingId, invoiceId)) {
+            // Include late transfers against previously expired or cancelled codes.
+            if (order.getStatus() == OrderStatus.PAID || order.getStatus() == OrderStatus.PARTIALLY_PAID
+                    || transactions.received(order.getId()).signum() > 0) return CashEligibility.RECEIVED;
+            if (pendingExpired(order)) order.setStatus(OrderStatus.EXPIRED);
+            if (order.getStatus() == OrderStatus.PENDING) return CashEligibility.PENDING;
+        }
+        return CashEligibility.AVAILABLE;
+    }
+
+    private boolean pendingExpired(Order order) {
+        return order.getProductOrderId() == null && order.getStatus() == OrderStatus.PENDING
+                && !order.getCreatedAt().plus(QR_LIFETIME).isAfter(Instant.now());
+    }
+
+    private Optional<Order> bookingOrder(PayableInfo payable) {
+        if (payable.bookingId() == null) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Missing booking for payment");
+        }
+        Order open = null;
+        for (Order order : orderRepository.lockBookingOrders(payable.bookingId(), payable.invoiceId())) {
+            if (pendingExpired(order)) order.setStatus(OrderStatus.EXPIRED);
+            if (order.getStatus() == OrderStatus.PAID || order.getStatus() == OrderStatus.PARTIALLY_PAID
+                    || order.getStatus() == OrderStatus.PENDING) {
+                if (open != null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment requires reconciliation");
+                open = order;
+            } else if (transactions.received(order.getId()).signum() > 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment requires reconciliation");
+            }
+        }
+        return Optional.ofNullable(open);
+    }
 
     @Transactional
     public CreatePaymentResponse create(CreatePaymentRequest request, String authorization) {
@@ -54,15 +94,9 @@ public class OrderService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No payable balance");
         }
         ensureUnpaid(payable);
-        var open = java.util.List.of(OrderStatus.PENDING, OrderStatus.PARTIALLY_PAID, OrderStatus.PAID);
-        Optional<Order> existing = bookingId == null ? Optional.empty()
-                : orderRepository.findFirstByBookingIdAndStatusInOrderByCreatedAtDesc(bookingId, open);
-        if (existing.isEmpty() && request.invoiceId() != null) {
-            existing = orderRepository.findFirstByInvoiceIdAndStatusInOrderByCreatedAtDesc(request.invoiceId(), open);
-        }
-        if (request.orderId() != null) {
-            existing = orderRepository.findFirstByProductOrderIdAndStatusInOrderByCreatedAtDesc(request.orderId(), open);
-        }
+        Optional<Order> existing = request.orderId() == null ? bookingOrder(payable)
+                : orderRepository.findFirstByProductOrderIdAndStatusInOrderByCreatedAtDesc(request.orderId(),
+                    java.util.List.of(OrderStatus.PENDING, OrderStatus.PARTIALLY_PAID, OrderStatus.PAID));
         if (existing.isPresent()) {
             Order order = existing.get();
             if (order.getStatus() == OrderStatus.PAID) {
@@ -71,7 +105,8 @@ public class OrderService {
             // If amount changed (e.g., loyalty tier upgrade), cancel old PENDING order and create new one
             if (!sameAmount(order.getTotalAmount(), amount)) {
                 if (order.getStatus() == OrderStatus.PENDING) {
-                    orderRepository.delete(order);
+                    // Keep the reference so a late bank transfer can still be reconciled.
+                    order.setStatus(OrderStatus.CANCELLED);
                 } else {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment requires reconciliation");
                 }
@@ -79,6 +114,8 @@ public class OrderService {
                 return toCreateResponse(order);
             }
         }
+        // Close any old code before inserting its replacement under the partial unique indexes.
+        orderRepository.flush();
         String reference = payable.reference();
         String description = request.description();
 
@@ -127,6 +164,7 @@ public class OrderService {
             return closedResponse(order, order.getStatus().name());
         if ("PAID".equals(paymentStatus)) return closedResponse(order, "PAID");
         if (order.getStatus() == OrderStatus.PAID) return closedResponse(order, "CONFIRMING");
+        if (pendingExpired(order)) return closedResponse(order, "EXPIRED");
         BigDecimal remaining = remainingAmount(order);
         return new OrderStatusResponse(order.getOrderCode(), order.getStatus().name(),
                 order.getTotalAmount(), remaining, buildQrUrl(order, remaining), order.getPaidAt());
