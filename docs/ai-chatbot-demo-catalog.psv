@@ -8,7 +8,7 @@ clinic_06|clinic_faq|both|Tôi muốn biết lịch tiêm cho thú cưng?|Lịch
 clinic_07|clinic_faq|both|Đi khám tiêm phòng cần mang gì?|Khi đến cơ sở thú y, bạn nên mang sổ tiêm hoặc thông tin các mũi đã tiêm.|clinic
 clinic_08|clinic_faq|both|Có ca khẩn cấp sau giờ đóng cửa thì sao?|Đưa thú cưng đến cơ sở thú y đang tiếp nhận gần nhất; không chờ lịch hẹn của PetCare.|clinic
 clinic_09|clinic_faq|both|Hôm nay hết giờ trống thì làm gì?|Bạn có thể xem lịch chăm sóc sáng hôm sau hoặc liên hệ studio để hỏi giờ trống.|clinic
-clinic_10|clinic_faq|both|Chatbot có thay bác sĩ chẩn đoán được không?|Không. Chatbot chỉ tư vấn sơ bộ cho demo môn học và không thay thế thăm khám, chẩn đoán của bác sĩ thú y.|clinic
+clinic_10|clinic_faq|both|Chatbot có thay bác sĩ chẩn đoán được không?|Không. Trợ lý PetCare chỉ cung cấp thông tin tham khảo và không thay thế thăm khám, chẩn đoán của bác sĩ thú y.|clinic
 care_01|pet_care|both|Chọn thức ăn cho chó mèo dựa vào điều gì?|Hãy xem thức ăn có phù hợp loài và giai đoạn sống, có thông tin dinh dưỡng đầy đủ; hỏi bác sĩ thú y nếu thú cưng có bệnh hoặc nhu cầu riêng.|wsava
 care_02|pet_care|both|Danh sách nguyên liệu có đủ để đánh giá thức ăn không?|Danh sách nguyên liệu một mình không cho biết đầy đủ chất lượng hay mức phù hợp của thức ăn; cần xem thêm thông tin dinh dưỡng và nhà sản xuất.|wsava
 care_03|pet_care|both|Chó mèo đổi thức ăn theo tuổi như thế nào?|Nhu cầu dinh dưỡng thay đổi theo giai đoạn sống. Hãy chọn sản phẩm phù hợp giai đoạn của thú cưng và hỏi bác sĩ khi cần đổi khẩu phần.|wsava

@@ -82,6 +82,9 @@ public abstract class IntegrationTestBase {
     @MockBean
     protected AuthEmailSender emailSender;
 
+    @MockBean
+    protected com.petcare.platform.booking.service.CounterPaymentClient counterPayments;
+
     protected String emailedCode(String email, String purpose) {
         ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
         org.mockito.Mockito.verify(emailSender, org.mockito.Mockito.atLeastOnce()).send(
@@ -249,12 +252,15 @@ public abstract class IntegrationTestBase {
     protected void assignReserved(UUID bookingId, TestUser operator) {
         JsonNode items = json(send(HttpMethod.GET, "/api/v1/bookings/" + bookingId, operator.token(), null))
                 .at("/data/items");
-        for (JsonNode item : items) {
+        for (int index = 0; index < items.size(); index++) {
+            JsonNode item = items.get(index);
+            if (item.hasNonNull("staffId")) continue;
             String slot = item.path("timeSlotId").asText();
             var result = send(HttpMethod.POST, "/api/v1/bookings/queue/" + bookingId + "/"
                     + item.path("id").asText() + "/assign", operator.token(),
                     Map.of("expectedSlotId", slot, "targetSlotId", slot));
             assertThat(result.getStatusCode()).as(result.getBody()).isEqualTo(HttpStatus.OK);
+            items = json(result).at("/data/items");
         }
     }
 

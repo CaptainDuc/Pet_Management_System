@@ -74,6 +74,8 @@ Với gợi ý dịch vụ theo ngày, mỗi lựa chọn `PLAN` có thể kèm 
 
 ### Lịch hẹn và tiếp đón
 
+Với các dịch vụ liên tiếp trong cùng lịch hẹn và cùng nguyện vọng nhân viên, `candidates` chỉ trả về người nhận được toàn bộ lượt. Chọn một `itemId` trong lượt và gọi `assign` một lần. `expectedSlotId` và `targetSlotId` là ô đầu của riêng mục đó trước và sau khi phân công. Web gửi thêm `expectedSlotIds` (danh sách ô đầu của từng dịch vụ đang chờ theo thứ tự thời gian) để phát hiện thay đổi trước khi lưu. Nếu danh sách đã thay đổi, API trả 409 và không phân công dịch vụ nào.
+
 | Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
 |---|---|---|
 | `/bookings` | GET, POST | `CreateBookingRequest` |
@@ -84,6 +86,7 @@ Với gợi ý dịch vụ theo ngày, mỗi lựa chọn `PLAN` có thể kèm 
 | `/bookings/queue/clients` | GET | — |
 | `/bookings/queue/messages` | GET | — |
 | `/bookings/queue/mine` | GET | — |
+| `/bookings/queue/mine/history` | GET | Các dịch vụ đã hoàn tất của người đăng nhập, mới nhất trước |
 | `/bookings/queue/pending` | GET | — |
 | `/bookings/queue/walk-in/{customerId}` | POST | `CreateBookingRequest` |
 | `/bookings/queue/{id}/messages` | GET | — |
@@ -101,12 +104,16 @@ Với gợi ý dịch vụ theo ngày, mỗi lựa chọn `PLAN` có thể kèm 
 | `/bookings/{id}/confirm` | POST | — |
 | `/bookings/{id}/items/{itemId}/reschedule` | POST | `MoveRequest` |
 | `/bookings/{id}/items/{itemId}/slots` | GET | — |
+| `/bookings/{id}/check-cash` | POST | — |
 | `/bookings/{id}/mark-paid` | POST | — |
 | `/bookings/{id}/record-refund` | POST | `RefundRequest` |
 | `/bookings/{id}/report` | POST | `ReportIssueRequest` |
 | `/bookings/{id}/start` | POST | — |
 
 ### Tra cứu nội bộ
+
+Các API dưới đây yêu cầu header `X-Internal-Key` trùng khớp với khóa của backend.
+API trả HTTP 401 khi khóa cấu hình trống hoặc khi header thiếu, rỗng hay sai giá trị.
 
 | Đường dẫn | Phương thức | Kiểu nội dung gửi lên |
 |---|---|---|
@@ -123,6 +130,15 @@ Với gợi ý dịch vụ theo ngày, mỗi lựa chọn `PLAN` có thể kèm 
 | `/invoices` | GET, POST | `IssueInvoiceRequest` |
 | `/invoices/by-booking/{bookingId}` | GET | — |
 | `/invoices/{id}` | GET | — |
+
+`POST /invoices` nhận header tùy chọn `Idempotency-Key`. Backend bỏ khoảng trắng ở hai đầu
+trước khi kiểm tra độ dài 1–128 ký tự và đối chiếu khóa. Khóa chỉ chứa khoảng trắng bị từ chối.
+Web dùng `invoice-<bookingId>`. Cùng người lập gửi lại cùng khóa cho cùng lịch nhận HTTP 201
+và hóa đơn hiện có, không phát thêm sự kiện. Dùng lại khóa cho lịch khác, đổi khóa hoặc
+để người khác lập lại hóa đơn đã có đều trả 409. Nếu bỏ header, lần lập trùng vẫn trả 409.
+
+Tên và đơn giá trên từng dòng dịch vụ được lưu khi đặt. Khi nâng cấp, các mục lịch cũ
+chưa có tên dùng tên trong danh mục ở thời điểm nâng cấp. Các dòng hóa đơn đã xuất giữ nguyên.
 
 ### Điểm và hạng thành viên
 

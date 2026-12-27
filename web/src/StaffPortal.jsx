@@ -39,13 +39,13 @@ const ROLE_CONFIGS = {
   VETERINARIAN: {
     name: 'Nhân viên chăm sóc',
     title: 'PetCare Studio',
-    subtitle: 'Lịch dịch vụ và chấm công',
+    subtitle: 'Theo dõi lịch được giao và kết quả chăm sóc.',
     badgeVariant: 'success',
     accentToken: 'var(--color-brand-secondary)',
     defaultTab: 'schedule',
     tabs: [
       { id: 'schedule', label: 'Lịch được giao' },
-      { id: 'attendance', label: 'Chấm công' },
+      { id: 'history', label: 'Lịch sử khám' },
       { id: 'profile', label: 'Hồ sơ cá nhân' }
     ]
   },
@@ -81,7 +81,7 @@ const ROLE_CONFIGS = {
       { id: 'promotions', label: 'Khuyến mãi' },
       { id: 'staff-mgmt', label: 'Nhân sự' },
       { id: 'services', label: 'Dịch vụ & bảng giá' },
-      { id: 'ai-operations', label: 'Gợi ý AI & hệ thống' },
+      { id: 'ai-operations', label: 'Gợi ý & hệ thống' },
       { id: 'audit', label: 'Nhật ký giám sát' },
       { id: 'profile', label: 'Hồ sơ Chủ studio' }
     ]
@@ -99,7 +99,7 @@ const ROLE_CONFIGS = {
       { id: 'services', label: 'Dịch vụ & bảng giá' },
       { id: 'promotions', label: 'Khuyến mãi' },
       { id: 'rbac', label: 'Vai trò & quyền' },
-      { id: 'ai-operations', label: 'Gợi ý AI & hệ thống' },
+      { id: 'ai-operations', label: 'Gợi ý & hệ thống' },
       { id: 'audit', label: 'Nhật ký kiểm toán' },
       { id: 'profile', label: 'Hồ sơ Quản trị' }
     ]
@@ -150,7 +150,8 @@ function AppContent({ initialScreen = 'login' }) {
       const initialRole = userRoles[0];
       const canOpen = initialRole === 'CUSTOMER'
         ? ['bookings', 'services', 'pets', 'ai-chat', 'shop'].includes(tab)
-        : tab === 'ai-operations' && ROLE_CONFIGS[initialRole].tabs.some(t => t.id === tab);
+        : (initialRole === 'VETERINARIAN' && tab === 'history')
+          || (tab === 'ai-operations' && ROLE_CONFIGS[initialRole].tabs.some(t => t.id === tab));
       setActiveTab(canOpen ? tab : ROLE_CONFIGS[initialRole].defaultTab);
       const appointmentId = params.get('appointmentId');
       if (role === 'CUSTOMER' && appointmentId) {
@@ -181,7 +182,7 @@ function AppContent({ initialScreen = 'login' }) {
   const content = <React.Suspense fallback={<p role="status" className="p-4">Đang tải nội dung…</p>}>
     {panel}
   </React.Suspense>;
-  if (role === 'CUSTOMER' && userRoles.length === 1) return <CustomerPortal user={user} token={token} activeTab={activeTab} setActiveTab={setActiveTab} data={customerData} onSearchSelect={target => { setCustomerTarget(target); setActiveTab(target.tab); }} onLogout={async () => { await logout(); window.location.assign('/'); }}>
+  if (role === 'CUSTOMER' && userRoles.length === 1) return <CustomerPortal user={user} token={token} activeTab={activeTab} setActiveTab={setActiveTab} data={customerData} onSearchSelect={target => { setCustomerTarget(target); setActiveTab(target.tab); }} onLogout={async () => { await logout(); window.location.replace('/'); }}>
     {activeTab === 'profile' ? <><div className="pc-heading"><div><h1>Hồ sơ cá nhân</h1><p>Thông tin của bạn, luôn được cập nhật.</p></div></div>{content}</> : content}
   </CustomerPortal>;
 
@@ -189,7 +190,7 @@ function AppContent({ initialScreen = 'login' }) {
     roleOptions={userRoles.map(id => ({ id, label: ROLE_CONFIGS[id].name }))}
     onTabChange={setActiveTab}
     onRoleChange={nextRole => { if (userRoles.includes(nextRole)) { setActiveRole(nextRole); setActiveTab(ROLE_CONFIGS[nextRole].defaultTab); } }}
-    onLogout={async () => { await logout(); window.location.assign('/login'); }}>
+    onLogout={async () => { await logout(); window.location.replace('/login'); }}>
     {content}
   </WorkPortal>;
 }

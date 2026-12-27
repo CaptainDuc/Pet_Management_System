@@ -1,4 +1,4 @@
-import authStorage, { setRememberLogin } from '../api/authStorage';
+import authStorage, { clearSession, setRememberLogin } from '../api/authStorage';
 import { refreshAccessToken } from '../api/session';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authApi } from '../api/auth';
@@ -41,9 +41,7 @@ export function AuthProvider({ children }) {
     setToken('');
     setRefreshToken('');
     setUser(null);
-    authStorage.removeItem('accessToken');
-    authStorage.removeItem('refreshToken');
-    authStorage.removeItem('user');
+    clearSession();
   }, []);
 
   useEffect(() => {
@@ -118,6 +116,7 @@ export function AuthProvider({ children }) {
 
   const updateProfile = async (payload) => {
     const profile = await authApi.updateProfile(payload, token);
+    if (authStorage.getItem('accessToken') !== token) return profile;
     setUser(profile);
     authStorage.setItem('user', JSON.stringify(profile));
     return profile;
@@ -125,16 +124,20 @@ export function AuthProvider({ children }) {
 
   const changePassword = async (payload) => {
     const session = await authApi.changePassword(payload, token);
+    if (authStorage.getItem('accessToken') !== token) return session;
     saveAuthSession(session);
     return session;
   };
 
   const logout = async (logoutAll = false) => {
+    const currentAccess = authStorage.getItem('accessToken');
+    const currentRefresh = authStorage.getItem('refreshToken');
     clearAuthSession();
     try {
-      await authApi.logout({ refreshToken, logoutAll }, token);
+      await authApi.logout({ refreshToken: currentRefresh, logoutAll }, currentAccess);
     } catch (e) {
       console.warn('Logout request warning:', e);
+      window.alert('Đã đăng xuất trên trình duyệt này. Máy chủ chưa xác nhận đóng phiên. Vui lòng kiểm tra kết nối.');
     }
   };
 

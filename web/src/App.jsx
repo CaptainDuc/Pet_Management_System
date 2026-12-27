@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { studioPhone, studioPhoneUrl } from './utils/studioContact';
+import { isAdminPath, matchesRoute } from './utils/routes';
 import { clinicApi } from './api/clinic';
 import { componentLabel, groupServices } from './components/bookingSelection';
 import { formatMoney } from './utils/money';
@@ -126,11 +127,11 @@ export function LandingPage() {
           <div className="flex items-center gap-3">
             <a
               href={isAuthenticated ? '/dashboard?tab=ai-chat' : '/login?next=ai-chat'}
-              aria-label="Mở trợ lý AI"
+              aria-label="Mở trợ lý PetCare"
               className="hidden items-center gap-2 rounded-full border border-brand-blue/20 bg-white px-4 py-2.5 text-sm font-bold text-brand-blue shadow-sm transition hover:-translate-y-0.5 hover:border-brand-blue hover:bg-sky-50 sm:inline-flex"
             >
               <Sparkles className="h-4 w-4" />
-              Hỏi AI
+              Hỏi PetCare
             </a>
             <a
               href={bookingHref()}
@@ -452,7 +453,7 @@ export function LandingPage() {
 
       <a
         href={studioPhoneUrl}
-        className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-green text-white shadow-2xl shadow-brand-green/30 transition hover:scale-105 sm:hidden"
+        className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom,0px))] right-[calc(1.25rem+env(safe-area-inset-right,0px))] z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-green text-white shadow-2xl shadow-brand-green/30 transition hover:scale-105 sm:hidden"
         aria-label="Gọi PetCare Studio"
       >
         <Phone className="h-6 w-6" />
@@ -464,10 +465,6 @@ export function LandingPage() {
 
 const STAFF_ROUTES = ['/staff', '/vet', '/thuy', '/reception', '/letan', '/dashboard'];
 const AUTH_ROUTES = ['/login', '/register', '/forgot-password'];
-
-function matchesRoute(pathname, routes) {
-  return routes.some((route) => pathname === route || pathname.startsWith(`${route}/`));
-}
 
 function authScreenFor(pathname) {
   if (matchesRoute(pathname, ['/register'])) return 'register';
@@ -496,7 +493,7 @@ export default function App() {
     return <StaffPortal />;
   }
 
-  if (matchesRoute(pathname, ['/admin'])) {
+  if (isAdminPath(pathname)) {
     return <AdminConsole />;
   }
 

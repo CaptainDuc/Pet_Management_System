@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Keyboard, KeyboardAvoidingView, Linking, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import api from '../../src/api/client';
 import { C, S, dateLabel, money } from '../../src/theme';
-import { Button, Choice } from '../../src/ui';
+import { Button, Choice, usePageInsets } from '../../src/ui';
 import { bookingStatusLabel } from '../../src/petPresentation';
 import { useShopCart } from '../../src/ShopCart';
 import { cartWithRecommendation } from '../../../web/src/utils/shop';
@@ -73,7 +72,7 @@ export default function Chat() {
   const alive = useRef(true);
   const follow = useRef(true);
   const list = useRef(null);
-  const insets = useSafeAreaInsets();
+  const { bottom, ...keyboard } = usePageInsets();
   const apply = (value, snapshot = false) => {
     follow.current = true;
     if (value?.revision !== current.current?.revision || value?.conversationId !== current.current?.conversationId) {
@@ -172,7 +171,7 @@ export default function Chat() {
     list.current?.scrollToEnd({ animated: false });
   };
   const followAfterGesture = ({ nativeEvent: e }) => { follow.current = !hasPlans && e.contentSize.height - e.layoutMeasurement.height - e.contentOffset.y < 100; };
-  return <KeyboardAvoidingView style={S.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={64 + insets.top}>
+  return <KeyboardAvoidingView style={S.screen} {...keyboard}>
     {!!inspection && hasPlans && <RecommendationExplanation inspection={inspection}
       choices={eligible.filter(c => c.recommendationId === inspection.recommendationId)}
       onClose={() => setInspection(null)} onChoose={choosePlan} />}
@@ -270,9 +269,9 @@ export default function Chat() {
         {failure && <View accessibilityRole="alert" style={{ gap: 10 }}><Text style={S.error}>{failure.text}</Text><Button title="Gửi lại yêu cầu" disabled={busy} secondary onPress={() => submit(undefined, undefined, undefined, undefined, failure.body)} /></View>}
       </View>
     </ScrollView>
-    <View style={{ padding: 12, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.white }}>
+    <View style={{ padding: 12, paddingBottom: 12 + bottom, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.white }}>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', width: '100%', maxWidth: 760, alignSelf: 'center' }}>
-        <TextInput accessibilityLabel="Tin nhắn cho trợ lý AI" placeholder="Nhắn cho PetCare…" placeholderTextColor={C.mutedLight} selectionColor={C.sky} value={input} onChangeText={setInput} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} multiline returnKeyType="send" submitBehavior="submit" onSubmitEditing={() => { if (!busy) submit(); }} maxLength={1000} style={[S.input, { flex: 1, minHeight: 50, maxHeight: 120, paddingTop: 13, borderColor: focused ? C.sky : C.border }]} />
+        <TextInput accessibilityLabel="Tin nhắn cho trợ lý PetCare" placeholder="Nhắn cho PetCare…" placeholderTextColor={C.mutedLight} selectionColor={C.sky} value={input} onChangeText={setInput} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} multiline returnKeyType="send" submitBehavior="submit" onSubmitEditing={() => { if (!busy) submit(); }} maxLength={1000} style={[S.input, { flex: 1, minHeight: 50, maxHeight: 120, paddingTop: 13, borderColor: focused ? C.sky : C.border }]} />
         <Pressable accessibilityRole="button" accessibilityLabel="Gửi tin nhắn" accessibilityState={{ disabled: busy || !input.trim() }} disabled={busy || !input.trim()} onPress={() => submit()} style={({ pressed }) => ({ width: 50, height: 50, borderRadius: 25, justifyContent: 'center', alignItems: 'center', backgroundColor: pressed ? C.navyPressed : C.navy, opacity: busy || !input.trim() ? .4 : 1 })}><Ionicons name="arrow-up" color={C.white} size={24} /></Pressable>
       </View>
     </View>

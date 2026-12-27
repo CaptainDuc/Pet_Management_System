@@ -188,7 +188,7 @@
 .pc-workspace-dialog .modal__title { font:700 21px 'Plus Jakarta Sans','Fira Sans',sans-serif; }
 .pc-workspace-dialog .pc-choice { border-radius:12px; }
 .pc-workspace-dialog .pc-choice[aria-pressed=true] { background:#ebf7ff; }
-.pc-workspace-dialog .pc-form-actions { position:sticky; bottom:-26px; background:#fff; padding-bottom:4px; z-index:2; }
+.pc-workspace-dialog .pc-form-actions { position:sticky; bottom:-26px; background:#fff; padding-bottom:calc(4px + env(safe-area-inset-bottom, 0px)); z-index:2; flex-wrap:wrap; }
 .pc-menu-dialog .modal__body { display:grid; gap:20px; padding:18px; }
 .pc-menu-dialog .pc-user-card { margin-top:8px; }
 .pc-member-banner { display:flex; flex-wrap:wrap; gap:24px; align-items:center; padding:28px; background:#fff0e2; border:1px solid #f4dfcb; border-radius:16px; color:#273172; margin-bottom:24px; }

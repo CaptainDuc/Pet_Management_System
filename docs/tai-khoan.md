@@ -1,5 +1,23 @@
 # Tài khoản, xác thực và hồ sơ cá nhân
 
+## Phiên đăng nhập và đăng xuất
+
+Access token có thời hạn mặc định 15 phút. Mỗi lần đăng nhập tạo một phiên
+riêng. Backend kiểm tra mã phiên `sid` trong JWT và trạng thái phiên trong
+PostgreSQL trên từng yêu cầu. Làm mới token vẫn dùng cùng mã phiên.
+
+- `POST /api/v1/auth/logout` thu hồi toàn bộ token của phiên hiện tại. Nếu
+  access token đã hết hạn, ứng dụng có thể gửi `refreshToken` để đóng phiên đó.
+- `logoutAll: true` cần access token hợp lệ và đóng các phiên trên mọi thiết bị
+  của tài khoản. Đăng xuất thông thường giữ các thiết bị khác đăng nhập.
+- Khi đăng xuất, trang quản trị đọc cặp token mới nhất trong bộ nhớ trình duyệt,
+  kể cả khi một tab khác vừa làm mới phiên.
+- Web xóa phiên, giỏ hàng, mã hội thoại và dữ liệu theo dõi gợi ý trong tab.
+  Khi quay lại trang được lưu trong lịch sử, web khởi tạo lại phiên trước khi
+  hiển thị dữ liệu cá nhân.
+- Nếu mất kết nối lúc đăng xuất, hãy lưu ý cảnh báo trên trình duyệt. Việc
+  xóa dữ liệu cục bộ vẫn hoạt động, nhưng máy chủ có thể chưa nhận yêu cầu.
+
 ## Đăng ký và quên mật khẩu
 
 Đăng ký: nhập thông tin → Gửi mã xác nhận → nhập mã email → Xác nhận và tạo

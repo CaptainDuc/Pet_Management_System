@@ -92,7 +92,7 @@ export default function LoginPage({ onNavigate, onSuccess }) {
           name="email"
           type="email"
           label="Email"
-          placeholder="name@example.com"
+          placeholder="Email address"
           autoComplete="email"
           value={formData.email}
           onChange={handleChange}
@@ -121,7 +121,7 @@ export default function LoginPage({ onNavigate, onSuccess }) {
             id="login-password"
             name="password"
             label="" // label already rendered above with forgot link
-            placeholder="••••••••"
+            placeholder="Password"
             autoComplete="current-password"
             value={formData.password}
             onChange={handleChange}

@@ -5,9 +5,16 @@ Booking là nguồn trạng thái thanh toán chính. Giá đã chốt trên l�
 
 ## Luồng thu tiền
 
-- Thu tại quầy: STAFF, OWNER, ADMIN xác nhận đã nhận toàn bộ tiền mặt. Gọi lại
-  thao tác không thu thêm lần nữa. Khi đã ghi nhận chuyển khoản một phần hoặc
-  có khoản cần đối soát, hệ thống chặn thu lại toàn bộ bằng tiền mặt.
+- Trước khi nhận tiền mặt, thu ngân kiểm tra lịch qua `POST /bookings/{id}/check-cash`.
+  Khi xác nhận bằng `POST /bookings/{id}/mark-paid`, backend kiểm tra lại dưới khóa
+  lịch hẹn, kể cả khi chưa nhận sự kiện RabbitMQ. Nếu khách đã chuyển khoản
+  hoặc có mã QR còn hiệu lực, hệ thống trả 409. Nếu không liên lạc được với
+  dịch vụ thanh toán, hệ thống trả 503. Thu ngân cần dừng thu tiền và kiểm tra
+  lại. Gửi lại xác nhận tiền mặt đã thành công không tạo biên nhận thứ hai.
+- Mã QR lịch hẹn và hóa đơn chưa nhận tiền có hiệu lực 15 phút kể từ lúc tạo.
+  Hết hạn, khách có thể tạo mã mới hoặc chọn tiền mặt sau khi thu ngân kiểm tra.
+  Mã đã nhận một phần không tự hết hạn. Chuyển khoản đến muộn theo mã cũ
+  vẫn được lưu để đối soát. Luôn kiểm tra tài khoản ngân hàng nếu khách báo đã chuyển.
 - VietQR: chuyển thiếu giữ trạng thái `PARTIALLY_PAID`; QR tiếp theo chỉ chứa
   số còn thiếu. Chỉ trả đủ mới chuyển booking sang `PAID` và xác nhận lịch chờ.
 - Callback được ghi cùng giao dịch với outbox tại payment-service. Event

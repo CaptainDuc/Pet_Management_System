@@ -31,7 +31,7 @@ export default function PreviousCare({ visit, token }) {
       : entries.length === 0 ? <p className="pc-muted">Chưa có buổi chăm sóc hoàn tất trước lịch này.</p>
       : <ul className="mt-2 space-y-2">{entries.map(item => <li key={item.itemId}>
         <strong>{item.serviceName}</strong>{item.visitAt && <> · <time dateTime={item.visitAt}>{dateTime.format(new Date(item.visitAt))}</time></>}
-        <p className="whitespace-pre-wrap break-words">{item.careResult || 'Dịch vụ này chưa có ghi chú.'}</p>
+        <p className="whitespace-pre-wrap break-words">{item.careResult || 'Không có ghi chú của bạn cho dịch vụ này.'}</p>
       </li>)}</ul>)}
   </div>;
 }

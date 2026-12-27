@@ -30,9 +30,16 @@ public class InvoiceController {
 
     @PostMapping
     @PreAuthorize("hasAuthority('invoice:write')")
-    public ResponseEntity<ApiResponse<InvoiceResponse>> issue(@Valid @RequestBody IssueInvoiceRequest request) {
+    public ResponseEntity<ApiResponse<InvoiceResponse>> issue(@Valid @RequestBody IssueInvoiceRequest request,
+            @AuthenticationPrincipal UserPrincipal user,
+            @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        if (key != null) key = key.trim();
+        if (key != null && (key.isBlank() || key.length() > 128)) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Idempotency-Key phải có từ 1 đến 128 ký tự.");
+        }
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.created(invoiceService.issue(request.bookingId())));
+                .body(ApiResponse.created(invoiceService.issue(request.bookingId(), user.getId(), key)));
     }
 
     @GetMapping

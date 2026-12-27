@@ -12,7 +12,7 @@ import java.util.UUID;
 
 public interface InvoiceRepository extends JpaRepository<Invoice, UUID> {
 
-    boolean existsByBookingId(UUID bookingId);
+    boolean existsByIssuedByAndIdempotencyKey(UUID issuedBy, String idempotencyKey);
 
     Optional<Invoice> findByBookingId(UUID bookingId);
 

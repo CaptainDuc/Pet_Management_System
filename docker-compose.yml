@@ -129,7 +129,8 @@ services:
       RABBITMQ_USER: ${RABBITMQ_USER:-petcare}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-petcare123}
       JWT_SECRET: ${JWT_SECRET:-your-256-bit-secret-key-change-in-production}
-      JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-900000}
+      PAYMENT_SERVICE_URL: http://payment-service:8082
       AI_AGENT_URL: http://ai-agent:8001
       AI_AGENT_ENABLED: ${AI_AGENT_ENABLED:-true}
       AI_RAG_URL: http://ai-rag:8002

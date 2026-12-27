@@ -64,12 +64,16 @@ export default function Payment() {
       <PaymentSummary source={booking} />
       {booking.payment?.reviewRequired || status === 'REFUND_REVIEW' ? <Text style={S.body}>Giao dịch cần được cơ sở đối soát. Bạn có thể theo dõi kết quả tại chi tiết lịch hẹn.</Text>
         : booking.paymentStatus === 'REFUNDED' || status === 'REFUNDED' ? <Text style={S.label}>Cơ sở đã ghi nhận hoàn tiền cho lịch này.</Text>
-        : ['CANCELLED', 'NO_SHOW', 'EXPIRED'].includes(status) || ['CANCELLED', 'NO_SHOW'].includes(booking.status) ? <Text style={S.body}>Lịch hẹn đã đóng. Vui lòng liên hệ cơ sở nếu cần hỗ trợ thanh toán.</Text>
+        : ['CANCELLED', 'NO_SHOW'].includes(status) || ['CANCELLED', 'NO_SHOW'].includes(booking.status) ? <Text style={S.body}>Lịch hẹn đã đóng. Vui lòng liên hệ cơ sở nếu cần hỗ trợ thanh toán.</Text>
         : status === 'CONFIRMING' ? <Text accessibilityLiveRegion="polite" style={S.body}>Đã nhận giao dịch, đang cập nhật lịch hẹn. Vui lòng không chuyển thêm tiền.</Text>
         : booking.paymentStatus === 'PAID' || status === 'PAID' ? <>
         <Text style={S.label}>Đã nhận thanh toán cho lịch hẹn của bé.</Text>
         <Button title="Về lịch hẹn" onPress={() => router.replace('/(customer)/appointments')} />
-      </> : !order ? <Button title={busy ? 'Đang tạo mã...' : 'Tạo mã VietQR'} disabled={busy} onPress={create} /> : <>
+      </> : !order || status === 'EXPIRED' ? <>
+        {status === 'EXPIRED' && <Text style={S.body}>Mã đã hết hạn. Nếu đã chuyển khoản, vui lòng liên hệ cơ sở và không chuyển thêm.</Text>}
+        <Button title={busy ? 'Đang tạo mã...' : 'Tạo mã VietQR'} disabled={busy} onPress={create} />
+      </> : <>
+        {status === 'PENDING' && <Text style={S.body}>Mã chưa nhận tiền có hiệu lực 15 phút kể từ khi tạo.</Text>}
         <VietQrDetails order={order} status={status} />
       </>}
       {error ? <Text style={S.error}>{error}</Text> : null}

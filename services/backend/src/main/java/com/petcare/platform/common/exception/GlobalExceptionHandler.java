@@ -150,14 +150,21 @@ public class GlobalExceptionHandler {
     /** Unique / CHECK / FK constraint violation. Logs the driver detail, returns a safe message. */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleDataIntegrity(DataIntegrityViolationException ex) {
-        log.warn("Data integrity violation (constraint={})", extractConstraintName(ex), ex);
-        return build(ErrorCode.DATA_INTEGRITY_VIOLATION, ErrorCode.DATA_INTEGRITY_VIOLATION.getDefaultMessage());
+        return constraintConflict(ex, ErrorCode.DATA_INTEGRITY_VIOLATION);
     }
 
     @ExceptionHandler(DuplicateKeyException.class)
     public ResponseEntity<ApiResponse<Void>> handleDuplicateKey(DuplicateKeyException ex) {
-        log.warn("Duplicate key (constraint={})", extractConstraintName(ex), ex);
-        return build(ErrorCode.DUPLICATE_RESOURCE, ErrorCode.DUPLICATE_RESOURCE.getDefaultMessage());
+        return constraintConflict(ex, ErrorCode.DUPLICATE_RESOURCE);
+    }
+
+    private static ResponseEntity<ApiResponse<Void>> constraintConflict(DataIntegrityViolationException ex, ErrorCode fallback) {
+        String constraint = extractConstraintName(ex);
+        if ("uq_booking_items_running_staff".equals(constraint)) {
+            return build(ErrorCode.WORKER_BUSY, ErrorCode.WORKER_BUSY.getDefaultMessage());
+        }
+        log.warn("Data integrity violation (constraint={})", constraint, ex);
+        return build(fallback, fallback.getDefaultMessage());
     }
 
     /** Lost an optimistic-lock race on a {@code @Version} column. */
@@ -229,13 +236,14 @@ public class GlobalExceptionHandler {
     }
 
     private static String extractConstraintName(Throwable ex) {
-        Throwable cause = ex.getCause();
-        String message = cause != null ? cause.getMessage() : ex.getMessage();
-        if (message == null) {
-            return null;
+        for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+            if (cause instanceof org.hibernate.exception.ConstraintViolationException violation
+                    && violation.getConstraintName() != null) return violation.getConstraintName();
+            if (cause.getMessage() == null) continue;
+            Matcher matcher = CONSTRAINT_PATTERN.matcher(cause.getMessage());
+            if (matcher.find()) return matcher.group(1);
         }
-        Matcher matcher = CONSTRAINT_PATTERN.matcher(message);
-        return matcher.find() ? matcher.group(1) : null;
+        return null;
     }
 
     private static ResponseEntity<ApiResponse<Void>> build(ErrorCode code, String message) {

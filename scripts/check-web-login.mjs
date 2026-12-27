@@ -41,7 +41,7 @@ socket.onmessage = async event => {
     let body;
     let responseCode = 200;
     if (url.pathname.endsWith('/services')) body = { data: { content: [{ id: serviceId, name: 'Chăm sóc toàn diện', basePrice: 250000, durationMinutes: 30 }, { id: secondServiceId, name: 'Spa cho bé', basePrice: 350000, durationMinutes: 30 }] } };
-    else if (url.pathname.endsWith('/ai/tips')) body = { success: true, data: { answer: 'Đã chuẩn bị lịch cho Milo.', status: 'success', bookingForm: { petId: mockBookingRequest.petId, serviceId: secondServiceId, date: testDate, note: 'Ghi chú từ đề xuất AI.', requiresConfirmation: true } } };
+    else if (url.pathname.endsWith('/ai/tips')) body = { success: true, data: { answer: 'Đã chuẩn bị lịch cho Milo.', status: 'success', bookingForm: { petId: mockBookingRequest.petId, serviceId: secondServiceId, date: testDate, note: 'Ghi chú từ đề xuất.', requiresConfirmation: true } } };
     else if (url.pathname.endsWith('/cancel')) {
       mockCancellationReason = JSON.parse(request.postData).reason;
       mockedBookings = mockedBookings.map(booking => ({ ...booking, status: 'CANCELLED' }));
@@ -288,21 +288,21 @@ async function checkCustomerFlow() {
   await waitFor("!document.querySelector('.pc-dialog') && document.querySelector('.pc-booking').innerText.includes('Đã hủy')");
   assert.equal(mockCancellationReason, 'Đổi ngày hẹn cho bé.');
   assert.equal(await evaluate("[...document.querySelectorAll('.pc-booking button')].some(button => button.textContent === 'Thanh toán')"), false);
-  await evaluate("[...document.querySelectorAll('.pc-nav button')].find(button => button.textContent === 'Trợ lý AI').click()");
-  await waitFor("!!document.querySelector('input[placeholder^=\"Hỏi AI\"]')");
-  await fill('input[placeholder^="Hỏi AI"]', 'Tôi muốn đặt lịch khám cho Milo');
+  await evaluate("[...document.querySelectorAll('.pc-nav button')].find(button => button.textContent === 'Trợ lý PetCare').click()");
+  await waitFor("!!document.querySelector('input[placeholder^=\"Hỏi PetCare\"]')");
+  await fill('input[placeholder^="Hỏi PetCare"]', 'Tôi muốn đặt lịch khám cho Milo');
   await evaluate("document.querySelector('main form').requestSubmit()");
-  await waitFor("[...document.querySelectorAll('main button')].some(button => button.textContent === 'Kiểm tra lịch AI đề xuất')");
+  await waitFor("[...document.querySelectorAll('main button')].some(button => button.textContent === 'Kiểm tra lịch đề xuất')");
   await capture('ai-chat-desktop');
   await capture('ai-chat-mobile', 390, 844);
   assert.equal(await evaluate(`(() => {
-    const button = [...document.querySelectorAll('main button')].find(node => node.textContent === 'Kiểm tra lịch AI đề xuất');
+    const button = [...document.querySelectorAll('main button')].find(node => node.textContent === 'Kiểm tra lịch đề xuất');
     const pane = button.closest('[aria-live]');
     const a = button.getBoundingClientRect(), b = pane.getBoundingClientRect();
     return a.top >= b.top && a.bottom <= b.bottom;
   })()`), true, 'Newest AI booking action must be visible inside chat');
-  assert.equal(await evaluate("[...document.querySelectorAll('.pc-mobile-nav button')].some(button => button.textContent === 'Trợ lý AI')"), true);
-  await evaluate("[...document.querySelectorAll('main button')].find(button => button.textContent === 'Kiểm tra lịch AI đề xuất').click()");
+  assert.equal(await evaluate("[...document.querySelectorAll('.pc-mobile-nav button')].some(button => button.textContent === 'Trợ lý PetCare')"), true);
+  await evaluate("[...document.querySelectorAll('main button')].find(button => button.textContent === 'Kiểm tra lịch đề xuất').click()");
   await waitFor("!!document.querySelector('.pc-choice[aria-pressed=true]')");
   assert.equal(await evaluate("document.querySelector('.pc-choice[aria-pressed=true]').textContent.includes('Spa cho bé')"), true);
   await evaluate("document.querySelector('.pc-dialog button[type=submit]').click()");
@@ -312,7 +312,7 @@ async function checkCustomerFlow() {
   await evaluate("document.querySelector('.pc-slot-grid button').click()");
   await evaluate("document.querySelector('.pc-dialog button[type=submit]').click()");
   await waitFor("!!document.querySelector('textarea[name=bookingNotes]')");
-  assert.equal(await evaluate("document.querySelector('textarea[name=bookingNotes]').value"), 'Ghi chú từ đề xuất AI.');
+  assert.equal(await evaluate("document.querySelector('textarea[name=bookingNotes]').value"), 'Ghi chú từ đề xuất.');
   assert.equal(await evaluate("document.querySelector('.pc-summary-total').textContent.includes('350.000')"), true);
   await capture('ai-booking-mobile', 390, 844);
   await evaluate("document.querySelector('.pc-dialog [aria-label=\"Close modal\"]').click()");
@@ -328,8 +328,8 @@ try {
   await waitFor("!!document.querySelector('a[href=\"/login\"]')");
   await evaluate('localStorage.clear()');
   await reloadPage();
-  await waitFor("!!document.querySelector('header a[aria-label=\"Mở trợ lý AI\"]')");
-  await evaluate("document.querySelector('header a[aria-label=\"Mở trợ lý AI\"]').click()");
+  await waitFor("!!document.querySelector('header a[aria-label=\"Mở trợ lý PetCare\"]')");
+  await evaluate("document.querySelector('header a[aria-label=\"Mở trợ lý PetCare\"]').click()");
   await waitFor("location.pathname === '/login' && !!document.querySelector('#login-email')");
   assert.equal(await evaluate("new URLSearchParams(location.search).get('next')"), 'ai-chat');
   console.log('PASS: guest assistant link preserves the chat destination through login');

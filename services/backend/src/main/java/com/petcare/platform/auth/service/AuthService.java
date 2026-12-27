@@ -14,12 +14,14 @@ import com.petcare.platform.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -163,6 +165,8 @@ public class AuthService {
         String rawToken = request.refreshToken();
         String tokenHash = hashToken(rawToken);
 
+        refreshTokenRepository.lockAccountForToken(tokenHash)
+                .orElseThrow(() -> new BusinessException("Invalid refresh token"));
         RefreshToken refreshToken = refreshTokenRepository.findByTokenHash(tokenHash)
                 .orElseThrow(() -> new BusinessException("Invalid refresh token"));
 
@@ -190,13 +194,26 @@ public class AuthService {
     }
 
     @Transactional
-    public void logout(UUID currentUserId, LogoutRequest request) {
+    public void logout(UserPrincipal principal, LogoutRequest request) {
+        if (principal != null) {
+            userRepository.lockIdForUpdate(principal.getId());
+            if (request.logoutAll()) {
+                refreshTokenRepository.revokeAllForUser(principal.getId(), Instant.now(), "Logout all devices");
+            } else {
+                refreshTokenRepository.revokeFamily(principal.getSessionId(), Instant.now(), "User logout");
+            }
+            return;
+        }
         if (request.logoutAll()) {
-            revocationService.revokeAllForUser(currentUserId, "User requested logout all devices");
-        } else if (request.refreshToken() != null && !request.refreshToken().isBlank()) {
-            String tokenHash = hashToken(request.refreshToken());
-            refreshTokenRepository.findByTokenHash(tokenHash)
-                    .ifPresent(token -> revocationService.revoke(token.getId(), "User logout"));
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Login required");
+        }
+        // An expired access token must not prevent signing out on this device.
+        if (request.refreshToken() != null && !request.refreshToken().isBlank()) {
+            String hash = hashToken(request.refreshToken());
+            if (refreshTokenRepository.lockAccountForToken(hash).isPresent()) {
+                refreshTokenRepository.findByTokenHash(hash).ifPresent(token ->
+                        refreshTokenRepository.revokeFamily(token.getTokenFamilyId(), Instant.now(), "User logout"));
+            }
         }
     }
 
@@ -210,6 +227,7 @@ public class AuthService {
 
         Map<String, Object> extraClaims = Map.of(
                 "typ", "access",
+                "sid", familyId.toString(),
                 "userId", user.getId().toString(),
                 "role", user.getRole(),
                 "ver", user.getCredentialVersion()

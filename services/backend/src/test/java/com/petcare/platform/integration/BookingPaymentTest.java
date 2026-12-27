@@ -13,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class BookingPaymentTest extends IntegrationTestBase {
     @Autowired BookingService payments;
+    @org.springframework.beans.factory.annotation.Value("${app.internal.api-key}") String internalKey;
     private UUID booking(Scenario s) {
         return idOf(send(HttpMethod.POST, "/api/v1/bookings", s.customer().token(),
                 bookingBody(s.petId(), s.serviceId(), s.slotIds().getFirst())));
@@ -21,6 +22,62 @@ class BookingPaymentTest extends IntegrationTestBase {
         return json(send(HttpMethod.GET, "/api/v1/bookings/"+id, s.customer().token(), null)).path("data");
     }
     private String code() { return "DH" + UUID.randomUUID(); }
+
+    @Test void paymentConfirmedOnlineCannotReturnCashSuccess() {
+        var s = newScenario("STAFF");
+        var id = booking(s);
+        receive(id, code(), 150000, 150000);
+        for (String action : java.util.List.of("check-cash", "mark-paid")) {
+            assertThat(send(HttpMethod.POST, "/api/v1/bookings/"+id+"/"+action, s.admin().token(), null)
+                    .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        }
+        assertThat(get(s,id).path("paymentMethod").asText()).isEqualTo("ONLINE");
+        assertThat(get(s,id).at("/payment/receipts")).hasSize(1);
+    }
+
+    @Test void receiptAtPaymentServiceBlocksCashBeforeRabbitDeliveryEvenAfterAValidPreview() {
+        var s = newScenario("STAFF");
+        var id = completedBooking(s);
+        var invoice = idOf(send(HttpMethod.POST, "/api/v1/invoices", s.admin().token(), Map.of("bookingId",id)));
+        var path = "/api/v1/bookings/"+id;
+        assertThat(send(HttpMethod.POST, path+"/check-cash", s.admin().token(), null).getStatusCode()).isEqualTo(HttpStatus.OK);
+        org.mockito.Mockito.doThrow(new com.petcare.platform.common.exception.ConflictException("RECEIVED"))
+                .when(counterPayments).requireAvailable(id, invoice);
+        assertThat(send(HttpMethod.POST, path+"/mark-paid", s.admin().token(), null).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(get(s,id).at("/payment/receipts")).isEmpty();
+        receive(id, code(), 150000, 150000);
+        assertThat(get(s,id).at("/payment/paidAmount").decimalValue()).isEqualByComparingTo("150000");
+        assertThat(get(s,id).at("/payment/reviewRequired").asBoolean()).isFalse();
+    }
+
+    @Test void qrLookupDuringCashCommitSeesTheFinalPaidState() throws Exception {
+        var s = newScenario("STAFF");
+        var id = completedBooking(s);
+        var invoice = idOf(send(HttpMethod.POST,"/api/v1/invoices",s.admin().token(),Map.of("bookingId",id)));
+        var entered = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            entered.countDown();
+            assertThat(release.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            return null;
+        }).when(counterPayments).requireAvailable(id, invoice);
+        var headers = new org.springframework.http.HttpHeaders();
+        headers.set("X-Internal-Key", internalKey);
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var cash = pool.submit(() -> send(HttpMethod.POST,"/api/v1/bookings/"+id+"/mark-paid",s.admin().token(),null));
+            assertThat(entered.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            var lookup = pool.submit(() -> rest.exchange("/api/v1/internal/invoices/"+invoice+"/payable",
+                    HttpMethod.GET, new org.springframework.http.HttpEntity<>(headers), String.class));
+            try {
+                org.assertj.core.api.Assertions.assertThatThrownBy(() -> lookup.get(250, java.util.concurrent.TimeUnit.MILLISECONDS))
+                        .isInstanceOf(java.util.concurrent.TimeoutException.class);
+            } finally {
+                release.countDown();
+            }
+            assertThat(cash.get().getStatusCode()).isEqualTo(HttpStatus.OK);
+            assertThat(json(lookup.get()).path("alreadyPaid").asBoolean()).isTrue();
+        }
+    }
     private void receive(UUID id, String code, int expected, int received) {
         payments.receiveOnlinePayment(id, code, BigDecimal.valueOf(expected), BigDecimal.valueOf(received), Instant.now());
     }
@@ -95,7 +152,8 @@ class BookingPaymentTest extends IntegrationTestBase {
             var bank = executor.submit(() -> { latch.await(); receive(id,code,150000,150000); return true; });
             var cash = executor.submit(() -> { latch.await(); return send(HttpMethod.POST,"/api/v1/bookings/"+id+"/mark-paid",s.admin().token(),null); });
             latch.countDown(); bank.get();
-            assertThat(cash.get().getStatusCode()).isEqualTo(HttpStatus.OK);
+            var method = get(s,id).path("paymentMethod").asText();
+            assertThat(cash.get().getStatusCode()).isEqualTo(method.equals("CASH") ? HttpStatus.OK : HttpStatus.CONFLICT);
         }
         var result = get(s,id);
         assertThat(result.path("paymentStatus").asText()).isEqualTo("PAID");

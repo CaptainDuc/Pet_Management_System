@@ -37,12 +37,11 @@ public class BookingReminderScheduler {
     void dispatchDueReminders(Instant now) {
         List<Candidate> candidates = jdbc.sql("""
                 select b.id as booking_id, b.customer_id, u.email as customer_email, min(t.start_time) as start_time,
-                       array_agg(distinct svc.name) as service_names, b.reminder_revision
+                       array_agg(distinct i.service_name) as service_names, b.reminder_revision
                 from bookings b
                 join users u on u.id = b.customer_id
                 join booking_items i on i.booking_id = b.id
                 join time_slots t on t.id = i.time_slot_id
-                join services svc on svc.id = i.service_id
                 where b.status = 'CONFIRMED'
                   and not exists (select 1 from booking_items checked where checked.booking_id=b.id and checked.checked_in_at is not null)
                 group by b.id, b.customer_id, u.email

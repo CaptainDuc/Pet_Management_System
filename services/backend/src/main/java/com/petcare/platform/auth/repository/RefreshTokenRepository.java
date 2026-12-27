@@ -16,6 +16,15 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
 
     Optional<RefreshToken> findByTokenHash(String tokenHash);
 
+    boolean existsByTokenFamilyIdAndUserIdAndRevokedAtIsNullAndExpiresAtAfter(
+            UUID tokenFamilyId, UUID userId, Instant now);
+
+    // Lock the account before loading a token so rotation and logout always
+    // observe the previous transaction's committed family, even on two nodes.
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u.id from User u where u.id in (select r.user.id from RefreshToken r where r.tokenHash = :hash)")
+    Optional<UUID> lockAccountForToken(@Param("hash") String hash);
+
     /**
      * Bulk revocations.
      *

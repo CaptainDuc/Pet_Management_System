@@ -1,8 +1,9 @@
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 import { refreshAccessToken } from './session';
 
-async function request(endpoint, { method = "GET", token, body, accept, signal } = {}) {
+async function request(endpoint, { method = "GET", token, body, accept, signal, idempotencyKey } = {}) {
   const headers = {};
+  if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
@@ -153,12 +154,19 @@ export const clinicApi = {
 
   assignVisit(visit, targetSlotId, customerAgreed, token) {
     return request(`/bookings/queue/${visit.bookingId}/${visit.itemId}/assign`, {
-      method: 'POST', token, body: { expectedSlotId: visit.slotId, targetSlotId, customerAgreed },
+      method: 'POST', token, body: {
+        expectedSlotId: visit.slotId, targetSlotId, customerAgreed,
+        expectedSlotIds: visit.assignmentItems?.map(item => item.slotId),
+      },
     });
   },
 
   visitQueue(date, mine, token) {
     return request(`/bookings/queue${mine ? '/mine' : ''}${query({ date })}`, { token });
+  },
+
+  myCareHistory(token, signal) {
+    return request('/bookings/queue/mine/history', { token, signal });
   },
 
   previousCare(bookingId, itemId, token) {
@@ -303,6 +311,10 @@ export const clinicApi = {
     });
   },
 
+  checkCounterPayment(id, token) {
+    return request(`/bookings/${id}/check-cash`, { method: "POST", token });
+  },
+
   markBookingPaid(id, token) {
     return request(`/bookings/${id}/mark-paid`, { method: "POST", token });
   },
@@ -333,7 +345,7 @@ export const invoiceApi = {
   },
 
   issueInvoice(bookingId, token) {
-    return request("/invoices", { method: "POST", token, body: { bookingId } });
+    return request("/invoices", { method: "POST", token, body: { bookingId }, idempotencyKey: `invoice-${bookingId}` });
   },
 
   getByBooking(bookingId, token) {

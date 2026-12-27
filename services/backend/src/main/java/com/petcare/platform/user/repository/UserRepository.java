@@ -13,7 +13,7 @@ public interface UserRepository extends JpaRepository<User, UUID>, JpaSpecificat
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select u.id from User u where u.id = :id")
-    Optional<UUID> lockIdForStaffCreation(UUID id);
+    Optional<UUID> lockIdForUpdate(UUID id);
 
     Optional<User> findByEmail(String email);
     Optional<User> findByEmailIgnoreCase(String email);

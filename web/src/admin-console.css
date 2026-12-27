@@ -1,0 +1,31 @@
+.pc-admin {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  overflow-wrap: anywhere;
+}
+
+@media (width < 80rem) {
+  .pc-admin > .sidebar {
+    width: 100%;
+    height: auto;
+    border-right: 0;
+  }
+  .pc-admin .sidebar__nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+    padding-inline: 12px;
+    gap: 4px;
+  }
+  .pc-admin .sidebar__nav-item {
+    padding: 8px;
+    white-space: normal;
+    gap: 8px;
+  }
+  .pc-admin .sidebar__nav-label {
+    white-space: normal;
+    text-align: left;
+  }
+  .pc-admin button, .pc-admin .sidebar__nav-item { min-height: 44px; }
+  .pc-admin input, .pc-admin select, .pc-admin textarea { font-size: 16px; }
+  .pc-admin table { display: block; overflow-x: auto; }
+}

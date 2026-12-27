@@ -8,8 +8,8 @@ import com.petcare.platform.invoice.domain.InvoiceStatus;
 import com.petcare.platform.invoice.repository.InvoiceRepository;
 import com.petcare.platform.loyalty.service.LoyaltyService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -36,37 +36,40 @@ public class InternalPayableController {
     private final LoyaltyService loyaltyService;
     private final com.petcare.platform.booking.service.BookingPaymentLedger paymentLedger;
 
-    @Value("${app.internal.api-key:petcare_internal_dev_key}")
-    private String internalApiKey;
+    private final InternalApiKey internalApiKey;
 
     @GetMapping("/orders/{id}/payable")
     public PayableResponse orderPayable(@PathVariable UUID id,
             @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        requireKey(key);
+        internalApiKey.require(key);
         return shopOrders.payable(id);
     }
 
+    // The final lookup during QR creation must wait for an in-flight cash payment.
+    @Transactional
     @GetMapping("/bookings/{id}/payable")
     public PayableResponse bookingPayable(
             @PathVariable UUID id,
             @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        requireKey(key);
-        Booking booking = bookingRepository.findById(id)
+        internalApiKey.require(key);
+        Booking booking = bookingRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found"));
         rejectCancelled(booking);
         boolean paid = booking.getPaymentStatus() == PaymentStatus.PAID;
-        return new PayableResponse(booking.getId(), null, bookingReference(booking.getId()),
+        UUID invoiceId = invoiceRepository.findByBookingId(id).map(Invoice::getId).orElse(null);
+        return new PayableResponse(booking.getId(), invoiceId, bookingReference(booking.getId()),
                 booking.getTotalAmount(), booking.getPaymentStatus().name(), paid, 0);
     }
 
+    @Transactional
     @GetMapping("/invoices/{id}/payable")
     public PayableResponse invoicePayable(
             @PathVariable UUID id,
             @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        requireKey(key);
+        internalApiKey.require(key);
         Invoice invoice = invoiceRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invoice not found"));
-        Booking booking = bookingRepository.findById(invoice.getBookingId()).orElseThrow();
+        Booking booking = bookingRepository.findByIdForUpdate(invoice.getBookingId()).orElseThrow();
         rejectCancelled(booking);
         boolean paid = booking.getPaymentStatus() == PaymentStatus.PAID;
         return new PayableResponse(invoice.getBookingId(), invoice.getId(), invoice.getInvoiceNumber(),
@@ -77,7 +80,7 @@ public class InternalPayableController {
     public Map<String, Object> getUserDiscount(
             @PathVariable UUID userId,
             @RequestHeader(value = "X-Internal-Key", required = false) String key) {
-        requireKey(key);
+        internalApiKey.require(key);
         var account = loyaltyService.getOrCreateAccount(userId);
         int discount = loyaltyService.getDiscountPercent(account.getTier());
         return Map.of("discountPercent", discount);
@@ -99,12 +102,6 @@ public class InternalPayableController {
         }
         if (java.util.Set.of("CANCELLED", "NO_SHOW").contains(booking.getStatus().name())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Booking cancelled or customer absent");
-        }
-    }
-
-    private void requireKey(String key) {
-        if (key == null || !key.equals(internalApiKey)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid internal API key");
         }
     }
 

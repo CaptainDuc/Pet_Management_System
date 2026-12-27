@@ -100,13 +100,13 @@
   },
   {
     "id": "chatbot_demo_v1_clinic_10",
-    "content": "Câu hỏi: Chatbot có thay bác sĩ chẩn đoán được không?\nTrả lời tham khảo: Không. Chatbot chỉ tư vấn sơ bộ cho demo môn học và không thay thế thăm khám, chẩn đoán của bác sĩ thú y.",
+    "content": "Câu hỏi: Chatbot có thay bác sĩ chẩn đoán được không?\nTrả lời tham khảo: Không. Trợ lý PetCare chỉ cung cấp thông tin tham khảo và không thay thế thăm khám, chẩn đoán của bác sĩ thú y.",
     "metadata": {
       "category": "clinic_faq",
       "source_file": "clinic-operations-demo-v1.md",
       "species": "both",
       "Header_1": "Quy trình PetCare mô phỏng",
-      "char_count": 178
+      "char_count": 184
     }
   }
 ]

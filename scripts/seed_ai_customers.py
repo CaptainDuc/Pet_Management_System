@@ -41,7 +41,7 @@ DECLARE
     customer_role uuid;
     visit record;
     finished timestamptz;
-    marker constant text := '[DEMO AI] Dữ liệu mô phỏng, không thu tiền';
+    marker constant text := 'Dữ liệu mô phỏng, không thu tiền';
 BEGIN
     SELECT id INTO STRICT customer_role FROM roles WHERE name='CUSTOMER';
     FOR sample IN SELECT body FROM samples LOOP
@@ -63,7 +63,7 @@ BEGIN
                                       created_at, started_at, completed_at, updated_at, care_result)
             VALUES (booking, service.id, 'COMPLETED', service.base_price, service.duration_minutes,
                     finished - interval '1 day', finished - service.duration_minutes * interval '1 minute',
-                    finished, finished, '[DEMO AI] Đã hoàn tất ' || service.name || ' cho ' || (sample->>'name') || '.');
+                    finished, finished, 'Đã hoàn tất ' || service.name || ' cho ' || (sample->>'name') || '.');
         END LOOP;
     END LOOP;
 END $$;

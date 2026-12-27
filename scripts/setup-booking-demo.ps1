@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$BaseUrl = 'http://localhost:3000/api/v1',
     [string]$Email,
     [string]$AccessToken,
@@ -39,7 +39,7 @@ if ($Bootstrap) {
     }
     if ($bootstrapPassword.Length -lt 8) { throw 'Mat khau DEMO can it nhat 8 ky tu.' }
     try {
-        $challenge = Invoke-PetCare 'POST' '/auth/register' @{ fullName = '[DEMO] Booking administrator'; email = $Email; password = $bootstrapPassword }
+        $challenge = Invoke-PetCare 'POST' '/auth/register' @{ fullName = 'Quản trị viên đặt lịch'; email = $Email; password = $bootstrapPassword }
         $verificationCode = Read-Host 'Ma xac nhan trong email'
         $session = Invoke-PetCare 'POST' '/auth/register/verify' @{ email = $Email; challengeId = $challenge.challengeId; code = $verificationCode }
         $newId = ([guid]$session.user.id).ToString()
@@ -50,7 +50,7 @@ if ($Bootstrap) {
         $session = Invoke-PetCare 'POST' '/auth/login' @{ email = $Email; password = $bootstrapPassword }
         $AccessToken = $session.accessToken
         $headers.Authorization = "Bearer $AccessToken"
-        $demoStaff = Invoke-PetCare 'POST' '/staff' @{ userId = $newId; position = '[DEMO] Booking test staff'; bio = 'Demo only' }
+        $demoStaff = Invoke-PetCare 'POST' '/staff' @{ userId = $newId; position = 'Nhân viên đặt lịch'; bio = 'Hỗ trợ khách hàng đặt lịch.' }
         $StaffId = $demoStaff.id
         Write-Host "Tai khoan quan tri DEMO: $Email (mat khau ban vua nhap)"
     } finally { $bootstrapPassword = $null; $credential = $null; $securePassword = $null; $verificationCode = $null }

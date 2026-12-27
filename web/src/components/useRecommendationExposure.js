@@ -45,7 +45,7 @@ export default function useRecommendationExposure(pane, choices, active, token, 
       attempts.current.set(key, count + 1);
       try {
         const response = await clinicApi.displayRecommendation(token, option);
-        if (displayed(response, option)) {
+        if (!stopped && displayed(response, option)) {
           sent.add(key);
           // Only recent acknowledgements are needed to restore the last chat response.
           try { sessionStorage.setItem(storageKey, JSON.stringify([...sent].slice(-12))); }

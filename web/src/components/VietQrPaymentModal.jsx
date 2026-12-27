@@ -176,6 +176,11 @@ export default function VietQrPaymentModal({ open, invoice, booking, productOrde
                 </span>
               </div>
 
+              {!productOrder && status === 'PENDING' && <p className="text-sm text-slate-600">Mã chưa nhận tiền có hiệu lực 15 phút kể từ khi tạo.</p>}
+              {!productOrder && status === 'EXPIRED' && <div>
+                <p className="text-sm">Nếu đã chuyển khoản, vui lòng liên hệ cơ sở và không chuyển thêm.</p>
+                <button type="button" className="pc-button" onClick={() => setAttempt(value => value + 1)}>Tạo mã VietQR mới</button>
+              </div>}
               <PaymentSummary compact={Boolean(productOrder)} source={{ ...(productOrder || booking || invoice), payment: {
                 ...(productOrder || booking || invoice)?.payment,
                 ...(['PENDING', 'PARTIALLY_PAID', 'PAID'].includes(status) ? {

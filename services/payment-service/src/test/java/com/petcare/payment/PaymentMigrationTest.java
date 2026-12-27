@@ -69,11 +69,27 @@ class PaymentMigrationTest {
         flyway.migrate();
         flyway.validate();
         var migrations = Arrays.stream(flyway.info().applied()).filter(item -> item.getVersion() != null).toList();
-        assertThat(migrations).hasSize(5);
+        assertThat(migrations).hasSize(6);
         Map<String, Integer> expected = Map.of("1",83097785,"2",-1182131905,"3",1911053231);
         for (var migration : migrations) {
             String version = migration.getVersion().toString();
             if (expected.containsKey(version)) assertThat(migration.getChecksum()).isEqualTo(expected.get(version));
+        }
+    }
+
+    @Test void onlyOneOpenOrderPerBookingOrInvoice() throws Exception {
+        String schema = schema();
+        canonical(schema).migrate();
+        for (String column : java.util.List.of("booking_id", "invoice_id")) {
+            String id = UUID.randomUUID().toString();
+            String insert = "INSERT INTO orders (" + column + ", total_amount, order_code, status) "
+                    + "VALUES ('" + id + "', 100, gen_random_uuid()::text, ";
+            execute(schema, insert + "'EXPIRED')");
+            execute(schema, insert + "'PARTIALLY_PAID')");
+            assertThatThrownBy(() -> execute(schema, insert + "'PENDING')"))
+                    .isInstanceOf(SQLException.class).hasMessageContaining("orders_open_");
+            assertThatThrownBy(() -> execute(schema, insert + "'PAID')"))
+                    .isInstanceOf(SQLException.class).hasMessageContaining("orders_open_");
         }
     }
 
@@ -110,7 +126,7 @@ class PaymentMigrationTest {
         adopt(schema);
         assertThat(query(schema, "SELECT (to_jsonb(o) - 'product_order_id')::text FROM orders o")).isEqualTo(order);
         assertThat(query(schema, "SELECT row_to_json(t)::text FROM payment_transactions t")).isEqualTo(transaction);
-        assertThat(Arrays.stream(canonical(schema).info().applied()).filter(item -> item.getVersion() != null)).hasSize(5);
+        assertThat(Arrays.stream(canonical(schema).info().applied()).filter(item -> item.getVersion() != null)).hasSize(6);
     }
 
     @Test void legacyV1ColumnSettingsAreRestoredForSepayWithoutChangingExistingRows() throws Exception {

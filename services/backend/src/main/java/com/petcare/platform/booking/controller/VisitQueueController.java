@@ -64,7 +64,8 @@ public class VisitQueueController {
         return ApiResponse.ok(queue.list(LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")), null, true));
     }
 
-    public record Assignment(@NotNull UUID expectedSlotId, @NotNull UUID targetSlotId, boolean customerAgreed) {}
+    public record Assignment(@NotNull UUID expectedSlotId, @NotNull UUID targetSlotId, boolean customerAgreed,
+                             List<@NotNull UUID> expectedSlotIds) {}
 
     @GetMapping("/{id}/{itemId}/candidates")
     @PreAuthorize(RECEPTION)
@@ -77,7 +78,7 @@ public class VisitQueueController {
     public ApiResponse<BookingResponse> assign(@AuthenticationPrincipal UserPrincipal user, @PathVariable UUID id,
             @PathVariable UUID itemId, @Valid @RequestBody Assignment body) {
         return ApiResponse.ok(bookings.assign(user.getId(), id, itemId, body.expectedSlotId(),
-                body.targetSlotId(), body.customerAgreed()));
+                body.targetSlotId(), body.customerAgreed(), body.expectedSlotIds()));
     }
 
     @GetMapping("/mine")
@@ -85,6 +86,12 @@ public class VisitQueueController {
     public ApiResponse<List<VisitQueue.Visit>> assigned(@AuthenticationPrincipal UserPrincipal user,
                                                         @RequestParam LocalDate date) {
         return ApiResponse.ok(queue.list(date, user.getId(), false));
+    }
+
+    @GetMapping("/mine/history")
+    @PreAuthorize(PERFORMER)
+    public ApiResponse<List<VisitQueue.CompletedService>> history(@AuthenticationPrincipal UserPrincipal user) {
+        return ApiResponse.ok(queue.history(user.getId()));
     }
 
     @GetMapping("/{id}/{itemId}/previous-care")

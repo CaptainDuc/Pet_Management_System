@@ -24,7 +24,7 @@ public class JwtService {
     @Value("${app.jwt.secret:dGhpc2lzYW5leGFtcGxlc2VjcmV0a2V5dGhhdGlzbG9uZ2Vub3VnaGZvcmhzMjU2Yml0c2FmZXR5}")
     private String secretKey;
 
-    @Value("${app.jwt.expiration:86400000}")
+    @Value("${app.jwt.expiration:900000}")
     private long jwtExpiration;
 
     @Value("${app.jwt.refresh-expiration:604800000}")

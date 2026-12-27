@@ -1040,7 +1040,7 @@ public class BookingChatService {
                     if (original.revision() == 0 && owned.size() == 1) original.state().petId = owned.getFirst().getId();
                     original.state().messages.add(new Message("user", request.message().trim()));
                     tools.add("agent_unavailable");
-                    return finish(original, request, "Trợ lý AI đang bận. Mình vẫn tra được giá, giờ mở cửa và lịch trống. "
+                    return finish(original, request, "Trợ lý PetCare đang bận. Mình vẫn tra được giá, giờ mở cửa và lịch trống. "
                             + "Bạn thử nhắn “Tìm giờ tắm sáng mai” hoặc mở mục Đặt lịch nhé.",
                             List.of(), List.of(), null, tools, "AGENT_BUSY");
                 }

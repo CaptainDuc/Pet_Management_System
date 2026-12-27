@@ -26,12 +26,38 @@ hoàn thành hoặc được hoàn tiền.
 
 ## Nhân viên chăm sóc và lễ tân
 
+Ở **Bàn tiếp đón**, các dịch vụ liên tiếp trong cùng một lịch hẹn, cùng nguyện
+vọng nhân viên, hiển thị trên một dòng khi chờ phân công. Lễ tân bấm **Phân công**
+và xác nhận một lần cho cả lượt. Danh sách chỉ gồm người đủ kỹ năng và còn trống
+suốt lượt. Hệ thống ưu tiên người khách yêu cầu nếu có thể nhận cả lượt, sau đó
+ưu tiên người đang giữ giờ. Nếu không có ai phù hợp, lễ tân trao đổi với khách
+để đổi giờ. Các dịch vụ có khoảng nghỉ giữa hai giờ hẹn hoặc có yêu cầu nhân viên
+khác nhau vẫn được phân công riêng.
+
 Vào **Lịch được giao** trên web bằng tài khoản STAFF để theo dõi các dịch vụ
-được phân công. Lễ tân xác nhận khách đã đến, sau đó đúng nhân viên phụ trách
-mới được **Bắt đầu dịch vụ** khi đến giờ và **Hoàn tất dịch vụ**. Luồng này
+được phân công. Sau khi lễ tân xác nhận khách đã đến, đúng nhân viên phụ trách
+có thể chọn **Bắt đầu sớm** trong ngày hẹn nếu đang trong ca, không làm dịch vụ
+khác và còn đủ thời gian trống cho dịch vụ. Hệ thống giữ cả ô giờ đã đặt và các
+ô cần dùng thêm, ghi nhận giờ bắt đầu thực tế và giữ nguyên giờ hẹn ban đầu.
+Khi đến giờ, nhân viên chọn **Bắt đầu dịch vụ** như thường lệ. Luồng này
 không mở biểu mẫu kết luận y tế. Có thể xem chi tiết giờ và thanh toán.
 Các API bắt đầu/hoàn tất thông thường của STAFF cũng kiểm tra phân công và
 tiếp đón, giống API hàng đợi. Quyền xử lý quản trị OWNER/ADMIN đã có được giữ.
+
+Mỗi nhân viên chỉ thực hiện một dịch vụ tại một thời điểm, kể cả khi khách đến muộn
+hoặc nhiều dịch vụ cùng đến giờ. Cần hoàn tất dịch vụ đang làm trước khi bắt đầu mục
+tiếp theo. Thao tác bắt đầu theo mã lịch chọn mục đã tiếp đón có giờ hẹn sớm nhất.
+Nếu hai lịch cùng bắt đầu cho một người, một yêu cầu sẽ nhận HTTP 409 với thông báo
+“Nhân viên đang thực hiện dịch vụ khác. Hãy hoàn tất dịch vụ đó trước.”
+
+Tài khoản bác sĩ (`VETERINARIAN`) mở **Lịch sử khám** để xem các buổi đã hoàn tất
+theo ngày, tìm theo thú cưng, chủ nuôi, dịch vụ hoặc mã hẹn. Mở **Kết quả** để
+xem ghi chú của từng dịch vụ. Với lịch cũ có nhiều người phụ trách, mỗi người
+chỉ thấy phần mình thực hiện. Dữ liệu lấy từ các dịch vụ chăm sóc đã hoàn tất.
+
+Khi xem lần chăm sóc trước của bé, nhân viên được phân công thấy tên và thời gian
+của các dịch vụ, chỉ đọc được ghi chú thuộc phần mình thực hiện. Hàng đợi chung
+của lễ tân không trả nội dung kết quả. Chủ nuôi vẫn xem được kết quả của bé trong hồ sơ.
 
 Vào **Tiếp đón → Khách không đến** để xác nhận lịch đã xác nhận, đã đến giờ
 nhưng chưa tiếp đón dịch vụ nào. Cần xác nhận trong hộp thoại trước khi cập nhật.

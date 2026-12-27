@@ -31,6 +31,9 @@ public class BookingItem extends BaseEntity {
     @Column(name = "service_id", nullable = false)
     private UUID serviceId;
 
+    @Column(name = "service_name", nullable = false, updatable = false)
+    private String serviceName;
+
     @Column(name = "staff_id")
     private UUID staffId;
 

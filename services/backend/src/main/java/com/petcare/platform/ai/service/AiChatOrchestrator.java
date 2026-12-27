@@ -19,7 +19,7 @@ import java.util.UUID;
 
 @Service
 public class AiChatOrchestrator {
-    public static final String DISCLAIMER = "Bản demo môn học, nội dung chưa được bác sĩ thú y xác nhận. Thông tin chỉ để tham khảo, không thay thế thăm khám và chẩn đoán của bác sĩ thú y.";
+    public static final String DISCLAIMER = "Nội dung chưa được bác sĩ thú y xác nhận. Thông tin chỉ để tham khảo, không thay thế thăm khám và chẩn đoán của bác sĩ thú y.";
     private static final String NO_CARE_SOURCE = "Chưa có tài liệu phù hợp cho câu hỏi này. Với vấn đề sức khỏe, bạn nên hỏi bác sĩ thú y.";
     private static final String MEDICATION_SOURCE = "https://www.fda.gov/animal-veterinary/animal-health-literacy/medications-your-pet-questions-your-vet";
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");

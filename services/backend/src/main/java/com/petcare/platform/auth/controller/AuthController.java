@@ -72,7 +72,7 @@ public class AuthController {
             @RequestBody(required = false) LogoutRequest request
     ) {
         LogoutRequest logoutReq = request != null ? request : new LogoutRequest(null, false);
-        authService.logout(principal != null ? principal.getId() : null, logoutReq);
+        authService.logout(principal, logoutReq);
         return ResponseEntity.ok(ApiResponse.ok(null));
     }
 }

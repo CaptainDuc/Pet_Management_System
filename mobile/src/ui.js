@@ -1,8 +1,10 @@
-import { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { forwardRef, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
+import { HeaderHeightContext } from 'expo-router/react-navigation';
+import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
 import { C, F, S, localDate } from './theme';
 import { speciesLabel } from './petSpecies';
 import { petAge, petGender, vaccinationSummary } from './petPresentation';
@@ -21,18 +23,33 @@ export function Header({ children }) {
   </SafeAreaView>;
 }
 
-export function AuthPage({ title, subtitle, children, back = true }) {
+export function AuthPage({ title, subtitle, children, back = true, submitRef }) {
   const wide = useWindowDimensions().width >= 800;
-  const insets = useSafeAreaInsets();
-  return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.white }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  const { bottom, ...keyboard } = usePageInsets();
+  const scroll = useRef(null);
+  const scrollY = useRef(0);
+  useEffect(() => {
+    if (!submitRef) return;
+    // Resizing keeps the input visible, but the sign-in button can still be below the keyboard.
+    const listener = Keyboard.addListener('keyboardDidShow', ({ endCoordinates }) => {
+      submitRef.current?.measureInWindow((x, y, width, height) => {
+        const overlap = y + height + 12 - endCoordinates.screenY;
+        if (overlap > 0) scroll.current?.scrollTo({ y: scrollY.current + overlap, animated: true });
+      });
+    });
+    return () => listener.remove();
+  }, [submitRef]);
+  return <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.white }} {...keyboard}>
     <Header>{back && <Pressable accessibilityRole="button" accessibilityLabel="Quay lại đăng nhập" onPress={() => router.replace('/(auth)/login')} style={{ width: 48, height: 48, justifyContent: 'center', alignItems: 'center' }}><Ionicons name="arrow-back" size={21} color={C.navy} /></Pressable>}</Header>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, flexDirection: wide ? 'row' : 'column' }}>
+    <ScrollView ref={scroll} keyboardShouldPersistTaps="handled"
+      onScroll={submitRef ? event => { scrollY.current = event.nativeEvent.contentOffset.y; } : undefined}
+      contentContainerStyle={{ flexGrow: 1, flexDirection: wide ? 'row' : 'column' }}>
       {wide && <View style={{ flex: 1, backgroundColor: '#EEF7FF', padding: 48, justifyContent: 'space-between', minHeight: 640 }}>
         <View style={{ gap: 18 }}><Text style={[S.title, { fontSize: 44, lineHeight: 53, maxWidth: 440 }]}>Một nơi dành riêng{'\n'}cho bé yêu của bạn.</Text><Text style={[S.body, { maxWidth: 360, fontSize: 16, lineHeight: 28 }]}>Từ hồ sơ nhỏ đến những buổi hẹn chăm sóc. Mọi điều bạn cần để đồng hành cùng bé, ở ngay đây.</Text></View>
         <Image source={require('../assets/images/hero.webp')} resizeMode="contain" style={{ width: '100%', height: 320 }} />
         <Text style={[S.label, { alignSelf: 'center', padding: 16, backgroundColor: '#FFDFBF', borderRadius: 15 }]}>Chăm bé bằng cả yêu thương.</Text>
       </View>}
-      <View style={{ flex: 1, paddingHorizontal: wide ? 40 : 26, paddingTop: wide ? 60 : 46, paddingBottom: Math.max(insets.bottom, 32), justifyContent: wide ? 'center' : 'flex-start' }}>
+      <View style={{ flexGrow: 1, flexBasis: wide ? 0 : 'auto', paddingHorizontal: wide ? 40 : 26, paddingTop: wide ? 60 : 46, paddingBottom: Math.max(bottom, 32), justifyContent: wide ? 'center' : 'flex-start' }}>
         <View style={{ width: '100%', maxWidth: 390, alignSelf: 'center' }}>
           <Text accessibilityRole="header" style={[S.title, { fontSize: wide ? 31 : 28, lineHeight: wide ? 39 : 36 }]}>{title}</Text>
           <Text style={[S.subtitle, { marginTop: 12, marginBottom: 30 }]}>{subtitle}</Text>
@@ -44,13 +61,26 @@ export function AuthPage({ title, subtitle, children, back = true }) {
   </KeyboardAvoidingView>;
 }
 
+export function usePageInsets() {
+  const insets = useSafeAreaInsets();
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  // The non-floating tab bar already includes the bottom system inset.
+  const tabHeight = useContext(BottomTabBarHeightContext) ?? 0;
+  return {
+    keyboardVerticalOffset: headerHeight,
+    behavior: Platform.OS === 'ios' ? 'padding' : Platform.OS === 'android' ? 'height' : undefined,
+    bottom: Math.max(0, insets.bottom - tabHeight),
+  };
+}
+
 export function Page({ title, subtitle, children, refreshControl, footer, scrollKey }) {
+  const { bottom, ...keyboard } = usePageInsets();
   const scroll = useRef(null);
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [scrollKey]);
-  return <KeyboardAvoidingView style={S.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><ScrollView ref={scroll} style={S.screen} contentContainerStyle={S.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" refreshControl={refreshControl}>
+  return <KeyboardAvoidingView style={S.screen} {...keyboard}><ScrollView ref={scroll} style={S.screen} contentContainerStyle={S.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" refreshControl={refreshControl}>
     {title ? <View style={{ gap: 7, marginBottom: 4 }}><Text accessibilityRole="header" style={S.title}>{title}</Text>{subtitle ? <Text style={S.subtitle}>{subtitle}</Text> : null}</View> : null}
     {children}
-  </ScrollView>{footer ? <View style={{ backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.border, paddingHorizontal: 20, paddingVertical: 12 }}>{footer}</View> : null}</KeyboardAvoidingView>;
+  </ScrollView>{footer ? <View style={{ backgroundColor: C.white, borderTopWidth: 1, borderTopColor: C.border, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 + bottom }}>{footer}</View> : null}</KeyboardAvoidingView>;
 }
 export function Button({ title, onPress, secondary = false, disabled = false, icon }) {
   return <Pressable accessibilityRole="button" aria-disabled={disabled} onPress={onPress} disabled={disabled} style={({ pressed, hovered }) => [secondary ? S.secondary : S.button, { flexDirection: 'row', gap: 9 }, (pressed || hovered) && !disabled && (secondary ? { backgroundColor: '#DCEFFE' } : S.pressed), disabled && { opacity: .5 }]}>
