@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Users, Plus, Search, FileText, QrCode, CalendarDays, PawPrint } from 'lucide-react';
 import { clinicApi, invoiceApi } from '../../api/clinic';
 import ClinicVisitQueue from '../../components/ClinicVisitQueue';
@@ -140,8 +140,10 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab, o
     }
   };
 
+  const collectingCash = useRef(false);
   const handleCounterPay = async (booking) => {
-    if (!token) return;
+    if (!token || collectingCash.current) return;
+    collectingCash.current = true;
     setBookingActionId(booking.id);
     setStaffNotice('');
     try {
@@ -156,8 +158,9 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab, o
     } catch (err) {
       alert(err.message || 'Không thể ghi nhận thanh toán.');
     } finally {
-      await fetchBookings();
-      if (activeTab === 'invoices') await fetchInvoices();
+      // The issue dialog reads completedBookings separately from the queue and invoices.
+      await Promise.all([fetchBookings(), fetchInvoices(), fetchCompletedBookings()]);
+      collectingCash.current = false;
       setBookingActionId(null);
     }
   };
@@ -249,7 +252,7 @@ export default function StaffDashboard({ user, token, activeTab, setActiveTab, o
     `${b.customerName} ${b.petName}`.toLocaleLowerCase('vi').includes(bookingSearch.trim().toLocaleLowerCase('vi')));
   const focusedBooking = bookings.find(booking => booking.id === cashierBookingId);
   const focusedInvoice = invoices.find(invoice => invoice.bookingId === cashierBookingId);
-  const invoicesPending = invoicesLoading || completedLoading || Boolean(invoicesError || completedError);
+  const invoicesPending = Boolean(bookingActionId) || invoicesLoading || completedLoading || Boolean(invoicesError || completedError);
   const issuedIds = new Set(invoices.map(invoice => invoice.bookingId));
   const missingInvoices = invoicesPending ? [] : completedBookings.filter(b => b.status === 'COMPLETED' && !issuedIds.has(b.id));
   const cashierInvoices = cashierBookingId ? invoices.filter(invoice => invoice.bookingId === cashierBookingId) : invoices;

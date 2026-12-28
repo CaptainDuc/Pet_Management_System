@@ -17,7 +17,7 @@ record ServiceConstraints(String text, Selection selection, String clarification
     }
     private static final Pattern NEGATIVE = Pattern.compile(
             "\\b(?:khong (?:muon |can |chon |lay |lam |co |kem |them |thich )?|dung |tranh |loai tru |bo qua )"
-            + "(?=tam\\b|cat\\b|mai\\b|cao\\b|tia\\b|chai\\b|go roi\\b|ve sinh\\b|nho\\b|vat\\b|duong\\b|u duong\\b|combo\\b|fresh care\\b|quick care\\b|dental care\\b|beauty care\\b|paw care\\b|silky coat\\b)");
+            + "(?=tam\\b|cat\\b|mai\\b|cao\\b|tia\\b|chai\\b|go roi\\b|ve sinh\\b|nho\\b|vat\\b|duong\\b|u\\b|combo\\b|fresh care\\b|quick care\\b|dental care\\b|beauty care\\b|paw care\\b|silky coat\\b)");
     private static final Pattern EXACT = Pattern.compile("\\b(?:chi (?:goi y )?(?:dung (?:nhu cau|dich vu)|cac dich vu da chon)|khong (?:them|kem) dich vu|khong co dich vu bo sung)\\b");
     private static final Pattern SINGLES = Pattern.compile("\\b(?:chi (?:chon |dat )?le|chi (?:dat )?dich vu le|khong (?:chon |lay )?combo)\\b");
     private static final String ALL = "goi y lai, xem ca combo";
@@ -27,7 +27,11 @@ record ServiceConstraints(String text, Selection selection, String clarification
     private static String normalized(String text) {
         return fold(text.replaceAll("(?iU)\\btầm\\b", "khoảng")
                 .replaceAll("(?iU)\\bdùng\\b", "su dung dich vu")
-                .replaceAll("(?iU)\\bđúng (?=tắm|cắt|tỉa|chải|vệ sinh|combo)", "chinh xac "));
+                .replaceAll("(?iU)\\bđúng (?=tắm|cắt|tỉa|chải|vệ sinh|combo)", "chinh xac "))
+                // Keep negation when "sử dụng" separates it from the service name.
+                .replaceAll("\\bkhong (?:muon |can )?su dung (?:dich vu ){0,2}", "khong ")
+                .replaceAll("\\bkhong (?:muon |can )?lam mong\\b", "khong cat mong")
+                .replaceAll("\\bbo (?=cat (?:va mai )?mong\\b)", "bo qua ");
     }
 
     static String basicBath(String text) {

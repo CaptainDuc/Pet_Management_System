@@ -14,6 +14,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AppointmentLifecycleTest extends IntegrationTestBase {
     @org.springframework.beans.factory.annotation.Value("${app.internal.api-key:petcare_internal_dev_key}")
     private String internalKey;
+    @org.springframework.boot.test.mock.mockito.SpyBean
+    private java.time.Clock clinicClock;
+
+    private void atHour(Scenario s, int hour) {
+        var zone = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
+        var now = java.time.LocalDate.now(zone).atTime(hour, 30).atZone(zone).toInstant();
+        org.mockito.Mockito.doReturn(now).when(clinicClock).instant();
+        jdbc.update("update time_slots set start_time=?,end_time=? where id=?",
+                java.sql.Timestamp.from(now.plusSeconds(3600)), java.sql.Timestamp.from(now.plusSeconds(5400)),
+                s.slotIds().getFirst());
+    }
+
     private UUID reserve(Scenario s) {
         UUID booking = idOf(send(HttpMethod.POST, "/api/v1/bookings", s.customer().token(),
                 bookingBody(s.petId(), s.serviceId(), s.slotIds().getFirst())));
@@ -85,12 +97,23 @@ class AppointmentLifecycleTest extends IntegrationTestBase {
         Scenario s = newScenario("STAFF");
         UUID booking = reserve(s);
         String item = itemPath(s, booking);
-        jdbc.update("update time_slots set start_time=now()+interval '60 minutes',end_time=now()+interval '90 minutes' where id=?",
-                s.slotIds().getFirst());
+        atHour(s, 9);
         assertThat(send(HttpMethod.POST, item + "/check-in", s.admin().token(), Map.of("slotId", s.slotIds().getFirst()))
                 .getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(send(HttpMethod.POST, "/api/v1/bookings/" + booking + "/cancel", s.customer().token(), Map.of("reason", "Already arrived"))
                 .getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
         assertThat(jdbc.queryForObject("select is_booked from time_slots where id=?", Boolean.class, s.slotIds().getFirst())).isTrue();
+    }
+
+    @Test
+    void receptionRejectsNextDaySlotAcrossMidnight() {
+        Scenario s = newScenario("STAFF");
+        UUID booking = reserve(s);
+        String item = itemPath(s, booking);
+        atHour(s, 23);
+        assertThat(send(HttpMethod.POST, item + "/check-in", s.admin().token(), Map.of("slotId", s.slotIds().getFirst()))
+                .getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
+        assertThat(jdbc.queryForObject("select checked_in_at is null from booking_items where booking_id=?",
+                Boolean.class, booking)).isTrue();
     }
 }

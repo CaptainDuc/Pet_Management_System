@@ -34,6 +34,7 @@ test('Production pages load only the required role and feature chunks', async t 
         const name = url.pathname.split('/api/v1/')[1];
         const data = name === 'users/me' ? user : name === 'ai/operations' ?
           {measuredAt:new Date(),monitoringSince:new Date(),daily:[],backendHttp:{calls:0},recommendationEngine:{calls:0}} :
+          name === 'reviews/public' ? {summary:{count:0,average:null},recent:[]} :
           name.includes('notifications') ? {count:0} : [];
         return route.fulfill({json:{success:true,data},headers:{'access-control-allow-origin':'*'}});
       }
@@ -57,4 +58,51 @@ test('Production pages load only the required role and feature chunks', async t 
     assert.deepEqual(errors,[]);
     await page.close();
   }
+});
+
+
+test('Customer invoice is not clipped by the modal when printing', async t => {
+  const server = await preview({preview:{host:'127.0.0.1',port:0,open:false}});
+  t.after(() => server.httpServer.close());
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:1280,height:600}});
+  const base = server.resolvedUrls.local[0];
+  const user = {id:'fixture',fullName:'Test',role:'CUSTOMER',roles:['CUSTOMER']};
+  const invoice = {
+    id:'example',invoiceNumber:'INV-TEST',status:'PAID',issuedAt:'2026-12-28T01:00:00Z',totalAmount:130000,
+    items:[...Array.from({length:15}, () => ({description:'Dịch vụ',quantity:1,subtotal:10000})),
+      {description:'Ưu đãi',quantity:1,subtotal:-20000}],
+    payment:{paidAmount:130000,remainingAmount:0,refundedAmount:0},
+  };
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.pathname.startsWith('/api/v1/')) {
+      const name = url.pathname.slice('/api/v1/'.length);
+      const data = name === 'users/me' ? user : name === 'invoices' ? {content:[invoice],totalPages:1}
+        : name === 'invoices/example' ? invoice : name.includes('notifications') ? {count:0} : [];
+      return route.fulfill({json:{success:true,data},headers:{'access-control-allow-origin':'*'}});
+    }
+    return url.href.startsWith(base) ? route.continue() : route.abort();
+  });
+  await page.addInitScript(user => {
+    sessionStorage.setItem('user',JSON.stringify(user));
+    sessionStorage.setItem('accessToken','fixture');
+  },user);
+  await page.goto(base+'dashboard');
+  await page.locator('.pc-sidebar .pc-nav button').filter({hasText:'Hóa đơn'}).first().click({timeout:15000});
+  await page.getByRole('button',{name:'Xem hóa đơn INV-TEST'}).click({timeout:15000});
+  await page.emulateMedia({media:'print'});
+  const invoiceBody = page.locator('.pc-invoice-print');
+  await invoiceBody.waitFor();
+  assert.match(await invoiceBody.innerText(),/Ưu đãi/);
+  assert.match(await invoiceBody.innerText(),/130.000/);
+  assert.equal(await invoiceBody.locator('button').isVisible(),false);
+  assert.ok(await invoiceBody.evaluate(node => {
+    for (let el=node.parentElement; el && el !== document.body; el=el.parentElement) {
+      const style = getComputedStyle(el);
+      if (style.position === 'fixed' || (style.overflowY !== 'visible' && el.scrollHeight > el.clientHeight)) return false;
+    }
+    return true;
+  }));
 });

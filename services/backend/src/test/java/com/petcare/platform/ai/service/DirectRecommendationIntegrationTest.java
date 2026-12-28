@@ -368,7 +368,7 @@ class DirectRecommendationIntegrationTest extends IntegrationTestBase {
     @Test void realFeedbackReversesRankAndRetriesDoNotLearnAgain() {
         assertThat(AopUtils.isAopProxy(tracking) && AopUtils.isAopProxy(feedback)).isTrue();
         assertThat(manager).isInstanceOf(JpaTransactionManager.class);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("49");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("53");
         assertThat(profiles.findByCustomerAndPet(customer.id(), pet)).isEmpty();
         var first = recommend("one");
         verifyRank(first, "COLD_START", "knowledge-based-v1", a, "82.50", "80");

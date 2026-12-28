@@ -1,4 +1,4 @@
-"""Offline Expo Go smoke test. Only the temporary PetCare43 emulator and Testcontainers HTTP server."""
+"""Offline Expo Go smoke test. Only a dedicated disposable emulator and Testcontainers HTTP server."""
 import datetime as dt
 import http.client
 import json
@@ -301,15 +301,22 @@ def enter(value):
 
 
 def start():
-    assert adb('emu','avd','name').splitlines()[0] == b'PetCare43'
+    # Verify both attributes before changing any running Expo Go session.
+    expected = os.environ.get('PETCARE_TEST_AVD', 'PetCare43')
+    home = os.environ.get('PETCARE_TEST_AVD_HOME')
+    if not home or not re.fullmatch(r'[A-Za-z0-9_-]+', expected):
+        raise RuntimeError('Configure a dedicated disposable test AVD and its directory')
+    if (adb('emu','avd','name').splitlines()[0].decode() != expected or
+            Path(adb('emu','avd','path').splitlines()[0].decode()).resolve() !=
+            (Path(home) / (expected + '.avd')).resolve()):
+        raise RuntimeError('Refusing to use a different emulator')
     adb('shell','input','keyevent','224')
     adb('shell','wm','dismiss-keyguard')
-    adb('reverse','tcp:18430','tcp:18430')
-    server = ThreadingHTTPServer(('127.0.0.1',18430),Fixture)
+    adb('reverse','tcp:18430','tcp:18433')
+    server = ThreadingHTTPServer(('127.0.0.1',18433),Fixture)
     threading.Thread(target=server.serve_forever,daemon=True).start()
     adb('shell','am','force-stop','host.exp.exponent')
     # Dedicated disposable emulator only. Never touch a developer's Expo Go session.
-    assert b'petcare43-avd' in adb('emu','avd','path').lower()
     adb('shell','pm','clear','host.exp.exponent')
     time.sleep(1)
     launch()

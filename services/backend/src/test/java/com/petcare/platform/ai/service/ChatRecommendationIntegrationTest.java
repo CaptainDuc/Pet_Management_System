@@ -172,9 +172,19 @@ class ChatRecommendationIntegrationTest extends IntegrationTestBase {
         }
     }
 
+    @Test void explicitExclusionPrecedesAgentAndRemovesTheContainingBundle() {
+        // This normally reaches the Agent. The explicit constraint must be enforced first.
+        var reply = message("So sánh dưỡng mượt, không sử dụng dịch vụ ủ mềm, 300k, 90 phút");
+        assertThat(reply.path("choices")).hasSize(1);
+        assertThat(request(reply).source()).isEqualTo(Source.CHAT_RULE);
+        assertThat(rows(reply).get(0).serviceIds()).containsExactly(a);
+        assertThat(rows(reply).get(0).exposure().selectedAt()).isNull();
+        verifyNoInteractions(agent);
+    }
+
     @Test void chatLearnsOnceAcrossRuleRealAgentAndDirectAndOnlyForOnePet() {
         assertThat(manager).isInstanceOf(JpaTransactionManager.class);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("49");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("53");
         var initial = body(null, "MESSAGE", RULE);
         var cold = turn(initial);
         ranks(cold, Source.CHAT_RULE, RankingMode.COLD_START, a, "82.50", "80");

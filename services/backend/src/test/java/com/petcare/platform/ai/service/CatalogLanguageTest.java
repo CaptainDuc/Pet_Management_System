@@ -61,6 +61,24 @@ class CatalogLanguageTest {
         BookingChatSelection.checkSlotSelection("Thêm vệ sinh tai",CATALOG,quick,List.of(catalogId(17),catalogId(9)));
     }
 
+    @Test void nailExclusionsSurviveVerbPhrasesAndCoverage() {
+        for (String phrase : List.of("không cắt móng", "bỏ cắt móng", "không làm móng",
+                "không muốn sử dụng dịch vụ cắt móng", "không sử dụng dịch vụ cắt móng", "không dùng cắt móng")) {
+            var message = "Tắm và vệ sinh tai, " + phrase + ", tối đa 120 phút";
+            var scope = ServiceConstraints.read(ServiceLanguage.normalize(message), null, CATALOG);
+            assertThat(scope).as(phrase).isNotNull();
+            assertThat(scope.clarification()).as(phrase).isNull();
+            var advice = scope.apply(ChatRecommendations.parse(scope.text(), null, () -> CATALOG));
+            assertThat(advice.needs()).as(phrase).containsExactlyInAnyOrder(catalogId(1), catalogId(9));
+            assertThat(advice.selection().excludedServiceIds()).as(phrase).containsExactly(catalogId(4));
+            assertThat(advice.minutes()).isEqualTo(120);
+        }
+        assertThat(ServiceConstraints.applies("Tôi muốn sử dụng dịch vụ cắt móng")).isFalse();
+        assertThat(CareService.expandCoverage(Set.of(catalogId(10)))).contains(catalogId(4));
+        assertThat(ServiceConstraints.read("Không muốn sử dụng dịch vụ cắt móng", null, CATALOG)
+                .clarification()).isNotBlank();
+    }
+
     @Test void separateExclusionsAndKeepThemForFollowUps() {
         assertThat(ServiceConstraints.applies("Mình muốn dùng combo cơ bản")).isFalse();
         assertThat(ServiceConstraints.applies("Đặt đúng tắm vệ sinh")).isFalse();

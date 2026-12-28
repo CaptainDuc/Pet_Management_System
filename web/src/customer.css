@@ -164,10 +164,30 @@
 .pc-slot-grid .pc-choice { text-align:center; padding:11px 5px; }
 .pc-slot-grid .pc-choice[aria-pressed=true] { padding:10px 4px; }
 @media print {
-  body * { visibility:hidden !important; }
-  .pc-invoice-print, .pc-invoice-print * { visibility:visible !important; }
-  .pc-invoice-print { position:absolute; inset:0 auto auto 0; width:100%; padding:24px; color:#111; background:#fff; }
-  .pc-invoice-print-action { display:none !important; }
+  /* The invoice is in a portal. Let it flow onto the printed pages without the modal scroll limits. */
+  body:has(.pc-invoice-print) { overflow: visible !important; }
+  body:has(.pc-invoice-print) > :not(:has(.pc-invoice-print)),
+  .modal__content:has(.pc-invoice-print) > .modal__header,
+  .pc-invoice-print-action { display: none !important; }
+  .modal__overlay:has(.pc-invoice-print),
+  .modal__content:has(.pc-invoice-print),
+  .modal__body:has(.pc-invoice-print) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    transform: none !important;
+    animation: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: white !important;
+  }
+  .pc-invoice-print { padding: 24px; color: #111; overflow-wrap: anywhere; }
+  .pc-invoice-print .flex { break-inside: avoid; }
 }
 .pc-summary { margin:0; display:grid; gap:14px; }
 .pc-summary > div { display:flex; justify-content:space-between; gap:20px; font-size:14px; }

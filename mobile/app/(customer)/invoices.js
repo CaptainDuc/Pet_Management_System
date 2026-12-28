@@ -1,7 +1,9 @@
 import { useCallback, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Print from 'expo-print';
+import { File, Paths } from 'expo-file-system';
+import { invoiceDocument } from '../../src/invoiceDocument.mjs';
 import * as Sharing from 'expo-sharing';
 import api, { rows } from '../../src/api/client';
 import { S, money } from '../../src/theme';
@@ -40,14 +42,46 @@ export default function Invoices() {
     }
     finally { if (sequence === request.current) setLoading(false); }
   }, [bookingId]);
-  const pdf = async invoice => {
+  const exporting = useRef(false);
+  const pdf = async (invoice, print = false) => {
+    if (exporting.current) return;
+    exporting.current = true;
+    setError('');
     try {
-      const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-      const lines = (invoice.items || []).map(item => `<tr><td>${escape(item.description)}</td><td>${escape(item.quantity)}</td><td>${money(item.subtotal)}</td></tr>`).join('');
-      const html = `<html><head><meta charset="utf-8"><style>body{font-family:sans-serif;color:#273172;padding:28px}table{width:100%;border-collapse:collapse}td,th{padding:12px;border-bottom:1px solid #dce5f0;text-align:left}</style></head><body><h1>PetCare Studio · Hóa đơn ${escape(invoice.invoiceNumber)}</h1><p>Trạng thái: ${escape(invoiceStatusLabel(invoice.status))}</p><table><tr><th>Dịch vụ</th><th>Số lượng</th><th>Thành tiền</th></tr>${lines}</table><h2>Tổng cộng: ${money(invoice.totalAmount)}</h2><p>Đã nhận (sau hoàn tiền): ${money(invoice.payment?.paidAmount || 0)}</p><p>Đã hoàn: ${money(invoice.payment?.refundedAmount || 0)}</p><p>Còn phải thanh toán: ${money(invoice.payment?.remainingAmount || 0)}</p>${invoice.payment?.reviewRequired ? '<p>Đang chờ đối soát / hoàn tiền.</p>' : ''}</body></html>`;
-      const file = await Print.printToFileAsync({ html });
-      await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', dialogTitle: 'Lưu hoặc chia sẻ hóa đơn PDF' });
-    } catch (err) { setError(err.message); }
+      const html = invoiceDocument(invoice, invoiceStatusLabel(invoice.status), money);
+      if (Platform.OS === 'web') {
+        const preview = window.open('', '_blank');
+        if (!preview) throw new Error('Cho phép mở cửa sổ in để lưu hóa đơn PDF.');
+        preview.opener = null;
+        preview.document.write(html);
+        preview.document.close();
+        preview.focus();
+        preview.print();
+        return;
+      }
+      if (print || !(await Sharing.isAvailableAsync())) {
+        await Print.printAsync({ html });
+        return;
+      }
+      const android = Platform.OS === 'android';
+      const result = await Print.printToFileAsync({ html, base64: android });
+      let uri = result.uri;
+      if (android && result.base64) {
+        // Expo Go scopes Sharing to this project's cache, while Print uses the host cache.
+        const copy = new File(Paths.cache, 'PetCare-' + Date.now() + '.pdf');
+        copy.create();
+        copy.write(result.base64, { encoding: 'base64' });
+        uri = copy.uri;
+      }
+      if (!uri) throw new Error('Không tạo được tệp PDF. Vui lòng thử in hóa đơn.');
+      await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf',
+        dialogTitle: 'Lưu hoặc chia sẻ hóa đơn PDF' });
+    } catch (err) {
+      setError(Platform.OS === 'web' ? err.message :
+        'Không thể xuất hoặc chia sẻ tệp. Bạn có thể chọn In hóa đơn để thử lại.');
+    } finally {
+      exporting.current = false;
+    }
   };
   useFocusEffect(useCallback(() => { load(); return () => { request.current++; }; }, [load]));
   return <Page title="Hóa đơn" subtitle="Khoản đã thu và chi tiết dịch vụ của bạn.">
@@ -59,7 +93,8 @@ export default function Invoices() {
       <PaymentSummary source={selected} />
       {(selected.items || []).map((item, index) => <View key={index} style={S.row}><Text style={[S.body, { flex: 1 }]}>{item.description} × {item.quantity}</Text><Text style={S.label}>{money(item.subtotal)}</Text></View>)}
       <Text style={S.heading}>Tổng cộng: {money(selected.totalAmount)}</Text>
-      <Button title="Lưu / chia sẻ PDF" onPress={() => pdf(selected)} />
+      <Button title={Platform.OS === 'web' ? 'In hoặc lưu PDF' : 'Lưu / chia sẻ PDF'} onPress={() => pdf(selected)} />
+      {Platform.OS !== 'web' && <Button title="In hóa đơn" secondary onPress={() => pdf(selected, true)} />}
       <Button title="Đóng" secondary onPress={() => setSelected(null)} />
     </View>}
   </Page>;

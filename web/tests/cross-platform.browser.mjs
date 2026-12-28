@@ -74,7 +74,7 @@ async function client(email, mobile=false) {
 }
 async function send(page,mobile=false,message=question) {
   current = page;
-  const input = mobile ? page.getByLabel('Tin nhắn cho trợ lý PetCare') : page.locator('.pc-chat textarea');
+  const input = mobile ? page.getByLabel(legacy ? 'Tin nhắn cho trợ lý AI' : 'Tin nhắn cho trợ lý PetCare') : page.locator('.pc-chat textarea');
   const result = page.waitForResponse(r=>r.url().endsWith('/ai/booking-chat') && r.request().postDataJSON()?.message===message);
   await input.fill(message);
   if (mobile) await button(page,'Gửi tin nhắn').click();
@@ -281,7 +281,7 @@ async function oldMobileBooking() {
   const body = (await picked).request().postDataJSON();
   assert.equal(body.action,'PLAN');
   assert.ok(body.choiceId && !body.recommendationId && !body.optionId);
-  await page.getByLabel('Tin nhắn cho trợ lý PetCare').fill('Ngày mai buổi sáng');
+  await page.getByLabel(legacy ? 'Tin nhắn cho trợ lý AI' : 'Tin nhắn cho trợ lý PetCare').fill('Ngày mai buổi sáng');
   await button(page,'Gửi tin nhắn').click();
   await page.getByText(/^Đến /).first().click();
   const confirm = button(page,'Xác nhận đặt lịch');

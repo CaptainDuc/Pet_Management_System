@@ -7,7 +7,7 @@ function storage() {
 }
 Object.defineProperty(globalThis, 'localStorage', { value: storage(), configurable: true });
 Object.defineProperty(globalThis, 'sessionStorage', { value: storage(), configurable: true });
-const { default: browser, rememberLogin, setRememberLogin } = await import('../web/src/api/authStorage.js');
+const { default: browser, clearSession, rememberLogin, setRememberLogin } = await import('../web/src/api/authStorage.js');
 assert.equal(rememberLogin(), true);
 browser.setItem('accessToken', 'remembered-access');
 browser.setItem('refreshToken', 'remembered-refresh');
@@ -105,9 +105,9 @@ const refreshApi = { refreshToken: async () => {
   if (release) await new Promise(resolve => { release.resolve = resolve; });
   return { accessToken: 'rotated-access', refreshToken: 'rotated-refresh', user: customer };
 } };
-globalThis.refreshTest = { storage: browser, api: refreshApi };
+globalThis.refreshTest = { storage: browser, clearSession, api: refreshApi };
 const refreshSource = (await readFile(new URL('../web/src/api/session.js', import.meta.url), 'utf8'))
-  .replace("import authStorage from './authStorage';", 'const authStorage = globalThis.refreshTest.storage;')
+  .replace("import authStorage, { clearSession } from './authStorage';", 'const { storage: authStorage, clearSession } = globalThis.refreshTest;')
   .replace("import { authApi } from './auth';", 'const authApi = globalThis.refreshTest.api;');
 async function refresher() { return import(`data:text/javascript;base64,${Buffer.from(refreshSource).toString('base64')}#${++sequence}`); }
 setRememberLogin(true);
@@ -137,6 +137,7 @@ const axiosMock = {
 };
 globalThis.nativeRefreshTest = { tokens, axios: axiosMock };
 const clientSource = (await readFile(new URL('../mobile/src/api/client.js', import.meta.url), 'utf8'))
+  .replace("import Constants from 'expo-constants';", "const Constants = { expoConfig: {} }; const __DEV__ = false;")
   .replace("import axios from 'axios';", 'const axios = globalThis.nativeRefreshTest.axios;')
   .replace("import { Platform } from 'react-native';", "const Platform = { OS: 'android' };")
   .replace("import tokenStorage from '../tokenStorage';", 'const tokenStorage = globalThis.nativeRefreshTest.tokens;')
