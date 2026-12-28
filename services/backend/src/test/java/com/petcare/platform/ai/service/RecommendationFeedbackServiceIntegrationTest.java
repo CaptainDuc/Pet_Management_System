@@ -185,7 +185,7 @@ class RecommendationFeedbackServiceIntegrationTest extends IntegrationTestBase {
         assertThat(AopUtils.isAopProxy(service)).isTrue();
         assertThat(AopUtils.isAopProxy(tracking)).isTrue();
         assertThat(manager).isInstanceOf(JpaTransactionManager.class);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("49");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("53");
         flyway.validate();
         assertThat(properties.adaptiveEnabled()).isTrue();
         assertThat(jdbc.queryForObject("SHOW transaction_isolation", String.class)).isEqualTo("read committed");

@@ -35,3 +35,12 @@ export function vaccinationSummary(records, today) {
 export const bookingStatusLabel = value => ({ PENDING: 'Chờ xác nhận', CONFIRMED: 'Đã xác nhận', CHECKED_IN: 'Đã đến', IN_PROGRESS: 'Đang thực hiện', COMPLETED: 'Đã hoàn thành', CANCELLED: 'Đã hủy', NO_SHOW: 'Khách không đến' }[value] || 'Đang cập nhật');
 export const paymentStatusLabel = value => ({ PAID: 'Đã thanh toán', UNPAID: 'Chưa thanh toán', PENDING: 'Chờ thanh toán', PARTIALLY_PAID: 'Thanh toán một phần', PARTIAL: 'Thanh toán một phần', CONFIRMING: 'Đang cập nhật thanh toán', REFUND_REVIEW: 'Chờ đối soát / hoàn tiền', REFUNDED: 'Đã hoàn tiền', FAILED: 'Chưa thành công', EXPIRED: 'Đã hết hạn', CANCELLED: 'Đã hủy' }[value] || 'Chưa thanh toán');
 export const invoiceStatusLabel = value => ({ REFUNDED: 'Đã hoàn tiền', DRAFT: 'Bản nháp', ISSUED: 'Đã phát hành', PAID: 'Đã thanh toán', UNPAID: 'Chưa thanh toán', PARTIALLY_PAID: 'Thanh toán một phần', CANCELLED: 'Đã hủy', VOID: 'Đã hủy', OVERDUE: 'Quá hạn thanh toán' }[value] || 'Đang cập nhật');
+
+// iOS decimal-pad uses the separator from the user's locale.
+export function parsePetWeight(input) {
+  const text = String(input ?? '').trim();
+  if (!text) return null;
+  const match = /^(\d+(?:[.,]\d*)?|[.,]\d+)\s*(?:kg)?$/i.exec(text);
+  const kg = match ? Number(match[1].replace(',', '.')) : NaN;
+  return Number.isFinite(kg) && kg > 0 ? kg : NaN;
+}

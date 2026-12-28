@@ -81,7 +81,7 @@ class RecommendationTrackingServiceIntegrationTest extends IntegrationTestBase {
     void atomicOfferRoundTripsWithApplicationTransactionManager() {
         assertThat(AopUtils.isAopProxy(service)).isTrue();
         assertThat(manager).isInstanceOf(JpaTransactionManager.class);
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("49");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("53");
         flyway.validate();
         var g = generation(identity, 5);
         assertThat(service.findExisting(identity)).isEmpty();

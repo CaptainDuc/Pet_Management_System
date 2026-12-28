@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler, Linking, Pressable, RefreshControl, Text, View } from 'react-native';
+import { Alert, AppState, BackHandler, Linking, Platform, Pressable, RefreshControl, Text, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import api, { rows } from '../../src/api/client';
 import { C, S, dateLabel, localDate, money } from '../../src/theme';
@@ -132,14 +132,28 @@ export default function Appointments() {
     } catch (err) { setError(err.message); }
     finally { setBusy(false); }
   };
-  const cancel = booking => Alert.alert('Hủy lịch hẹn?', `Giờ đã giữ sẽ được trả lại.${['PAID', 'PARTIALLY_PAID'].includes(booking.paymentStatus) ? ' Khoản đã nhận sẽ được đưa vào danh sách đối soát và hoàn tiền. Cơ sở sẽ kiểm tra trước khi hoàn.' : ''}`, [
-    { text: 'Giữ lịch' }, { text: 'Hủy lịch', style: 'destructive', onPress: async () => {
+  const cancelling = useRef(false);
+  const cancel = booking => {
+    if (busy || cancelling.current) return;
+    const message = `Giờ đã giữ sẽ được trả lại.${['PAID', 'PARTIALLY_PAID'].includes(booking.paymentStatus) ? ' Khoản đã nhận sẽ được đưa vào danh sách đối soát và hoàn tiền. Cơ sở sẽ kiểm tra trước khi hoàn.' : ''}`;
+    const confirm = async () => {
+      if (cancelling.current) return;
+      cancelling.current = true;
       setBusy(true); setError('');
-      try { await api.post(`/bookings/${booking.id}/cancel`, { reason: 'Khách hàng hủy trên ứng dụng Android' }); setSelected(null); await load(); }
-      catch (err) { setError(err.message); }
-      finally { setBusy(false); }
-    } },
-  ]);
+      try {
+        await api.post(`/bookings/${booking.id}/cancel`, { reason: 'Khách hàng hủy trên ứng dụng' });
+        setSelected(null); await load();
+      } catch (err) { setError(err.message); }
+      finally { cancelling.current = false; setBusy(false); }
+    };
+    if (Platform.OS === 'web') {
+      if (window.confirm(`Hủy lịch hẹn?\n${message}`)) return confirm();
+      return;
+    }
+    Alert.alert('Hủy lịch hẹn?', message, [
+      { text: 'Giữ lịch', style: 'cancel' }, { text: 'Hủy lịch', style: 'destructive', onPress: confirm },
+    ]);
+  };
   const groups = groupAppointments(bookings, now);
   const expired = selected && isOverdueAppointment(selected, now);
   const justCreated = groups.upcoming.find(b => b.id === lastCreated);

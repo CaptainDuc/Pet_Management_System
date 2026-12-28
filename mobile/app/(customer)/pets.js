@@ -8,7 +8,7 @@ import { C, S } from '../../src/theme';
 import { Badge, Button, Choice, Field, Message, Page, PetCard } from '../../src/ui';
 import { PET_SPECIES, speciesLabel, speciesValue } from '../../src/petSpecies';
 import PetPreferences from '../../src/PetPreferences';
-import { petAge, petGender } from '../../src/petPresentation';
+import { parsePetWeight, petAge, petGender } from '../../src/petPresentation';
 
 export default function Pets() {
   const width = useWindowDimensions().width;
@@ -91,11 +91,12 @@ export default function Pets() {
     const species = speciesValue(form.species);
     if (!species) return setError('Vui lòng chọn loài Chó hoặc Mèo.');
     if (form.dateOfBirth && !/^\d{4}-\d{2}-\d{2}$/.test(form.dateOfBirth)) return setError('Ngày sinh cần có dạng YYYY-MM-DD.');
-    if (form.weight && (!Number.isFinite(Number(form.weight)) || Number(form.weight) <= 0)) return setError('Cân nặng phải là số lớn hơn 0.');
+    const weight = parsePetWeight(form.weight);
+    if (Number.isNaN(weight)) return setError('Cân nặng phải lớn hơn 0. Ví dụ: 4,5 kg.');
     setBusy(true); setError('');
     try {
       const body = { name: form.name.trim(), species, breedId: form.breedId || null, gender: form.gender || null,
-        dateOfBirth: form.dateOfBirth || null, weight: form.weight ? Number(form.weight) : null, photoUrl: form.photoUrl || null, allergies: (form.allergies || '').trim(), notes: form.notes || null };
+        dateOfBirth: form.dateOfBirth || null, weight, photoUrl: form.photoUrl || null, allergies: (form.allergies || '').trim(), notes: form.notes || null };
       const saved = form.id ? await api.put(`/pets/${form.id}`, body) : await api.post('/pets', body);
       setForm(null); setSelected(null);
       if (form.bookingAfterSave) {
@@ -132,7 +133,7 @@ export default function Pets() {
           {[{ value: 'MALE', label: 'Đực' }, { value: 'FEMALE', label: 'Cái' }, { value: '', label: 'Chưa rõ' }].map(item => <View key={item.label} style={{ flex: 1 }}><Choice title={item.label} disabled={busy} selected={(petGender(form.gender)?.label || '') === (petGender(item.value)?.label || '')} onPress={() => { if (!busy) change('gender')(item.value); }} /></View>)}
         </View>
         <Field label="Ngày sinh (YYYY-MM-DD)" placeholder="Ví dụ: 2023-08-15" value={form.dateOfBirth || ''} onChangeText={change('dateOfBirth')} editable={!busy} />
-        <Field label="Cân nặng (kg)" placeholder="Ví dụ: 4.5" value={String(form.weight || '')} onChangeText={change('weight')} keyboardType="decimal-pad" editable={!busy} />
+        <Field label="Cân nặng (kg)" placeholder="Ví dụ: 4,5" value={String(form.weight || '')} onChangeText={change('weight')} keyboardType="decimal-pad" editable={!busy} />
         <Field label="Dị ứng thực phẩm (cách nhau bằng dấu phẩy)" placeholder="Ví dụ gà, sữa, hải sản" value={form.allergies || ''} onChangeText={change('allergies')} maxLength={500} editable={!busy} />
         <Field label="Giống và những điều cần lưu ý" placeholder="Giống, thói quen của bé..." value={form.notes || ''} onChangeText={change('notes')} multiline editable={!busy} />
       </View>
