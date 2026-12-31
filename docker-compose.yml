@@ -363,6 +363,7 @@ services:
     environment:
       DATABASE_URL: postgresql://${BACKEND_DB_USER:-petcare}:${BACKEND_DB_PASSWORD:-petcare123}@backend-postgres:5432/pet_rag
       PGVECTOR_TABLE: pet_chunks
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:-petcare_internal_dev_key}
       EMBED_PROVIDER: ${EMBED_PROVIDER:-gemini}
       EMBED_MODEL: ${EMBED_MODEL:-gemini-embedding-001}
       EMBED_DIM: ${EMBED_DIM:-768}

@@ -130,7 +130,11 @@ class ChatRecommendationWorkflow {
         }
 
         void select(State state, BookingChat.Response last, List<CareService> catalog) {
-            var plan = ChatPlan.resolve(customer, turn, state, last, catalog);
+            select(state, last, catalog, turn);
+        }
+
+        void select(State state, BookingChat.Response last, List<CareService> catalog, BookingChat.Request selectionRequest) {
+            var plan = ChatPlan.resolve(customer, selectionRequest, state, last, catalog);
             if (plan.legacy()) plan.selectLegacy();
             else {
                 try {

@@ -181,6 +181,8 @@ class AgentTest(unittest.TestCase):
         def names(**context):
             return {tool["function"]["name"] for tool in main.available_tools(context)}
         self.assertEqual(names(pets=[], catalog=[]), {"ask_care_knowledge", "search_products"})
+        self.assertIn("search_services_semantic", names(catalog=[["s1", "Spa"]]))
+        self.assertNotIn("search_services_semantic", names(catalog=[["s1", "Spa"]], serviceMatches=[{"id":"s1"}]))
         self.assertNotIn("prepare_booking_draft", names(offeredSlots=[]))
         self.assertIn("prepare_booking_draft", names(offeredSlots=[{"id": "t1"}]))
         booked = names(selection={"bookingAlreadyCreated": True}, offeredSlots=[{"id": "t1"}])

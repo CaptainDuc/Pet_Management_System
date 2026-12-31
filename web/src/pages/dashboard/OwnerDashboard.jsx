@@ -22,6 +22,11 @@ export default function OwnerDashboard({
 
   // Service catalog state
   const [services, setServices] = useState([]);
+  const [index, setIndex] = useState({});
+  const [question, setQuestion] = useState('');
+  const [matches, setMatches] = useState(null);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [status, setStatus] = useState('active');
@@ -56,6 +61,8 @@ export default function OwnerDashboard({
 
   const fetchServices = async () => {
     if (!token) return;
+    setMatches(null);
+    setIndex({});
     setServicesLoading(true);
     setServiceError('');
     try {
@@ -185,6 +192,39 @@ export default function OwnerDashboard({
     }
   }, [activeTab, token]);
 
+  useEffect(() => {
+    if (activeTab !== 'services' || !token || servicesLoading || !services.length) return;
+    let disposed = false;
+    let timer;
+    async function checkIndex() {
+      const state = await request('/services/management/index').catch(() => null);
+      if (disposed) return;
+      setIndex(state || Object.fromEntries(services.map(s => [s.id, 'offline'])));
+      if (!state || Object.values(state).some(value => value !== 'ready')) {
+        timer = setTimeout(checkIndex, state && !Object.values(state).includes('offline') ? 5000 : 15000);
+      }
+    }
+    checkIndex();
+    return () => { disposed = true; clearTimeout(timer); };
+  }, [activeTab, token, services, servicesLoading]);
+
+  async function previewSearch(event) {
+    event.preventDefault();
+    if (searching || !question.trim()) return;
+    setSearching(true);
+    setSearchError('');
+    setMatches(null);
+    try {
+      setMatches(await request('/services/management/search', {
+        method: 'POST', body: JSON.stringify({ question: question.trim() })
+      }));
+    } catch (error) {
+      setSearchError(error.message);
+    } finally {
+      setSearching(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {activeTab === 'payment-reviews' && <PaymentReviews token={token} />}
@@ -225,6 +265,26 @@ export default function OwnerDashboard({
             <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{serviceError}</p>
           )}
 
+          <form onSubmit={previewSearch} className="rounded-xl border border-slate-200 p-4 space-y-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <label className="pc-field flex-1 min-w-48">Thử tìm dịch vụ theo nhu cầu
+                <input type="search" maxLength={2000} placeholder="Ví dụ: Lông bé khô xơ, muốn mềm mượt hơn"
+                  value={question} disabled={searching} onChange={e => { setQuestion(e.target.value); setMatches(null); setSearchError(''); }} />
+              </label>
+              <Button type="submit" variant="secondary" disabled={searching || !question.trim()}>
+                {searching ? 'Đang tìm…' : 'Tìm bằng AI'}
+              </Button>
+            </div>
+            <div aria-live="polite" className="text-sm space-y-2">
+              {searchError && <p role="alert">{searchError}</p>}
+              {matches?.length === 0 && <p>Chưa tìm thấy dịch vụ phù hợp trong danh mục đã đồng bộ.</p>}
+              {matches?.map(item => <div key={item.id} className="border-t border-slate-100 pt-2">
+                <strong>{item.name}</strong> · {Number(item.price).toLocaleString('vi-VN')} đ · {item.durationMinutes} phút
+                <p className="text-xs text-slate-600">{item.description}</p>
+              </div>)}
+            </div>
+          </form>
+
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
             <label className="pc-field">Tìm dịch vụ
               <input type="search" placeholder="Tên dịch vụ, gói hoặc mô tả" value={search} onChange={e => setSearch(e.target.value)} />
@@ -251,6 +311,10 @@ export default function OwnerDashboard({
                 {row.description && <p className="mt-1 text-xs text-slate-600">{row.description}</p>}
                 {!!row.includedServiceIds?.length && <p className="mt-1 text-xs">{componentLabel(row, services)}</p>}
                 <p className="mt-1 text-xs font-semibold">{row.isActive ? 'Đang cung cấp' : 'Đã ngừng'}</p>
+                {row.isActive && <p className={`mt-1 text-xs ${index[row.id] === 'ready' ? 'text-emerald-700' : 'text-slate-600'}`}>
+                  {{ready: 'Đã đồng bộ AI', pending: 'Đang chờ đồng bộ AI', offline: 'Chưa kết nối được AI'}[index[row.id]]
+                    || (Object.keys(index).length ? 'Ngoài danh mục AI' : 'Đang kiểm tra AI…')}
+                </p>}
               </div> },
               { key: 'categoryId', header: 'Danh mục', width: '170px', render: (id) => categories.find(category => category.id === id)?.name || 'Chưa phân loại' },
               { key: 'durationMinutes', header: 'Thời lượng', width: '130px', render: (minutes) => `${minutes} phút` },

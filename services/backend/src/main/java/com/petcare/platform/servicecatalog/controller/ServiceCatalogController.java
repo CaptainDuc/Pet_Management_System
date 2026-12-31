@@ -29,6 +29,22 @@ import java.util.UUID;
 public class ServiceCatalogController {
 
     private final CatalogService catalogService;
+    private final com.petcare.platform.ai.service.ServiceSearch search;
+
+    @GetMapping("/management/index")
+    @PreAuthorize("hasAuthority('service:write')")
+    public ApiResponse<java.util.Map<UUID,String>> index() {
+        return ApiResponse.ok(search.status());
+    }
+
+    @PostMapping("/management/search")
+    @PreAuthorize("hasAuthority('service:write')")
+    public ApiResponse<?> preview(@Valid @RequestBody SearchRequest body) {
+        return ApiResponse.ok(search.preview(body.question()));
+    }
+
+    public record SearchRequest(@jakarta.validation.constraints.NotBlank
+                                @jakarta.validation.constraints.Size(max = 2000) String question) {}
 
     // ─── Công khai (SecurityConfig cho phép GET /api/v1/services/**) ────────
 

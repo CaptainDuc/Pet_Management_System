@@ -168,6 +168,16 @@ public class AiChatOrchestrator {
             appendCare(result, q, selected);
             return result;
         }
+        if (ServiceSearch.relevant(q) && !triage.looksLikeSymptoms(q) && !ChatRecommendations.productIntent(q)) {
+            var matches = existingAi.serviceKnowledge(q);
+            if (!matches.isEmpty()) {
+                var response = base("faq", "Bạn có thể tham khảo các dịch vụ sau.\n" +
+                        matches.stream().limit(3).map(ServiceSearch.Match::answer)
+                                .collect(java.util.stream.Collectors.joining("\n")), id);
+                response.put("sources", List.of(ClinicFaq.CATALOG));
+                return response;
+            }
+        }
         return base("faq", "Chưa có tài liệu phù hợp đã được duyệt. PetCare hỗ trợ các câu hỏi về dịch vụ chăm sóc. Với vấn đề sức khỏe, hãy liên hệ bác sĩ thú y.", id);
     }
 

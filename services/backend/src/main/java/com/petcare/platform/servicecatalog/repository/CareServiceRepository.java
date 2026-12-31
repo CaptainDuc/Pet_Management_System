@@ -27,4 +27,7 @@ public interface CareServiceRepository
     List<CareService> activeWithComponents(@Param("ids") Collection<UUID> ids);
 
     Optional<CareService> findByIdAndActiveTrue(UUID id);
+
+    @Query("select distinct s from CareService s left join fetch s.includedServiceIds where s.active = true and s.requiresVeterinarian = false")
+    List<CareService> searchableCatalog();
 }

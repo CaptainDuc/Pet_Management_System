@@ -28,9 +28,11 @@ public class AiService {
     private final RestClient restClient;
     private final StringRedisTemplate redis;
     private final ObjectMapper json;
+    private final ServiceSearch services;
 
     public AiService(@Value("${app.ai.rag-url:http://localhost:8002}") String ragUrl,
-                     StringRedisTemplate redis, ObjectMapper json) {
+                     StringRedisTemplate redis, ObjectMapper json, ServiceSearch services) {
+        this.services = services;
         this.redis = redis;
         this.json = json;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
@@ -44,6 +46,10 @@ public class AiService {
 
     public Map<String, Object> askApprovedClinicFaq(String question) {
         return callRag(question, "clinic_faq", null);
+    }
+
+    public List<ServiceSearch.Match> serviceKnowledge(String question) {
+        return services.search(question);
     }
 
     public Map<String, Object> askPublicCare(String question, String species) {

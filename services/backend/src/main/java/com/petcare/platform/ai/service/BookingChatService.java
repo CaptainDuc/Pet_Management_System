@@ -50,6 +50,7 @@ public class BookingChatService {
     private final ChatFeedback feedback;
     private final PetService petService;
     private final ChatRecommendations advice;
+    private final ServiceSearch serviceSearch;
     @Value("${app.ai.agent-enabled:true}") private boolean agentEnabled;
     private final TriageClassifier triage = new TriageClassifier();
     private final ClinicFaq faq = new ClinicFaq();
@@ -176,6 +177,7 @@ public class BookingChatService {
         if(s.bookingId!=null && !(s.advice != null && "PET".equals(request.action())) && !request.action().startsWith("PROFILE_") && s.profileUpdate == null && (!message || confirms(request.message())) && !emergency && !vetRequest) return finish(session,request,"Lịch đã được tạo. Bạn có thể xem chi tiết hoặc mở cuộc trò chuyện mới để đặt lịch khác.",List.of(),List.of(),bookings.get(user,s.bookingId),List.of());
         List<String> tools=new ArrayList<>();
         UUID previousInquiry = s.lastServiceInquiry;
+        List<ServiceSearch.Match> retrieved = List.of();
         s.lastServiceInquiry = null;
         List<Pet> owned=getUserPets(user,tools);
         if (s.petId != null && owned.stream().noneMatch(p -> p.getId().equals(s.petId))) {
@@ -187,10 +189,15 @@ public class BookingChatService {
         if ("START".equals(request.action()) && session.revision() == 0)
             return finish(session, request, WELCOME, List.of(), List.of(), null, tools);
         if(request.message()!=null && !request.message().isBlank()) s.messages.add(new Message("user",request.message().trim()));
-        if ("PLAN".equals(request.action())) {
+        Choice referencedPlan = message && s.bookingId == null && s.recommendations != null
+                ? referencedPlan(session,request.message()) : null;
+        if ("PLAN".equals(request.action()) || referencedPlan != null) {
             var last = session.lastResponse() == null ? null : decode(session.lastResponse(), Response.class);
             var catalog = getServices(tools).stream().filter(RecommendationService::bookable).toList();
-            session.turn().select(s, last, catalog);
+            if (referencedPlan == null) session.turn().select(s, last, catalog);
+            else session.turn().select(s, last, catalog, new Request(session.id(), request.revision(),
+                    request.requestId(), null, "PLAN", referencedPlan.id(), null, null, null,
+                    referencedPlan.recommendationId(), referencedPlan.optionId()));
             // PLAN only supplies IDs. Recover the requested time from the locked server session.
             if (s.advice != null && s.advice.window() != null) {
                 var when = s.advice.window();
@@ -255,6 +262,10 @@ public class BookingChatService {
                 && !CareIntentClassifier.asksForTreatment(request.message())) {
             String text = ServiceLanguage.normalize(request.message());
             var matches = owned.stream().filter(p -> names(request.message(),p.getName())).toList();
+            if (s.bookingId == null && !owned.isEmpty() && request.choiceId() == null) {
+                var response = bookingContext(session, request, user, owned, matches, previousInquiry, tools);
+                if (response != null) return response;
+            }
             var priorAdvice = s.advice;
             if (priorAdvice != null && priorAdvice.services() && !priorAdvice.products()) {
                 String name = ServiceLanguage.petSwitch(text);
@@ -369,6 +380,33 @@ public class BookingChatService {
                 if (species != null) return recommend(session, request, user, owned, tools, s.advice, species);
             }
             var query = interpret ? null : ChatRecommendations.parse(text, priorAdvice, () -> getServices(tools));
+            // Explicit service IDs, exclusions and an ongoing plan take precedence over similarity.
+            if (priorAdvice == null && s.serviceIds.isEmpty() && s.draft == null && s.offers.isEmpty()
+                    && (query == null || !query.products() && query.needs().isEmpty())
+                    && ServiceSearch.relevant(text) && !ChatRecommendations.productIntent(text)) {
+                retrieved = serviceSearch.search(request.message());
+                if (!retrieved.isEmpty()) {
+                    tools.add("search_services_semantic");
+                    String q = fold(text);
+                    boolean simple = !q.matches("(?s).*\\b(khong|dung|tru|bo|va|kem|dat lich|tim gio|hoac|chi|thay|doi|so sanh)\\b.*")
+                            && BookingChatSelection.mentions(text, getServices(tools)).services().isEmpty();
+                    if (simple && ServiceSearch.confident(retrieved)) {
+                        var top = retrieved.getFirst();
+                        if (q.matches("(?s).*\\b(goi y|de xuat|ngan sach|toi da)\\b.*") || ChatRecommendations.statedBudget(text) != null) {
+                            if (query == null) query = ChatRecommendations.parse("gợi ý dịch vụ " + text, null, () -> getServices(tools));
+                            if (query != null && !query.products() && query.needs().isEmpty())
+                                query = new Advice(true, false, top.needs(), Set.of(), query.budget(), query.minutes(), Map.of(),
+                                        query.selection(), query.window(), query.priority());
+                        } else if (q.matches("(?s).*\\b(dich vu|shop co|tu van|lam dep|mem muot|kho xo)\\b.*")) {
+                            s.lastServiceInquiry = top.id();
+                            return finish(session, request, "Bạn có thể tham khảo " + top.answer(), List.of(), List.of(),
+                                    null, tools, "SERVICE_INFO", List.of(new Source(ClinicFaq.CATALOG.get("header"),
+                                            ClinicFaq.CATALOG.get("sourceUrl"))));
+                        }
+                    }
+                    if (agentEnabled && query != null && query.needs().isEmpty()) query = null;
+                }
+            }
             if (query == null && s.advice != null && matches.size() == 1
                     && fold(text).matches("^(?:chon |cho )?(?:be )?" + java.util.regex.Pattern.quote(fold(matches.getFirst().getName())) + "[.!]?$"))
                 query = s.advice;
@@ -434,7 +472,7 @@ public class BookingChatService {
                     && !decode(session.lastResponse(), Response.class).slots().isEmpty();
             if (!slotNumber && !(request.choiceId() != null && session.lastResponse() != null
                     && "PRICE".equals(decode(session.lastResponse(), Response.class).stage())))
-                return agentTurn(session, request, user, owned, tools, previousAdvice);
+                return agentTurn(session, request, user, owned, tools, previousAdvice, retrieved);
         }
         List<CareService> catalog=getServices(tools);
         if ("MESSAGE".equals(request.action())) {
@@ -505,7 +543,7 @@ public class BookingChatService {
                     List.of(profileChoice("PROFILE_BEGIN", "Tạo hồ sơ thú cưng")), List.of(), null, tools, "NO_PET");
             if (agentEnabled && "MESSAGE".equals(request.action())
                     && !fold(request.message()).matches(".*\\b(dat lich|dat hen|dat cho|book|hen gio|chon gio)\\b.*"))
-                return agentTurn(session, request, user, owned, tools, previousAdvice);
+                return agentTurn(session, request, user, owned, tools, previousAdvice, retrieved);
             return profileTurn(session, request, user, owned, tools);
         }
         if(catalog.isEmpty()) return finish(session,request,"Cơ sở chưa có dịch vụ khả dụng. Bạn liên hệ cơ sở để được hỗ trợ nhé.",List.of(),List.of(),null,tools);
@@ -525,7 +563,7 @@ public class BookingChatService {
             return finish(session,request,"Lượt đặt lịch đã dừng. Hãy ưu tiên đưa bé đến cơ sở thú y đang tiếp nhận.",List.of(),List.of(),null,tools);
         if(confirm) return confirm(session,request,user,owned,catalog,tools);
         if("MESSAGE".equals(request.action()) && fold(request.message()).matches("(huy|huy ban nhap|khong dat nua|thoi|dung dat lich)")) {
-            invalidate(s); s.serviceIds.clear(); s.date=null; s.period=null; s.minute=null; s.untilMinute=null;
+            resetBooking(s);
             return serviceMenu(session,request,catalog,tools,"Mình đã bỏ bản nháp, chưa tạo lịch nào. ");
         }
         if("PET".equals(request.action())) {
@@ -962,7 +1000,7 @@ public class BookingChatService {
     }
 
     private Response agentTurn(Session session, Request request, UUID user, List<Pet> owned, List<String> tools,
-                               Advice previousAdvice) {
+                               Advice previousAdvice, List<ServiceSearch.Match> retrieved) {
         State s = session.state();
         // Successful free-text turns invalidate the old draft; failures roll back with the session transaction.
         s.draft = null;
@@ -1022,6 +1060,7 @@ public class BookingChatService {
             tools.add("agent_step");
             for (var slot : s.offers) if (!refs.containsValue(slot.id())) refs.put("t" + (refs.size() + 1), slot.id());
             var context = agentContext(s);
+            if (!retrieved.isEmpty()) context.put("serviceMatches", retrieved);
             if (slotSearch) context.put("slotSearch", true);
             if (statedBudget != null && statedBudget > 0) context.put("customerBudgetVnd", statedBudget);
             if (stated != null && stated.services()) context.put("requestedPlan", stated);
@@ -1234,6 +1273,13 @@ public class BookingChatService {
                                     List<CareService> catalog, State s, List<String> tools, String customerText,
                                     ChatRecommendationWorkflow.Turn turn) {
         switch (name) {
+            case "search_services_semantic" -> {
+                agentKeys(args, Set.of("question"));
+                if (tools.contains(name)) throw new IllegalArgumentException("Đã tìm dịch vụ trong lượt này.");
+                var question = agentText(args, "question", 2000);
+                tools.add(name);
+                return Map.of("serviceMatches", serviceSearch.search(question));
+            }
             case "get_user_pets" -> {
                 agentKeys(args, Set.of()); tools.add(name);
                 return owned.stream().map(ChatProfileUpdate::context).toList();
@@ -1467,6 +1513,141 @@ public class BookingChatService {
         var choices = summary.serviceIds().isEmpty() || session.state().bookingId != null ? List.<Choice>of()
                 : List.of(new Choice(target.getId(), "Đặt lại dịch vụ cho " + target.getName(), "", "MESSAGE"));
         return finish(session, request, summary.answer(), choices, List.of(), null, tools, "CARE_HISTORY");
+    }
+
+    private void resetBooking(State s) {
+        invalidate(s);
+        s.serviceIds.clear();
+        s.date = null; s.period = null; s.minute = null; s.untilMinute = null;
+        s.budget = null; s.maxDurationMinutes = null; s.preferredStaffName = null;
+        s.advice = null; s.recommendations = null; s.lastServiceInquiry = null;
+        s.historyQuestion = null; s.awaiting = null;
+        s.offeredOptions = null; s.planComponents = null;
+    }
+
+    private static int ordinal(String q) {
+        var match = java.util.regex.Pattern.compile("^(?:(?:dat|chon|lay) )?(?:cai|khung|gio|khung gio|goi|phuong an) thu (mot|nhat|hai|ba|tu|nam|sau)(?: nhe| luon)?$").matcher(q);
+        if (!match.matches()) return -1;
+        return switch (match.group(1)) {
+            case "mot","nhat" -> 0;
+            case "hai" -> 1;
+            case "ba" -> 2;
+            case "tu" -> 3;
+            case "nam" -> 4;
+            default -> 5;
+        };
+    }
+
+    private Choice referencedPlan(Session session, String text) {
+        String q = fold(text).replaceAll("[.!]+$", "");
+        if (session.lastResponse() == null || !q.matches("^(dat|chon|lay) (cai|goi|phuong an) .*")) return null;
+        int index = ordinal(q);
+        if (index < 0) return null;
+        var last = decode(session.lastResponse(), Response.class);
+        if (!last.slots().isEmpty()) return null;
+        var plans = last.choices().stream().filter(c -> "PLAN".equals(c.action())).toList();
+        return index < plans.size() ? plans.get(index) : null;
+    }
+
+    // Handle unambiguous edits before a menu, recommendation or agent can consume the turn.
+    private Response bookingContext(Session session, Request request, UUID user, List<Pet> owned,
+                                    List<Pet> pets, UUID inquiry, List<String> tools) {
+        State s = session.state();
+        String text = request.message();
+        String q = fold(text).replaceAll("[.!?,]+$", "");
+        if (q.matches("(bat dau lai|dat lich moi|xoa lua chon|huy ban nhap|khong dat nua|dung dat lich)")) {
+            resetBooking(s);
+            if (q.matches("bat dau lai|dat lich moi|xoa lua chon")) s.messages.clear();
+            s.petId = owned.size() == 1 ? owned.getFirst().getId() : null;
+            return finish(session, request, "Mình đã bỏ các lựa chọn tạm. Chưa tạo lịch nào.", List.of(), List.of(), null, tools, "START");
+        }
+        int index = ordinal(q);
+        if ("SLOT".equals(s.awaiting) && !s.offers.isEmpty() && session.lastResponse() != null
+                && index >= 0 && !q.contains("goi") && !q.contains("phuong an")) {
+            var last = decode(session.lastResponse(), Response.class);
+            if (index < last.slots().size() && last.slots().equals(s.offers)) {
+                var id = s.offers.get(index).id();
+                var catalog = getServices(tools).stream().filter(RecommendationService::bookable).toList();
+                if (s.petId == null || s.serviceIds.isEmpty() || BookingChatSelection.selected(s.serviceIds,catalog).size() != s.serviceIds.size()) return null;
+                var slot = findSlots(s,tools).stream().filter(v -> id.equals(v.id())).findFirst();
+                invalidate(s);
+                if (slot.isEmpty()) return suggest(session,request,user,owned,catalog,tools,"Giờ vừa hết chỗ. ");
+                s.draft = prepare(s,pet(s,owned),catalog,slot.get(),user,tools);
+                s.awaiting = "CONFIRM";
+                return draftResponse(session,request,tools);
+            }
+        }
+        if (index >= 0) return finish(session,request,"Bạn chọn lại trong danh sách mới nhất nhé.",List.of(),List.of(),null,tools,"CLARIFY");
+        boolean active = !s.serviceIds.isEmpty() && s.advice == null;
+        if (active && (q.matches("^(?:a |a ma )?(?:shop |ben minh |petcare )?co (?:dich vu |goi )?.+ khong(?: a)?$")
+                || q.matches("^(?:cai|goi|dich vu) do (?:mat bao lau|gia bao nhieu|bao nhieu tien)$"))) {
+            var items = getServices(tools).stream().filter(RecommendationService::bookable).toList();
+            var mentioned = BookingChatSelection.mentions(text,items);
+            var target = items.stream().filter(v -> q.contains(" do ")
+                    ? v.getId().equals(inquiry != null ? inquiry : s.serviceIds.getLast())
+                    : mentioned.services().size() == 1 && !mentioned.clarify() && names(text,v.getName())).findFirst();
+            if (target.isPresent()) {
+                s.lastServiceInquiry = target.get().getId();
+                return finish(session,request,new ClinicFaq.ServiceDetail(target.get(),true,true).answer(),
+                        List.of(),List.of(),null,tools,"SERVICE_INFO",
+                        List.of(new Source(ClinicFaq.CATALOG.get("header"),ClinicFaq.CATALOG.get("sourceUrl"))));
+            }
+        }
+        if (q.matches(".*\\b(khong|huy|lich su|bao nhieu|bao lau|goi y|de xuat|so sanh|con trong|gio trong|may gio|gia|khac|hoac|lich hen cua|da dat)\\b.*")
+                || text.contains("?") || confirms(text)) return null;
+        boolean booking = q.matches(".*\\b(dat|book|hen lich)\\b.*");
+        boolean add = active && q.matches(".*\\bthem\\b.*");
+        boolean undo = active && q.matches("bo (cai |dich vu )?vua them( di)?");
+        boolean refer = inquiry != null && (booking || add) && q.matches(".*\\b(cai do|goi do|dich vu do|luon)\\b.*");
+        var when = parse(text, LocalDate.now(ZONE));
+        Long budget = ChatRecommendations.statedBudget(text);
+        boolean timeEdit = active && (when.dateMentioned() || when.timeMentioned())
+                && q.matches("^(?:minh |toi |thoi )?(?:doi |chuyen |con |vao |luc |ngay |hom nay|mai|sang|chieu|buoi |thu |chu nhat|\\d).*");
+        boolean limit = active && budget != null && q.matches("^(ngan sach|toi da|duoi).*");
+        if (!booking && !add && !undo && !timeEdit && !limit) return null;
+        var catalog = getServices(tools).stream().filter(RecommendationService::bookable).toList();
+        var mention = BookingChatSelection.mentions(text, catalog);
+        if (mention.clarify() || pets.size() > 1 || q.matches(".*\\b(nhan vien|uu tien|dat lai|dat ho)\\b.*")) return null;
+        if (pets.isEmpty() && q.matches(".*\\bcho (?:be )?(?!minh\\b|toi\\b)[a-z0-9]+.*")) return null;
+        if (booking && q.matches(".*\\b(san pham|thuc an|do choi|don hang|mua)\\b.*")) return null;
+        if (booking && !refer && mention.services().isEmpty() && !q.matches(".*\\bdat lich\\b.*")) return null;
+        if (booking && mention.services().isEmpty() && !refer && (active || s.advice != null || !when.dateMentioned() && !when.timeMentioned())) return null;
+        if (add && !refer && mention.services().isEmpty() && !undo) return null;
+        if (timeEdit && !mention.services().isEmpty() && !booking && !add) return null;
+        if (s.serviceIds.removeIf(id -> catalog.stream().noneMatch(v -> v.getId().equals(id)))) {
+            invalidate(s);
+            return serviceMenu(session, request, catalog, tools, "Một dịch vụ đã ngừng cung cấp. ");
+        }
+        if (when.error() != null) {
+            invalidate(s);
+            return finish(session,request,when.error(),List.of(),List.of(),null,tools,"CLARIFY");
+        }
+        if (pets.size() == 1) s.petId = pets.getFirst().getId();
+        // Carry a chosen slot into an edit only. Expired drafts must retain the original search window.
+        if (s.draft != null && s.draft.expiresAt().isAfter(Instant.now()) && !when.timeMentioned()) {
+            var start = s.draft.slot().startTime().atZoneSameInstant(ZONE);
+            s.period = "TIME";
+            s.minute = start.getHour() * 60 + start.getMinute();
+            s.untilMinute = null;
+        }
+        if (when.dateMentioned()) s.date = when.date();
+        if (when.timeMentioned()) {
+            s.period = when.period(); s.minute = when.minute(); s.untilMinute = when.untilMinute();
+        }
+        if (budget != null && budget > 0) s.budget = BigDecimal.valueOf(budget);
+        invalidate(s);
+        s.advice = null; s.recommendations = null;
+        if (undo) {
+            if (s.serviceIds.size() < 2) return serviceMenu(session,request,catalog,tools,"Bạn chọn dịch vụ muốn bỏ nhé. ");
+            s.serviceIds.removeLast();
+        } else if (refer || !mention.services().isEmpty()) {
+            var chosen = mention.services().isEmpty()
+                    ? catalog.stream().filter(v -> v.getId().equals(inquiry)).toList() : mention.services();
+            if (chosen.isEmpty()) return serviceMenu(session,request,catalog,tools,"Dịch vụ vừa hỏi không còn trong danh mục. ");
+            if (!add) s.serviceIds.clear();
+            chosen.forEach(v -> BookingChatSelection.add(s.serviceIds,v,catalog));
+        }
+        return suggest(session,request,user,owned,catalog,tools,"");
     }
 
     private void invalidate(State s) { s.draft=null; s.offers=new ArrayList<>(); }

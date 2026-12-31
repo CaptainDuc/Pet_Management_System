@@ -85,7 +85,10 @@ class QueryRequest(BaseModel):
     pets: Optional[list[dict]] = None
 
 
+from service_search import router as service_router
+
 app = FastAPI(title="PetCare AI RAG")
+app.include_router(service_router)
 
 app.add_middleware(
     CORSMiddleware,

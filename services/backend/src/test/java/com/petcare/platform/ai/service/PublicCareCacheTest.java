@@ -39,7 +39,7 @@ class PublicCareCacheTest {
         });
         server.start();
         try {
-            var ai = new AiService("http://127.0.0.1:" + server.getAddress().getPort(), redis, json);
+            var ai = new AiService("http://127.0.0.1:" + server.getAddress().getPort(), redis, json, mock(ServiceSearch.class));
             String question = "Cách bảo quản thức ăn?";
             ai.askPublicCare(question, "cat");
             assertThat(cache).isEmpty();

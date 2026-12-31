@@ -34,6 +34,11 @@ public class CatalogService {
     private final CareServiceRepository serviceRepository;
     private final ServiceCategoryRepository categoryRepository;
     private final AuditLogService auditLogService;
+    private final com.petcare.platform.common.outbox.OutboxService outbox;
+
+    private void notifyIndex(UUID id, String action) {
+        outbox.append("Service", id, "petcare.catalog", "service." + action, java.util.Map.of("id", id));
+    }
 
     @Transactional(readOnly = true)
     public List<CareService> selection(List<UUID> ids) {
@@ -110,6 +115,7 @@ public class CatalogService {
         apply(service, request, lockSelection(null, request.includedServiceIds()));
         ServiceResponse created = toResponse(serviceRepository.save(service));
         auditLogService.logChange("SERVICE_CREATED", "Service", created.id(), SecurityUtils.getCurrentUserId().orElse(null), null, created);
+        notifyIndex(created.id(), "created");
         return created;
     }
 
@@ -121,6 +127,7 @@ public class CatalogService {
         apply(service, request, locked);
         ServiceResponse updated = toResponse(serviceRepository.save(service));
         auditLogService.logChange("SERVICE_UPDATED", "Service", id, SecurityUtils.getCurrentUserId().orElse(null), before, updated);
+        notifyIndex(updated.id(), "updated");
         return updated;
     }
 
@@ -131,6 +138,7 @@ public class CatalogService {
             throw new BusinessException("Hãy gỡ dịch vụ khỏi các combo đang mở bán trước khi ngừng cung cấp.");
         ServiceResponse before = toResponse(service);
         service.setActive(false);
+        notifyIndex(id, "deactivated");
         serviceRepository.save(service);
         auditLogService.logChange("SERVICE_DEACTIVATED", "Service", id, SecurityUtils.getCurrentUserId().orElse(null), before, toResponse(service));
     }

@@ -98,14 +98,15 @@ public class ScheduleService {
      */
     @Transactional
     public void ensureStandardShiftsForDate(LocalDate date) {
-        var doctors = staffRepository.doctors().stream()
+        var providers = staffRepository.roster(true).stream()
+                .filter(d -> d.getStaffId() != null && d.getServiceCount() > 0)
                 .filter(d -> Boolean.TRUE.equals(d.getStaffActive()) && "ACTIVE".equals(d.getAccountStatus()))
                 .toList();
 
-        for (var doctor : doctors) {
-            if (scheduleRepository.existsByStaffIdAndWorkDate(doctor.getStaffId(), date)) continue;
+        for (var provider : providers) {
+            if (scheduleRepository.existsByStaffIdAndWorkDate(provider.getStaffId(), date)) continue;
             var schedule = new Schedule();
-            schedule.setStaffId(doctor.getStaffId());
+            schedule.setStaffId(provider.getStaffId());
             schedule.setWorkDate(date);
             schedule.setStartTime(SHIFT_START);
             schedule.setEndTime(SHIFT_END);

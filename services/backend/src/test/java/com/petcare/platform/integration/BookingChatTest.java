@@ -340,6 +340,29 @@ class BookingChatTest extends IntegrationTestBase {
         assertThat(symptoms.path("draft").isNull()).isTrue();
     }
 
+    @Test void namedComboKeepsDateAndPetAcrossTimeChangesAndReset() {
+        var s = newScenario("VETERINARIAN");
+        // The shared fixture uses legacy half-hours. A 45-minute combo needs current 15-minute slots.
+        jdbc.update("""
+                with halves as (
+                    update time_slots set end_time=start_time + interval '15 minutes'
+                    where schedule_id in (select id from schedules where staff_id=? and work_date=?)
+                    returning schedule_id, end_time
+                )
+                insert into time_slots(schedule_id,start_time,end_time)
+                select schedule_id,end_time,end_time + interval '15 minutes' from halves
+                """, s.staffId(), s.date());
+        var first = turn(s,null,"MESSAGE","Đặt lịch Combo vệ sinh toàn diện cho Mimi lúc 9 giờ sáng ngày " + s.date(),null,null);
+        assertThat(first.at("/draft/slot/startTime").asText()).as(first.toString()).startsWith(s.date() + "T09:00");
+        var changed = turn(s,first,"MESSAGE","Đổi sang 8 giờ sáng",null,null);
+        assertThat(changed.at("/draft/slot/startTime").asText()).startsWith(s.date() + "T08:00");
+        assertThat(changed.at("/draft/petId")).isEqualTo(first.at("/draft/petId"));
+        assertThat(changed.at("/draft/items")).isEqualTo(first.at("/draft/items"));
+        var reset = turn(s,changed,"MESSAGE","Bắt đầu lại",null,null);
+        assertThat(reset.path("stage").asText()).isEqualTo("START");
+        assertThat(count(s)).isZero();
+    }
+
     @Test void greetingAndTwoServicesLeadToOneSequentialBookingAfterChangingTheTime() {
         var s=newScenario("VETERINARIAN");
         var greeting=turn(s,null,"MESSAGE","Chào shop!",null,null);

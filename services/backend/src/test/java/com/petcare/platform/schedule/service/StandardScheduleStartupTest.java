@@ -43,7 +43,12 @@ class StandardScheduleStartupTest {
         when(doctor.getStaffId()).thenReturn(staffId);
         when(doctor.getStaffActive()).thenReturn(true);
         when(doctor.getAccountStatus()).thenReturn("ACTIVE");
-        when(staff.doctors()).thenReturn(List.of(doctor));
+        when(doctor.getServiceCount()).thenReturn(1L);
+        var unassigned = mock(StaffRepository.DoctorEntry.class);
+        when(unassigned.getStaffId()).thenReturn(UUID.randomUUID());
+        when(unassigned.getStaffActive()).thenReturn(true);
+        when(unassigned.getAccountStatus()).thenReturn("ACTIVE");
+        when(staff.roster(true)).thenReturn(List.of(doctor, unassigned));
 
         var existing = new Schedule();
         existing.setId(UUID.randomUUID());
